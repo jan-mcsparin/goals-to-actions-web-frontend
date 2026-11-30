@@ -10,5 +10,5 @@
 - [x] 7. Getting there
 - [x] Checkpoint: tests, lint, build
 - [x] 8. Docs
-- [ ] 9. The check
-- [ ] Review, then the PR
+- [x] 9. The check
+- [x] Review, then the PR
