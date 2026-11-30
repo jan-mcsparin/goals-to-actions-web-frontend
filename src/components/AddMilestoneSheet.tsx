@@ -7,8 +7,6 @@ import { useModalDialog } from './useModalDialog.ts'
 
 type AddMilestoneSheetProps = {
   open: boolean
-  // "milestone", or "step" on a one-off goal.
-  noun: 'milestone' | 'step'
   // From the goal's start to its deadline.
   dateRange?: DateRange
   onSave: (draft: MilestoneDraft) => void
@@ -16,7 +14,7 @@ type AddMilestoneSheetProps = {
 }
 
 // The fields live inside only while the sheet is open, so each opening starts empty.
-export function AddMilestoneSheet({ open, noun, dateRange, onSave, onClose }: AddMilestoneSheetProps) {
+export function AddMilestoneSheet({ open, dateRange, onSave, onClose }: AddMilestoneSheetProps) {
   const dialog = useModalDialog(open)
   const backdropClose = useBackdropClose(onClose)
   const titleId = useId()
@@ -24,7 +22,7 @@ export function AddMilestoneSheet({ open, noun, dateRange, onSave, onClose }: Ad
   return (
     <dialog ref={dialog} className="sheet" aria-labelledby={titleId} onClose={onClose} {...backdropClose}>
       <header className="sheet-header">
-        <h2 id={titleId}>{`Add ${noun}`}</h2>
+        <h2 id={titleId}>Add milestone</h2>
       </header>
       {open && dateRange && <MilestoneForm dateRange={dateRange} onSave={onSave} onCancel={onClose} />}
     </dialog>

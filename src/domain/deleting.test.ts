@@ -15,8 +15,7 @@ describe('what each delete asks', () => {
   })
 
   it('says a milestone or a step takes its check-ins', () => {
-    expect(deleteMilestoneLine('milestone')).toBe('Delete this milestone? Its check-ins go with it.')
-    expect(deleteMilestoneLine('step')).toBe('Delete this step? Its check-ins go with it.')
+    expect(deleteMilestoneLine()).toBe('Delete this milestone? Its check-ins go with it.')
   })
 
   it('says only a goal has no undo', () => {

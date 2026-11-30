@@ -1,7 +1,7 @@
 import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { getAspirations } from '../api/client.ts'
+import { checkOffTask, getAspirations } from '../api/client.ts'
 import type { AspirationsOverview } from '../api/types.ts'
 import { resetStore } from '../api/mockStore.ts'
 import { Aspirations } from './Aspirations.tsx'
@@ -110,6 +110,15 @@ describe('Aspirations', () => {
       ['Cook at home', 'Paused'],
     ])
     expect(within(card).getByText('2 recurring: Take out the trash, Laundry')).toBeDefined()
+  })
+
+  // The tab counts a one-off goal's steps from its tasks, as its page does (spec 031).
+  it("counts a step ticked off anywhere in the one-off goal's row", async () => {
+    await checkOffTask('task-shelves-up', { completedAt: new Date().toISOString(), completedOn: '2026-11-11' })
+    renderTab()
+
+    const card = await screen.findByRole('region', { name: 'Keep a calm home' })
+    expect(goalRows(card)[0]).toEqual(['Clear out the garage', 'Step 4 of 6 · by Dec 4'])
   })
 
   it('opens the aspiration from the card top and the goal from a goal row', async () => {

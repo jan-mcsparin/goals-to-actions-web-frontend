@@ -1,9 +1,11 @@
 // One goal in full: where it started, the timeline from Start to the goal
 // itself (condensed past four milestones), the weekly target and the next
-// check-in, with the not-yet card while a milestone is not yet. A reached or
-// ended goal shows what it achieved. Every sheet opens only from a tap.
+// check-in, with the not-yet card while a milestone is not yet. A one-off goal
+// has its steps (its tasks) instead (spec 031). A reached or ended goal shows
+// what it achieved. Every sheet opens only from a tap.
 import { useEffect, useState } from 'react'
 import { AddMilestoneSheet } from '../components/AddMilestoneSheet.tsx'
+import { AddStepSheet } from '../components/AddStepSheet.tsx'
 import { BackLink } from '../components/BackLink.tsx'
 import { CheckInSheet } from '../components/CheckInSheet.tsx'
 import { DeleteSheet } from '../components/DeleteSheet.tsx'
@@ -12,6 +14,7 @@ import { MilestoneSheet } from '../components/MilestoneSheet.tsx'
 import { QuitDaySheet } from '../components/QuitDaySheet.tsx'
 import { ReopenSheet } from '../components/ReopenSheet.tsx'
 import { ScreenMessage } from '../components/ScreenMessage.tsx'
+import { StepSheet } from '../components/StepSheet.tsx'
 import { TargetSheet } from '../components/TargetSheet.tsx'
 import {
   shownRowKey,
@@ -24,10 +27,13 @@ import {
   type StepsSection as StepsSectionModel,
   type Timeline,
 } from '../domain/goalDetail.ts'
-import { deleteGoalLine, deleteMilestoneLine } from '../domain/deleting.ts'
+import { deleteGoalLine, deleteMilestoneLine, deleteTaskLine } from '../domain/deleting.ts'
+import type { StepRow } from '../domain/steps.ts'
 import { useGoal, type ShownTimeline } from '../hooks/useGoal.ts'
 import { useFleetingMessage } from '../hooks/useFleetingMessage.ts'
 import type { GoalOrigin } from '../hooks/useNavigation.ts'
+import '../components/TaskRow.css'
+import '../components/taskText.css'
 import './GoalDetail.css'
 
 type GoalDetailProps = {
@@ -40,7 +46,7 @@ type GoalDetailProps = {
 }
 
 // One sheet at a time, and only from a tap.
-type OpenSheet = 'target' | 'milestone' | 'milestoneActions' | 'checkIn' | 'move' | 'adjust' | 'end'
+type OpenSheet = 'target' | 'milestone' | 'milestoneActions' | 'checkIn' | 'move' | 'adjust' | 'end' | 'step' | 'addStep'
 
 // What a check-in is for: a milestone, or the goal itself (no milestoneId).
 type CheckInTarget = { milestoneId?: string; measurableLine: string }
@@ -57,12 +63,19 @@ export function GoalDetail({ goalId, from, today, onBack, onOpenAspiration, onNo
   // The record's day being answered: shown from the page, so a change shows at once.
   const [answeringDay, setAnsweringDay] = useState<string>()
   const answering = page?.record?.days.find((day) => day.day === answeringDay)
-  const steps = page?.steps !== undefined
+  // The step whose title was tapped: its sheet offers Put on a day and Delete.
+  const [openedStep, setOpenedStep] = useState<StepRow>()
+  const deletingStepTitle = page?.steps?.rows.find((row) => row.stepId === goal.deletingStep.asking)?.title
   const notYet = page?.kind === 'current' ? page.notYet : undefined
 
   function openCheckIn(target: CheckInTarget) {
     setCheckingIn(target)
     setSheet('checkIn')
+  }
+
+  function openStep(row: StepRow) {
+    setOpenedStep(row)
+    setSheet('step')
   }
 
   function openMilestone(row: MilestoneRow) {
@@ -133,7 +146,14 @@ export function GoalDetail({ goalId, from, today, onBack, onOpenAspiration, onNo
               onOpenMilestone={openMilestone}
             />
           )}
-          {page.steps && <StepsSection steps={page.steps} />}
+          {page.steps && (
+            <StepsSection
+              steps={page.steps}
+              onToggle={(row) => (row.done ? goal.uncheckStep(row.stepId) : goal.checkOffStep(row.stepId))}
+              onOpen={openStep}
+              onAdd={() => setSheet('addStep')}
+            />
+          )}
           {page.record && <QuitRecordSection record={page.record} onOpenDay={setAnsweringDay} />}
           {page.kind === 'current' && (
             <CurrentSections
@@ -177,7 +197,6 @@ export function GoalDetail({ goalId, from, today, onBack, onOpenAspiration, onNo
       />
       <AddMilestoneSheet
         open={sheet === 'milestone'}
-        noun={steps ? 'step' : 'milestone'}
         dateRange={page?.kind === 'current' ? page.dateRange : undefined}
         onSave={(draft) => {
           goal.addMilestone(draft)
@@ -188,7 +207,6 @@ export function GoalDetail({ goalId, from, today, onBack, onOpenAspiration, onNo
       <MilestoneSheet
         open={sheet === 'milestoneActions'}
         title={openedMilestone?.measurableLine}
-        noun={steps ? 'step' : 'milestone'}
         canCheckIn={openedMilestone?.checkable ?? false}
         onCheckIn={() =>
           openedMilestone &&
@@ -208,14 +226,42 @@ export function GoalDetail({ goalId, from, today, onBack, onOpenAspiration, onNo
       />
       <DeleteSheet
         open={goal.deletingMilestone.asking !== undefined}
-        question={deleteMilestoneLine(steps ? 'step' : 'milestone')}
+        question={deleteMilestoneLine()}
         onDelete={() => void goal.deletingMilestone.confirm()}
         onClose={goal.deletingMilestone.cancel}
+      />
+      <StepSheet
+        open={sheet === 'step'}
+        title={openedStep?.title}
+        canPlace={(openedStep?.waiting ?? false) && (page?.steps?.canTick ?? false)}
+        today={today}
+        onPlace={(day) => {
+          if (openedStep) goal.placeStep(openedStep.stepId, day)
+          closeSheet()
+        }}
+        onDelete={() => {
+          closeSheet()
+          if (openedStep) goal.deletingStep.ask(openedStep.stepId)
+        }}
+        onClose={closeSheet}
+      />
+      <AddStepSheet
+        open={sheet === 'addStep'}
+        onSave={(title, dueDate) => {
+          goal.addStep(title, dueDate)
+          closeSheet()
+        }}
+        onClose={closeSheet}
+      />
+      <DeleteSheet
+        open={goal.deletingStep.asking !== undefined}
+        question={deletingStepTitle ? deleteTaskLine(deletingStepTitle) : ''}
+        onDelete={() => void goal.deletingStep.confirm()}
+        onClose={goal.deletingStep.cancel}
       />
       <CheckInSheet
         open={sheet === 'checkIn'}
         title={checkingIn?.measurableLine}
-        doneLabel={steps && checkingIn?.milestoneId ? 'Done' : 'Hit it'}
         onCheckIn={(outcome, result) => {
           goal.checkIn(checkingIn?.milestoneId, outcome, result)
           closeSheet()
@@ -238,7 +284,6 @@ export function GoalDetail({ goalId, from, today, onBack, onOpenAspiration, onNo
         <ReopenSheet
           open={sheet === 'move' || sheet === 'adjust'}
           mode={sheet === 'adjust' ? 'adjust' : 'move'}
-          noun={steps ? 'step' : 'milestone'}
           initial={goal.reopenDraftFor(notYet.milestoneId)}
           dateRange={page?.kind === 'current' ? page.dateRange : undefined}
           onSave={(changes) => {
@@ -313,8 +358,16 @@ function Outcome({ page, onGoAgain }: { page: GoalPage; onGoAgain: () => void })
   return null
 }
 
-// A one-off goal's steps: its tasks, in the order added, each saying where it is.
-function StepsSection({ steps }: { steps: StepsSectionModel }) {
+type StepsSectionProps = {
+  steps: StepsSectionModel
+  onToggle: (row: StepRow) => void
+  onOpen: (row: StepRow) => void
+  onAdd: () => void
+}
+
+// A one-off goal's steps: its tasks, in the order added, each saying where it is. The circle ticks
+// a step, as on Today; the title opens its sheet. Only an active goal's steps can be ticked or added.
+function StepsSection({ steps, onToggle, onOpen, onAdd }: StepsSectionProps) {
   return (
     <section className="goal-section" aria-labelledby="goal-steps">
       <div className="goal-section-head">
@@ -324,11 +377,31 @@ function StepsSection({ steps }: { steps: StepsSectionModel }) {
       <ul className="goal-steps">
         {steps.rows.map((row) => (
           <li key={row.stepId} className={row.done ? 'goal-step is-done' : 'goal-step'}>
-            <span className="goal-step-title">{row.title}</span>
-            {row.line && <span className="goal-step-line">{row.line}</span>}
+            <button
+              type="button"
+              role="checkbox"
+              aria-checked={row.done}
+              aria-label={row.title}
+              className="goal-step-check"
+              disabled={!steps.canTick}
+              onClick={() => onToggle(row)}
+            >
+              <span className="task-check" aria-hidden="true" />
+            </button>
+            <button type="button" className="goal-step-open" onClick={() => onOpen(row)}>
+              <span className="task-title">{row.title}</span>
+              {row.line && <span className="task-subline">{row.line}</span>}
+            </button>
           </li>
         ))}
       </ul>
+      {steps.canTick && (
+        <div className="goal-timeline-foot">
+          <button type="button" className="goal-action" onClick={onAdd}>
+            + Add step
+          </button>
+        </div>
+      )}
     </section>
   )
 }
