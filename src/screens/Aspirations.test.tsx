@@ -193,7 +193,7 @@ describe('Aspirations', () => {
       const other = await screen.findByRole('region', { name: 'Other goals' })
       const past = within(other).getByRole('group') as HTMLDetailsElement
       expect(within(other).getByRole('button', { name: /^Renew my passport/ }).textContent).toContain(
-        'Step 0 of 1 · by Dec 19',
+        'Step 0 of 2 · by Dec 19',
       )
       expect(past.querySelector('summary')?.textContent).toBe('Past goals (1)')
       expect(past.open).toBe(false)

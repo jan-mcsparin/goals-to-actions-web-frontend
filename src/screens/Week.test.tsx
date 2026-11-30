@@ -316,8 +316,9 @@ describe('Week, any week', () => {
 
   it('stops at the first week with rows, and 12 weeks ahead', async () => {
     const user = userEvent.setup()
-    const { unmount } = render(<Stepping today={WEDNESDAY_DAY} from="2026-11-02" />)
-    expect(await screen.findByRole('heading', { level: 1, name: 'Last week' })).toBeDefined()
+    // The seed's earliest rows are the garage's steps done two weeks back.
+    const { unmount } = render(<Stepping today={WEDNESDAY_DAY} from="2026-10-26" />)
+    expect(await screen.findByRole('heading', { level: 1, name: 'Week of Oct 26' })).toBeDefined()
     expect(screen.getByRole('button', { name: 'Previous week' }).hasAttribute('disabled')).toBe(true)
     unmount()
 

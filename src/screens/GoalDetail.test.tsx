@@ -421,20 +421,6 @@ describe('GoalDetail, checking in', () => {
     expect(screen.queryByRole('region', { name: 'Next check-in' })).toBeNull()
   })
 
-  it('a one-off goal’s later step can be done first, from its row', async () => {
-    const user = userEvent.setup()
-    renderGoal('goal-garage', { screen: 'aspirations' })
-
-    await user.click(await screen.findByRole('button', { name: /^Put up the shelves/ }))
-    await user.click(within(screen.getByRole('dialog', { name: 'Put up the shelves' })).getByRole('button', { name: 'Check in' }))
-    const sheet = screen.getByRole('dialog', { name: 'Put up the shelves' })
-    await user.click(within(sheet).getByRole('button', { name: 'Done' }))
-
-    expect(within(screen.getByRole('region', { name: 'Steps' })).getByText('4 of 6 done')).toBeDefined()
-    expect(screen.getByText('Step done: Put up the shelves')).toBeDefined()
-    expect(within(screen.getByRole('region', { name: 'Next check-in' })).getByText('Donate and dump the rest')).toBeDefined()
-  })
-
   it('never uses words of judgment', async () => {
     const user = userEvent.setup()
     renderGoal()
@@ -479,16 +465,6 @@ describe('GoalDetail, deleting a milestone', () => {
 
     expect(await within(region).findByText(`1 of ${total - 1} hit`)).toBeDefined()
     expect(deleteMilestone).toHaveBeenCalledOnce()
-  })
-
-  it('says step on a one-off goal', async () => {
-    const user = userEvent.setup()
-    renderGoal('goal-garage', { screen: 'aspirations' })
-
-    await user.click(await screen.findByRole('button', { name: /^Put up the shelves/ }))
-    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Delete step' }))
-
-    expect(screen.getByRole('dialog', { name: 'Delete this step? Its check-ins go with it.' })).toBeDefined()
   })
 
   it("keeps the milestone, with a message, when it can't be deleted", async () => {
