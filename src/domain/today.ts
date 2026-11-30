@@ -16,7 +16,7 @@ export type TaskRow = {
 
 export type Progress = { done: number; total: number }
 
-// A group under a heading: Keep life running, or a By goal card with its bar.
+// A group under a heading in By goal (Keep life running or a goal's card), with its bar.
 type Group = {
   id: string
   title: string
@@ -100,7 +100,7 @@ export function groupForList(plan: Day): Section[] {
 
 export function groupByGoal(plan: Day): Section[] {
   const tasks = inDayOrder(visibleTasks(plan))
-  const maintenance: Section = {
+  const maintenance: Group = {
     id: 'keep-life-running',
     title: KEEP_LIFE_RUNNING,
     rows: doneLast(tasks.filter(isMaintenance)).map((task) => rowFor(task)),
