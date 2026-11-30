@@ -119,6 +119,7 @@ None.
 
 - **Navigation:** `{ screen: 'comingUp', from }` with `from` Today or Week (and the week on show). A day or goal opened from it carries the whole Coming up screen as its `from`, so back from Coming up still goes where it came from. A bad stored `from` falls back to Today on Coming up; on a day it's dropped and back goes to the day's week.
 - **`ComingUpRead`** (`api/types.ts`) is the 12 weeks plus the ids of one-off goals, read from `/coming-up` and `/goals` side by side (`realPlan.getComingUp`).
+- **Reads again after an Add** made on top of it (the data revision, as every other read does), keeping what's shown meanwhile; a later read that fails keeps it too, and the offline line shows only when nothing has loaded.
 - **Today's line** shows only on the Today screen (App passes `onOpenComingUp` there alone). A stored week from before `nextUp` counts as none.
 - **"Wed, Dec 16"** has no year: Coming up reaches 12 weeks, so a weekday and date can't be mistaken.
 - **`CountsLine`** takes `as="span"` so Coming up's counts can sit inside its row's button.
