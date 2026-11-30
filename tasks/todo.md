@@ -1,6 +1,6 @@
 # 083: Coming up
 
-- [ ] 1. Types
+- [x] 1. Types
 - [ ] 2. The wording
 - [ ] 3. The read
 - [ ] Checkpoint: tests, lint, build

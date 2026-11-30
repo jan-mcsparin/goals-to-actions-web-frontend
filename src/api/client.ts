@@ -119,6 +119,7 @@ export async function getWeek(asked?: string): Promise<Week> {
     checkIns: checkInsIn(store, week),
     deadlines: deadlinesIn(store, week),
     quittingGoals: weekQuitGoals(week),
+    nextUp: null,
   })
 }
 

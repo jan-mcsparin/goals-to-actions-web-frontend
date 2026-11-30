@@ -96,6 +96,11 @@ export type Occurrence = Schemas['Occurrence']
 export type CheckInDate = Schemas['CheckInDate']
 export type GoalDeadline = Schemas['GoalDeadline']
 
+// Coming up (spec 083): the 12 weeks after the current one, each with its counts and what's
+// dated in it. Read online only, never stored.
+export type ComingUp = Schemas['ComingUp']
+export type ComingUpWeek = Schemas['ComingUpWeek']
+
 // A quitting goal's day: held or not, and the urge, each empty when not given. Empty is
 // unknown, never a slip. The week read carries each active quitting goal's days of the week.
 export type QuitDay = Schemas['QuitDay']
@@ -135,6 +140,13 @@ export type AspirationDetail = {
 // (a reached goal complete) and the latest check-in with a result.
 export type GoalDetail = Schemas['GoalPage']
 export type AspirationRef = Schemas['AspirationRef']
+
+// Coming up's page, as records: its weeks, and which goals are one-off, so a step reads
+// "Step · Plan the ski trip". Laid out by domain/comingUp.ts.
+export type ComingUpRead = {
+  weeks: ComingUpWeek[]
+  oneOffGoalIds: string[]
+}
 
 // Keep life running: what has to happen but rolls up to no goal or aspiration.
 export type Upkeep = {

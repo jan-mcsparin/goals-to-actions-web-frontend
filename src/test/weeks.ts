@@ -16,6 +16,7 @@ export function aWeekRead(fields: Pick<Week, 'week'> & Partial<Week>): Week {
     checkIns: [],
     deadlines: [],
     quittingGoals: [],
+    nextUp: null,
     ...fields,
   }
 }
