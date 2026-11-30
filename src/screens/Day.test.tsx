@@ -300,8 +300,12 @@ describe('Day', () => {
 
     expect(screen.queryByRole('dialog')).toBeNull()
     // In the swapped task's place until sent; then in the order the week read gives.
-    expect(rowTitles(screen.getByRole('region', { name: 'Tasks' }))).toContain('Call the dentist')
-    expect(rowTitles(screen.getByRole('region', { name: 'Tasks' }))).not.toContain('Laundry')
+    expect([...rowTitles(screen.getByRole('region', { name: 'Tasks' }))].sort()).toEqual([
+      'Call the dentist',
+      'Fill out my ballot',
+      'Lift: bench day',
+      'Move the car for street sweeping',
+    ])
     expect(screen.getByText('0 of 4 done')).toBeDefined()
     expect(document.activeElement).toBe(screen.getByRole('checkbox', { name: 'Call the dentist' }))
   })

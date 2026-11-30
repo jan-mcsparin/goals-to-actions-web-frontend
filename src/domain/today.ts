@@ -16,14 +16,26 @@ export type TaskRow = {
 
 export type Progress = { done: number; total: number }
 
-export type Section = {
+// A group under a heading: Keep life running, or a By goal card with its bar.
+type Group = {
   id: string
-  // List's one section has none: it is the day in order, not a group.
-  title?: string
+  title: string
   rows: TaskRow[]
   // By goal only: how much of this card is done on the day.
   progress?: Progress
+  label?: never
 }
+
+// List's one section is the day in order, not a group: no heading, named for screen readers.
+type DayList = {
+  id: string
+  label: string
+  rows: TaskRow[]
+  title?: never
+  progress?: never
+}
+
+export type Section = Group | DayList
 
 // One day of a week: its tasks, and the tasks asking "Still matter?" wherever they sit that
 // week (Today shows them).
@@ -83,7 +95,7 @@ export function goalSubline(task: Pick<Task, 'goalLabel' | 'aspiration'>): strin
 export function groupForList(plan: Day): Section[] {
   const tasks = doneLast(inDayOrder(visibleTasks(plan)))
   if (tasks.length === 0) return []
-  return [{ id: 'day', rows: tasks.map((task) => rowFor(task, goalSubline(task))) }]
+  return [{ id: 'day', label: 'Tasks', rows: tasks.map((task) => rowFor(task, goalSubline(task))) }]
 }
 
 export function groupByGoal(plan: Day): Section[] {

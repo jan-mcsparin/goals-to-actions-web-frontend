@@ -349,8 +349,7 @@ type TaskGroupProps = {
 
 function TaskGroup({ section, doneLabel, canCheck, onToggle, onSendToBank, onSwap, onMove, onRemove, onDelete }: TaskGroupProps) {
   const headingId = `group-${section.id}`
-  // List's one section is the day itself: no heading, named for screen readers only.
-  const name = section.title ? { 'aria-labelledby': headingId } : { 'aria-label': 'Tasks' }
+  const name = section.title ? { 'aria-labelledby': headingId } : { 'aria-label': section.label }
   return (
     <section className="today-group" {...name}>
       {section.title && <h2 id={headingId}>{section.title}</h2>}

@@ -114,6 +114,7 @@ describe('groupForList', () => {
     )
 
     expect(sections).toHaveLength(1)
+    expect(sections[0]).toMatchObject({ label: 'Tasks' })
     expect(sections[0].title).toBeUndefined()
     expect(titles(sections[0].rows)).toEqual(['Lift', 'Trash', 'Untimed goal', 'Ballot'])
   })
