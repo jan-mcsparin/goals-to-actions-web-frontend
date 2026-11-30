@@ -405,3 +405,15 @@ describe('a past day (spec 081)', () => {
     expect((await renderDay('2026-11-13')).result.current.day?.isPast).toBe(false)
   })
 })
+
+describe('useDay comingUp', () => {
+  it("words the current week's nextUp on today's date only", async () => {
+    // The seed has hand-added tasks set to later days, so the current week names one.
+    const today = await renderLoaded()
+    expect(today.result.current.comingUp).toMatch(/^Coming up: /)
+
+    const tuesday = renderHook(() => useDay('2026-11-10', '2026-11-11'))
+    await waitFor(() => expect(tuesday.result.current.day).toBeDefined())
+    expect(tuesday.result.current.comingUp).toBeUndefined()
+  })
+})
