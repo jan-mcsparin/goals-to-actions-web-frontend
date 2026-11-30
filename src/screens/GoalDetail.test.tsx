@@ -168,7 +168,7 @@ describe('GoalDetail, timeline', () => {
     expect(screen.queryByRole('button', { name: /^Show / })).toBeNull()
   })
 
-  it('calls a one-off goal’s milestones Steps', async () => {
+  it('lists a one-off goal’s steps with their count', async () => {
     renderGoal('goal-garage', { screen: 'aspirations' })
 
     const section = await screen.findByRole('region', { name: 'Steps' })
@@ -285,16 +285,6 @@ describe('GoalDetail, add milestone sheet', () => {
     expect(within(await timeline()).getByText('1 of 7 hit')).toBeDefined()
     await user.click(screen.getByRole('button', { name: 'Show all 7' }))
     expect(screen.getByText('Bench 172, squat 345, deadlift 395')).toBeDefined()
-  })
-
-  it('says step on a one-off goal, with dates from the start to the deadline', async () => {
-    const user = userEvent.setup()
-    renderGoal('goal-garage', { screen: 'aspirations' })
-
-    await user.click(await screen.findByRole('button', { name: '+ Add step' }))
-    const date = within(screen.getByRole('dialog', { name: 'Add step' })).getByLabelText('Date (optional)')
-    expect(date).toHaveProperty('min', '2026-11-02')
-    expect(date).toHaveProperty('max', '2026-12-04')
   })
 
   it('offers no adding on a reached goal', async () => {

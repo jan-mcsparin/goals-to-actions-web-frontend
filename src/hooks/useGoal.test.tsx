@@ -196,10 +196,10 @@ describe('useGoal, saving', () => {
 
     act(() => result.current.addMilestone({ measurableLine: 'Bench 172', targetDate: '' }))
 
-    expect(result.current.page?.timeline.count).toBe('1 of 7 hit')
+    expect(result.current.page?.timeline?.count).toBe('1 of 7 hit')
     await waitFor(() => expect(addMilestone).toHaveBeenCalledWith('goal-strong', { measurableLine: 'Bench 172' }))
     await waitFor(() => {
-      const last = result.current.page?.timeline.rows.at(-2)
+      const last = result.current.page?.timeline?.rows.at(-2)
       expect(last).toMatchObject({ kind: 'milestone', measurableLine: 'Bench 172' })
       expect((last as { milestoneId: string }).milestoneId).not.toMatch(/^pending-/)
     })
@@ -216,7 +216,7 @@ describe('useGoal, saving', () => {
     await waitFor(() => expect(result.current.message).toBe("Couldn't save that. Try again."))
     await waitFor(() => {
       expect(targetLine(result.current.page)).toBe('3 lifting sessions')
-      expect(result.current.page?.timeline.count).toBe('1 of 6 hit')
+      expect(result.current.page?.timeline?.count).toBe('1 of 6 hit')
     })
     expect(vi.mocked(getGoal).mock.calls.length).toBeGreaterThanOrEqual(2)
   })
@@ -236,14 +236,14 @@ describe('useGoal, saving', () => {
     await act(async () => result.current.setTarget({ sessions: '4', unit: 'lifting sessions' }))
 
     expect(result.current.message).toBe("Couldn't save that. Try again.")
-    expect(result.current.page?.timeline.count).toBe('1 of 7 hit')
+    expect(result.current.page?.timeline?.count).toBe('1 of 7 hit')
     expect(getGoal).toHaveBeenCalledTimes(loads)
 
     await act(async () => finishMilestone())
 
     await waitFor(() => expect(getGoal).toHaveBeenCalledTimes(loads + 1))
     await waitFor(() => expect(targetLine(result.current.page)).toBe('3 lifting sessions'))
-    expect(result.current.page?.timeline.count).toBe('1 of 7 hit')
+    expect(result.current.page?.timeline?.count).toBe('1 of 7 hit')
   })
 })
 
@@ -263,7 +263,7 @@ describe('useGoal, checking in', () => {
 
     act(() => result.current.checkIn('ms-strong-2', 'hit', 'Bench 155, squat 300, deadlift 345'))
 
-    expect(current(result.current.page).nextCheckIn.milestoneId).toBe('ms-strong-3')
+    expect(current(result.current.page).nextCheckIn?.milestoneId).toBe('ms-strong-3')
     expect(current(result.current.page).notYet).toBeUndefined()
     expect(result.current.justHit).toBe('Milestone hit: Bench 155, squat 300, deadlift 345')
     await waitFor(() => expect(checkIn).toHaveBeenCalledWith('goal-strong', 'ms-strong-2', 'hit', 'Bench 155, squat 300, deadlift 345'))
@@ -275,7 +275,7 @@ describe('useGoal, checking in', () => {
     act(() => result.current.reopen('ms-strong-2', { targetDate: '2026-11-27' }))
 
     expect(current(result.current.page).notYet).toBeUndefined()
-    expect(result.current.page?.timeline.rows.find((row) => row.kind === 'milestone' && row.milestoneId === 'ms-strong-3')).toMatchObject({
+    expect(result.current.page?.timeline?.rows.find((row) => row.kind === 'milestone' && row.milestoneId === 'ms-strong-3')).toMatchObject({
       when: 'Wk 12 · Dec 21',
     })
     await waitFor(() =>

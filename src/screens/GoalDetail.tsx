@@ -21,6 +21,8 @@ import {
   type NotYetCard,
   type RecordSection,
   type ShownRow,
+  type StepsSection as StepsSectionModel,
+  type Timeline,
 } from '../domain/goalDetail.ts'
 import { deleteGoalLine, deleteMilestoneLine } from '../domain/deleting.ts'
 import { useGoal, type ShownTimeline } from '../hooks/useGoal.ts'
@@ -55,7 +57,7 @@ export function GoalDetail({ goalId, from, today, onBack, onOpenAspiration, onNo
   // The record's day being answered: shown from the page, so a change shows at once.
   const [answeringDay, setAnsweringDay] = useState<string>()
   const answering = page?.record?.days.find((day) => day.day === answeringDay)
-  const steps = page?.timeline.heading === 'Steps'
+  const steps = page?.steps !== undefined
   const notYet = page?.kind === 'current' ? page.notYet : undefined
 
   function openCheckIn(target: CheckInTarget) {
@@ -110,7 +112,7 @@ export function GoalDetail({ goalId, from, today, onBack, onOpenAspiration, onNo
         )}
       </header>
 
-      {page && timeline && (
+      {page && (
         <>
           <Outcome page={page} onGoAgain={goal.resume} />
           {page.started && (
@@ -119,22 +121,26 @@ export function GoalDetail({ goalId, from, today, onBack, onOpenAspiration, onNo
               {page.started.latest && <p>{page.started.latest}</p>}
             </div>
           )}
-          <TimelineSection
-            page={page}
-            timeline={timeline}
-            onExpand={expand}
-            onCollapse={collapse}
-            onAdd={() => setSheet('milestone')}
-            onCheckIn={openCheckIn}
-            onOpenMilestone={openMilestone}
-          />
+          {page.timeline && timeline && (
+            <TimelineSection
+              full={page.timeline}
+              canAdd={page.kind === 'current'}
+              timeline={timeline}
+              onExpand={expand}
+              onCollapse={collapse}
+              onAdd={() => setSheet('milestone')}
+              onCheckIn={openCheckIn}
+              onOpenMilestone={openMilestone}
+            />
+          )}
+          {page.steps && <StepsSection steps={page.steps} />}
           {page.record && <QuitRecordSection record={page.record} onOpenDay={setAnsweringDay} />}
           {page.kind === 'current' && (
             <CurrentSections
               page={page}
               justHit={goal.justHit}
               onEditTarget={() => setSheet('target')}
-              onCheckIn={() => openCheckIn(page.nextCheckIn)}
+              onCheckIn={() => page.nextCheckIn && openCheckIn(page.nextCheckIn)}
               onKeepDate={(milestoneId) => goal.reopen(milestoneId, {})}
               onMoveDate={() => setSheet('move')}
               onAdjust={() => setSheet('adjust')}
@@ -307,8 +313,29 @@ function Outcome({ page, onGoAgain }: { page: GoalPage; onGoAgain: () => void })
   return null
 }
 
+// A one-off goal's steps: its tasks, in the order added, each saying where it is.
+function StepsSection({ steps }: { steps: StepsSectionModel }) {
+  return (
+    <section className="goal-section" aria-labelledby="goal-steps">
+      <div className="goal-section-head">
+        <h2 id="goal-steps">Steps</h2>
+        <span>{steps.count}</span>
+      </div>
+      <ul className="goal-steps">
+        {steps.rows.map((row) => (
+          <li key={row.stepId} className={row.done ? 'goal-step is-done' : 'goal-step'}>
+            <span className="goal-step-title">{row.title}</span>
+            {row.line && <span className="goal-step-line">{row.line}</span>}
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}
+
 type TimelineSectionProps = {
-  page: GoalPage
+  full: Timeline
+  canAdd: boolean
   timeline: ShownTimeline
   onExpand: () => void
   onCollapse: () => void
@@ -317,13 +344,12 @@ type TimelineSectionProps = {
   onOpenMilestone: (row: MilestoneRow) => void
 }
 
-function TimelineSection({ page, timeline, onExpand, onCollapse, onAdd, onCheckIn, onOpenMilestone }: TimelineSectionProps) {
-  const canAdd = page.kind === 'current'
+function TimelineSection({ full, canAdd, timeline, onExpand, onCollapse, onAdd, onCheckIn, onOpenMilestone }: TimelineSectionProps) {
   return (
     <section className="goal-section" aria-labelledby="goal-timeline">
       <div className="goal-section-head">
-        <h2 id="goal-timeline">{page.timeline.heading}</h2>
-        <span>{page.timeline.count}</span>
+        <h2 id="goal-timeline">{full.heading}</h2>
+        <span>{full.count}</span>
       </div>
       <ol className="timeline">
         {timeline.rows.map((row) => (
@@ -340,7 +366,7 @@ function TimelineSection({ page, timeline, onExpand, onCollapse, onAdd, onCheckI
         <div className="goal-timeline-foot">
           {canAdd && (
             <button type="button" className="goal-action" onClick={onAdd}>
-              {page.timeline.heading === 'Steps' ? '+ Add step' : '+ Add milestone'}
+              + Add milestone
             </button>
           )}
           {timeline.condensable && (
@@ -450,28 +476,29 @@ function CurrentSections({ page, justHit, onEditTarget, onCheckIn, onKeepDate, o
       )}
       {page.target?.kind === 'note' && <p className="goal-value">{page.target.line}</p>}
 
-      <section className="goal-section" aria-labelledby="goal-check-in">
-        <h2 id="goal-check-in">Next check-in</h2>
-        {justHit && (
-          <p className="goal-hit" role="status">
-            {justHit}
-          </p>
-        )}
-        <div className="goal-check-in">
-          <div>
-            <p className="goal-value">{page.nextCheckIn.measurableLine}</p>
-            <p className="goal-note">{page.nextCheckIn.when}</p>
+      {page.nextCheckIn && (
+        <section className="goal-section" aria-labelledby="goal-check-in">
+          <h2 id="goal-check-in">Next check-in</h2>
+          {justHit && (
+            <p className="goal-hit" role="status">
+              {justHit}
+            </p>
+          )}
+          <div className="goal-check-in">
+            <div>
+              <p className="goal-value">{page.nextCheckIn.measurableLine}</p>
+              <p className="goal-note">{page.nextCheckIn.when}</p>
+            </div>
+            <button type="button" className="goal-check-in-button" onClick={onCheckIn}>
+              Check in
+            </button>
           </div>
-          <button type="button" className="goal-check-in-button" onClick={onCheckIn}>
-            Check in
-          </button>
-        </div>
-      </section>
+        </section>
+      )}
 
       {page.notYet && (
         <NotYetSection
           card={page.notYet}
-          steps={page.timeline.heading === 'Steps'}
           onKeepDate={onKeepDate}
           onMoveDate={onMoveDate}
           onAdjust={onAdjust}
@@ -483,7 +510,6 @@ function CurrentSections({ page, justHit, onEditTarget, onCheckIn, onKeepDate, o
 
 type NotYetSectionProps = {
   card: NotYetCard
-  steps: boolean
   onKeepDate: (milestoneId: string) => void
   onMoveDate: () => void
   onAdjust: () => void
@@ -491,7 +517,7 @@ type NotYetSectionProps = {
 
 // Leads with progress since the baseline, then three ways forward. It stays
 // until one is picked, and shows nowhere but here.
-function NotYetSection({ card, steps, onKeepDate, onMoveDate, onAdjust }: NotYetSectionProps) {
+function NotYetSection({ card, onKeepDate, onMoveDate, onAdjust }: NotYetSectionProps) {
   return (
     <section className="goal-not-yet" aria-labelledby="goal-not-yet">
       <h2 id="goal-not-yet">Not yet</h2>
@@ -505,7 +531,7 @@ function NotYetSection({ card, steps, onKeepDate, onMoveDate, onAdjust }: NotYet
           Move the date
         </button>
         <button type="button" className="goal-action" onClick={onAdjust}>
-          {steps ? 'Adjust the step' : 'Adjust the milestone'}
+          Adjust the milestone
         </button>
       </div>
     </section>

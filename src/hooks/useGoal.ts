@@ -38,6 +38,7 @@ import {
   withReopened,
   withTarget,
   type GoalPage,
+  type Timeline,
   type MilestoneDraft,
   type ReopenChanges,
   type ShownRow,
@@ -264,7 +265,7 @@ export function useGoal(goalId: string, from: GoalOrigin, today: string): UseGoa
   return {
     page,
     backTo: backLabel(from, detail?.aspiration),
-    timeline: page && shownTimeline(page, expanded),
+    timeline: page?.timeline && shownTimeline(page.timeline, expanded),
     targetDraft: detail && targetDraft(detail),
     reopenDraftFor: (milestoneId) => (detail ? reopenDraft(detail, milestoneId) : { measurableLine: '', targetDate: '' }),
     justHit,
@@ -294,7 +295,7 @@ function showPage(_shown: GoalDetail, page: GoalDetail): GoalDetail {
   return page
 }
 
-function shownTimeline({ timeline }: GoalPage, expanded: boolean): ShownTimeline {
+function shownTimeline(timeline: Timeline, expanded: boolean): ShownTimeline {
   const condensable = canCondense(timeline)
   return {
     rows: expanded ? timeline.rows : condenseTimeline(timeline),

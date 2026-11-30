@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { countTarget, GOAL_DEFAULTS } from '../test/goals.ts'
+import { aTask } from '../test/tasks.ts'
 import type { AspirationRef, Goal, GoalDetail, Milestone, MilestoneStatus, WeeklyTarget } from '../api/types.ts'
 import {
   achievementLine,
@@ -107,7 +108,7 @@ function current(input: GoalDetail): CurrentPage {
 }
 
 function milestoneRows(page: CurrentPage | ReachedPage | EndedPage): MilestoneRow[] {
-  return page.timeline.rows.filter((row): row is MilestoneRow => row.kind === 'milestone')
+  return page.timeline!.rows.filter((row): row is MilestoneRow => row.kind === 'milestone')
 }
 
 describe('weekLabel', () => {
@@ -176,7 +177,7 @@ describe('goalPage started and latest', () => {
 
 describe('goalPage timeline', () => {
   it('runs from Start through each milestone to the Goal', () => {
-    const { timeline } = current(detail())
+    const timeline = current(detail()).timeline!
 
     expect(timeline.heading).toBe('Milestones')
     expect(timeline.count).toBe('1 of 4 hit')
@@ -199,7 +200,7 @@ describe('goalPage timeline', () => {
     const reached = goalPage(detail({ goal: goal({ status: 'reached', endedOn: '2026-11-10', deadline: '2027-03-01' }) }), TODAY)
 
     expect(rows.map((row) => row.statusLine)).toEqual(['Hit · Bench 150', 'Hit', 'Not yet · Bench 152', undefined])
-    expect(reached.timeline.rows.at(-1)).toMatchObject({ detail: 'Goal · Wk 22 · Mar 1', statusLine: 'Reached' })
+    expect(reached.timeline!.rows.at(-1)).toMatchObject({ detail: 'Goal · Wk 22 · Mar 1', statusLine: 'Reached' })
   })
 
   it('gives each milestone its line, when, status and result', () => {
@@ -230,47 +231,33 @@ describe('goalPage timeline', () => {
     const allHit = current(detail({ milestones: [milestone('m1', 'hit')] }))
     const none = current(detail({ milestones: [] }))
 
-    expect(allHit.timeline.rows.at(-1)).toMatchObject({ kind: 'goal', next: true, checkable: true })
-    expect(none.timeline.rows.map((row) => row.kind)).toEqual(['start', 'goal'])
-    expect(none.timeline.count).toBe('0 of 1 hit')
+    expect(allHit.timeline!.rows.at(-1)).toMatchObject({ kind: 'goal', next: true, checkable: true })
+    expect(none.timeline!.rows.map((row) => row.kind)).toEqual(['start', 'goal'])
+    expect(none.timeline!.count).toBe('0 of 1 hit')
   })
 
   it('gives the Goal row its deadline', () => {
-    const { timeline } = current(detail({ goal: goal({ deadline: '2027-03-01' }) }))
+    const timeline = current(detail({ goal: goal({ deadline: '2027-03-01' }) })).timeline!
 
     expect(timeline.rows.at(-1)).toMatchObject({ detail: 'Goal · Wk 22 · Mar 1' })
     expect(current(detail({ goal: goal({ deadline: '2027-03-01' }) })).dateRange).toEqual({ min: '2026-10-05', max: '2027-03-01' })
     expect(current(detail()).dateRange).toEqual({ min: '2026-10-05' })
   })
 
-  it('calls them Steps on a one-off goal, and every step not done can be checked in', () => {
-    const page = current(
-      detail({
-        goal: goal({ type: 'oneOff' }),
-        milestones: [milestone('s1', 'hit'), milestone('s2', 'upcoming'), milestone('s3', 'notYet'), milestone('s4', 'upcoming')],
-      }),
-    )
-
-    expect(page.timeline.heading).toBe('Steps')
-    expect(page.timeline.count).toBe('1 of 5 done')
-    expect(milestoneRows(page).map((row) => row.checkable)).toEqual([false, true, true, true])
-    expect(milestoneRows(page).map((row) => row.next)).toEqual([false, true, false, false])
-  })
-
   it('lets a paused goal be checked in, but not a reached or ended one', () => {
     expect(milestoneRows(current(detail({ goal: goal({ status: 'paused' }) })))[1].checkable).toBe(true)
     for (const status of ['reached', 'ended'] as const) {
       const page = goalPage(detail({ goal: goal({ status, endedOn: '2026-11-10' }) }), TODAY)
-      expect(page.timeline.rows.some((row) => row.kind !== 'start' && row.checkable)).toBe(false)
-      expect(page.timeline.rows.some((row) => row.kind !== 'start' && row.next)).toBe(false)
+      expect(page.timeline!.rows.some((row) => row.kind !== 'start' && row.checkable)).toBe(false)
+      expect(page.timeline!.rows.some((row) => row.kind !== 'start' && row.next)).toBe(false)
     }
   })
 
   it('counts a reached goal complete: milestones never checked in were passed on the way', () => {
     const page = goalPage(detail({ goal: goal({ status: 'reached', endedOn: '2026-11-10' }) }), TODAY)
 
-    expect(page.timeline.count).toBe('4 of 4 hit')
-    expect(page.timeline.rows.at(-1)).toMatchObject({ kind: 'goal', status: 'hit' })
+    expect(page.timeline!.count).toBe('4 of 4 hit')
+    expect(page.timeline!.rows.at(-1)).toMatchObject({ kind: 'goal', status: 'hit' })
     expect(milestoneRows(page).map((row) => [row.status, row.statusLine, row.passed])).toEqual([
       ['hit', 'Hit · Bench 150, squat 290, deadlift 330', false],
       ['upcoming', 'Passed on the way', true],
@@ -283,6 +270,43 @@ describe('goalPage timeline', () => {
       const page = goalPage(detail({ goal: goal({ status, endedOn: '2026-11-10' }) }), TODAY)
       expect(milestoneRows(page).some((row) => row.passed)).toBe(false)
     }
+  })
+})
+
+describe("goalPage, a one-off goal's steps (spec 031)", () => {
+  const steps = [
+    aTask('s1', { title: 'Empty the left wall', state: 'done', goalId: 'strong', plannedDay: '2026-11-03' }),
+    aTask('s2', { title: 'Haul boxes to the dump', goalId: 'strong', plannedDay: '2026-11-13' }),
+    aTask('s3', { title: 'Put up the shelves', goalId: 'strong', week: null }),
+  ]
+  const oneOff = (extra: Partial<Goal> = {}) => detail({ goal: goal({ type: 'oneOff', baseline: null, ...extra }), milestones: [], steps })
+
+  it('lists the steps with their count in place of the timeline, Next check-in and Not yet', () => {
+    const page = current(oneOff())
+
+    expect(page.steps).toMatchObject({ count: '1 of 3 done', canTick: true })
+    expect(page.steps?.rows.map((row) => [row.title, row.done, row.line])).toEqual([
+      ['Empty the left wall', true, undefined],
+      ['Haul boxes to the dump', false, 'Fri, Nov 13'],
+      ['Put up the shelves', false, undefined],
+    ])
+    expect(page.timeline).toBeUndefined()
+    expect(page.nextCheckIn).toBeUndefined()
+    expect(page.notYet).toBeUndefined()
+  })
+
+  it('shows a paused, reached or ended goal’s steps read-only', () => {
+    expect(current(oneOff({ status: 'paused' })).steps?.canTick).toBe(false)
+    for (const status of ['reached', 'ended'] as const) {
+      const page = goalPage(oneOff({ status, endedOn: '2026-11-10' }), TODAY)
+      expect(page.steps?.canTick).toBe(false)
+      expect(page.timeline).toBeUndefined()
+    }
+  })
+
+  it('gives building and quitting goals no steps', () => {
+    expect(current(detail()).steps).toBeUndefined()
+    expect(current(detail({ goal: goal({ type: 'quitting' }) })).steps).toBeUndefined()
   })
 })
 
@@ -328,8 +352,8 @@ describe('goalPage next check-in', () => {
     const undated = current(detail({ milestones: [milestone('m1', 'upcoming')] }))
     const passed = current(detail({ milestones: [milestone('m1', 'notYet', { targetDate: '2026-11-08' })] }))
 
-    expect(undated.nextCheckIn.when).toBe('Whenever you choose')
-    expect(passed.nextCheckIn.when).toBe('Wk 5 · Nov 8')
+    expect(undated.nextCheckIn!.when).toBe('Whenever you choose')
+    expect(passed.nextCheckIn!.when).toBe('Wk 5 · Nov 8')
   })
 
   it('points at the goal once every milestone is hit', () => {
@@ -337,7 +361,7 @@ describe('goalPage next check-in', () => {
       measurableLine: 'Bench 175, squat 350, deadlift 400',
       when: 'Mar 1',
     })
-    expect(current(detail({ milestones: [] })).nextCheckIn.when).toBe('Whenever you choose')
+    expect(current(detail({ milestones: [] })).nextCheckIn!.when).toBe('Whenever you choose')
   })
 })
 
@@ -390,9 +414,10 @@ describe('goalPage reached and ended', () => {
 })
 
 describe('achievementLine', () => {
-  it('counts milestones hit, or steps done', () => {
+  it('counts milestones hit, or the steps done as listed', () => {
     expect(achievementLine(detail())).toBe('1 of 4 milestones hit')
-    expect(achievementLine(detail({ goal: goal({ type: 'oneOff' }) }))).toBe('1 of 4 steps done')
+    const steps = [aTask('s1', { state: 'done' }), aTask('s2')]
+    expect(achievementLine(detail({ goal: goal({ type: 'oneOff' }), milestones: [], steps }))).toBe('1 of 2 steps done')
   })
 })
 
@@ -450,16 +475,6 @@ describe('pushedDates', () => {
     ])
   })
 
-  it('moves only the step itself on a one-off goal', () => {
-    expect(datesOf(pushedDates(goal({ type: 'oneOff' }), later, 'm2', '2026-11-29'))).toEqual([
-      '2026-11-02',
-      '2026-11-29',
-      '2026-11-30',
-      undefined,
-      '2026-12-28',
-    ])
-  })
-
   it('leaves a later milestone that is already hit where it is', () => {
     const withLaterHit = [
       milestone('m1', 'notYet', { targetDate: '2026-11-08' }),
@@ -482,7 +497,7 @@ describe('condenseTimeline', () => {
   // What each shown row is: a milestone's id, 'start', 'goal', or a fold's label.
   function shape(input: GoalDetail): string[] {
     const page = goalPage(input, TODAY)
-    return condenseTimeline(page.timeline).map((row) => {
+    return condenseTimeline(page.timeline!).map((row) => {
       if (row.kind === 'fold') return `fold: ${row.label}`
       if (row.kind === 'milestone') return row.milestoneId
       return row.kind
@@ -498,14 +513,14 @@ describe('condenseTimeline', () => {
   it('shows every row with four milestones or fewer, and says so', () => {
     const input = strong(['hit', 'hit', 'upcoming', 'upcoming'])
 
-    expect(canCondense(goalPage(input, TODAY).timeline)).toBe(false)
+    expect(canCondense(goalPage(input, TODAY).timeline!)).toBe(false)
     expect(shape(input)).toEqual(['start', 'm1', 'm2', 'm3', 'm4', 'goal'])
   })
 
   it('keeps the latest hit, the not-yet Next and the goal, as on Be strong', () => {
     const input = strong(['hit', 'notYet', 'upcoming', 'upcoming', 'upcoming'], [undefined, undefined, '2026-11-30'])
 
-    expect(canCondense(goalPage(input, TODAY).timeline)).toBe(true)
+    expect(canCondense(goalPage(input, TODAY).timeline!)).toBe(true)
     expect(shape(input)).toEqual(['start', 'm1', 'm2', 'fold: 3 more: Wk 9, No date, No date', 'goal'])
   })
 
@@ -519,31 +534,6 @@ describe('condenseTimeline', () => {
     const input = strong(['hit', 'hit', 'upcoming', 'upcoming', 'upcoming'])
 
     expect(shape(input)[0]).toBe('fold: Start and 1 hit milestone')
-  })
-
-  it('never folds a not-yet step on a one-off goal', () => {
-    const input = detail({
-      goal: goal({ type: 'oneOff' }),
-      milestones: [
-        milestone('s1', 'upcoming'),
-        milestone('s2', 'hit'),
-        milestone('s3', 'upcoming'),
-        milestone('s4', 'notYet'),
-        milestone('s5', 'upcoming'),
-        milestone('s6', 'upcoming'),
-      ],
-    })
-
-    expect(shape(input)).toEqual(['start', 's1', 's2', 's3', 's4', 'fold: 2 more: No date, No date', 'goal'])
-  })
-
-  it('names done steps on a one-off goal', () => {
-    const input = detail({
-      goal: goal({ type: 'oneOff' }),
-      milestones: ['hit', 'hit', 'hit', 'upcoming', 'upcoming'].map((status, index) => milestone(`s${index + 1}`, status as MilestoneStatus)),
-    })
-
-    expect(shape(input)[0]).toBe('fold: Start and 2 steps done')
   })
 
   it('keeps the last hit and the goal when all are hit', () => {
@@ -560,14 +550,13 @@ describe('condenseTimeline', () => {
 
   it('counts the rows each fold hides', () => {
     const input = strong(['hit', 'hit', 'hit', 'upcoming', 'upcoming', 'upcoming'])
-    const folds = condenseTimeline(goalPage(input, TODAY).timeline).filter((row) => row.kind === 'fold')
+    const folds = condenseTimeline(goalPage(input, TODAY).timeline!).filter((row) => row.kind === 'fold')
 
     expect(folds.map((fold) => fold.hidden)).toEqual([3, 2])
   })
 
   it('gives each fold its own key, even when two read the same', () => {
     const input = detail({
-      goal: goal({ type: 'oneOff' }),
       milestones: [
         milestone('s1', 'upcoming'),
         milestone('s2', 'upcoming'),
@@ -577,7 +566,7 @@ describe('condenseTimeline', () => {
         milestone('s6', 'upcoming'),
       ],
     })
-    const folds = condenseTimeline(goalPage(input, TODAY).timeline).filter((row) => row.kind === 'fold')
+    const folds = condenseTimeline(goalPage(input, TODAY).timeline!).filter((row) => row.kind === 'fold')
 
     expect(folds.map((fold) => fold.label)).toEqual(['2 more: No date, No date', '2 more: No date, No date'])
     expect(folds.map((fold) => fold.key)).toEqual(['fold-s2', 'fold-s5'])
@@ -586,7 +575,7 @@ describe('condenseTimeline', () => {
 
 describe('shownRowKey', () => {
   it('keys a row by what it stands for', () => {
-    const rows = condenseTimeline(goalPage(detail(), TODAY).timeline)
+    const rows = condenseTimeline(goalPage(detail(), TODAY).timeline!)
 
     expect(rows.map(shownRowKey)).toEqual(['start', 'm1', 'm2', 'm3', 'goal'])
   })
@@ -607,7 +596,7 @@ describe('backLabel', () => {
 
 describe('showAllLabel', () => {
   it('counts the milestones and the goal', () => {
-    expect(showAllLabel(current(detail()).timeline)).toBe('Show all 4')
+    expect(showAllLabel(current(detail()).timeline!)).toBe('Show all 4')
   })
 })
 
@@ -659,7 +648,7 @@ describe('the add milestone form', () => {
     const added = withMilestone(detail(), 'pending', { measurableLine: 'Bench 172' })
 
     expect(added.milestones.map((row) => row.id)).toEqual(['m1', 'm2', 'm3', 'pending'])
-    expect(current(added).timeline.count).toBe('1 of 5 hit')
+    expect(current(added).timeline!.count).toBe('1 of 5 hit')
   })
 })
 
@@ -700,9 +689,8 @@ describe('checking in, shown at once', () => {
     expect(blank).toEqual(allHit())
   })
 
-  it('says what was hit, or which step is done', () => {
+  it('says what was hit', () => {
     expect(hitLine(detail(), 'm2')).toBe('Milestone hit: Line m2')
-    expect(hitLine(detail({ goal: goal({ type: 'oneOff' }) }), 'm2')).toBe('Step done: Line m2')
   })
 })
 
@@ -725,7 +713,7 @@ describe('reopening a not-yet milestone, shown at once', () => {
       ['upcoming', '2026-11-30'],
     ])
     expect(current(kept).notYet).toBeUndefined()
-    expect(current(kept).nextCheckIn.milestoneId).toBe('m2')
+    expect(current(kept).nextCheckIn!.milestoneId).toBe('m2')
   })
 
   it('moves the date and pushes the later ones out', () => {
