@@ -155,6 +155,7 @@ it('opens a day from Coming up and comes back to Coming up', async () => {
 })
 
 it("opens Coming up from Week, then from Today's line, and goes back to each", async () => {
+  store.tasks.splice(0, store.tasks.length, ...store.tasks.filter((task) => task.origin !== 'byHand'))
   store.tasks.push({
     ...store.tasks[0],
     id: 'haircut',
@@ -179,7 +180,7 @@ it("opens Coming up from Week, then from Today's line, and goes back to each", a
   expect(await screen.findByRole('heading', { level: 1, name: 'This week' })).toBeDefined()
 
   await user.click(screen.getByRole('button', { name: 'Today' }))
-  await user.click(await screen.findByRole('button', { name: /^Coming up: / }))
+  await user.click(await screen.findByRole('button', { name: 'Coming up: Haircut · Thu ›' }))
   expect(await screen.findByRole('heading', { level: 1, name: 'Coming up' })).toBeDefined()
   expect(currentTab()).toBe('Today')
   await user.click(screen.getByRole('button', { name: 'Back to Today' }))
