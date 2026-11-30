@@ -100,6 +100,35 @@ it('opens a day from the Week screen and comes back', async () => {
   expect(await screen.findByRole('heading', { level: 1, name: 'This week' })).toBeDefined()
 })
 
+it('restores Coming up under the tab it was opened from, and goes back to the week it came from', async () => {
+  localStorage.setItem('gta.screen', JSON.stringify({ screen: 'comingUp', from: { screen: 'week', week: '2026-11-23' } }))
+  const user = userEvent.setup()
+  render(<App />)
+
+  expect(await screen.findByRole('heading', { level: 1, name: 'Coming up' })).toBeDefined()
+  expect(currentTab()).toBe('Week')
+
+  await user.click(screen.getByRole('button', { name: 'Back to Week' }))
+
+  expect(await screen.findByRole('heading', { level: 1, name: 'Week of Nov 23' })).toBeDefined()
+})
+
+it('opens a goal from Coming up and comes back to Coming up, which still goes back to Today', async () => {
+  localStorage.setItem('gta.screen', JSON.stringify({ screen: 'comingUp', from: { screen: 'today' } }))
+  const user = userEvent.setup()
+  render(<App />)
+
+  await user.click(await screen.findByRole('button', { name: /^Nov 30–Dec 6/ }))
+  await user.click(screen.getByRole('button', { name: /Deadline: Clear out the garage/ }))
+  expect(await screen.findByRole('heading', { level: 1, name: 'Clear out the garage' })).toBeDefined()
+  expect(currentTab()).toBe('Today')
+
+  await user.click(screen.getByRole('button', { name: 'Back to Coming up' }))
+  await user.click(await screen.findByRole('button', { name: 'Back to Today' }))
+
+  expect(await screen.findByRole('heading', { level: 1, name: 'Today · Wednesday' })).toBeDefined()
+})
+
 it('switches to Aspirations and remembers it', async () => {
   const user = userEvent.setup()
   const { unmount } = render(<App />)
