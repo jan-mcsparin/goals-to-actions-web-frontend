@@ -76,13 +76,21 @@ function App() {
         {/* Only the open screen: a screen that fails to draw leaves the tab bar
             and + working, and any other screen starts fresh. */}
         <ErrorBoundary key={JSON.stringify(current)}>
-          {current.screen === 'today' && <Day key="today" date={today} today={today} />}
+          {current.screen === 'today' && (
+            <Day
+              key="today"
+              date={today}
+              today={today}
+              onOpenComingUp={() => goTo({ screen: 'comingUp', from: { screen: 'today' } })}
+            />
+          )}
           {current.screen === 'week' && (
             <Week
               today={today}
               week={current.week}
               onShowWeek={(week) => goTo(week ? { screen: 'week', week } : { screen: 'week' })}
               onOpenDay={(date) => goTo({ screen: 'day', date })}
+              onOpenComingUp={(week) => goTo({ screen: 'comingUp', from: week ? { screen: 'week', week } : { screen: 'week' } })}
             />
           )}
           {current.screen === 'day' && (
@@ -90,6 +98,7 @@ function App() {
               key={current.date}
               date={current.date}
               today={today}
+              backLabel={current.from && 'Coming up'}
               onBack={() => goTo(current.from ?? { screen: 'week', week: mondayOfDay(current.date) })}
             />
           )}

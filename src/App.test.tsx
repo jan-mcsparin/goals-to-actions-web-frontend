@@ -129,6 +129,63 @@ it('opens a goal from Coming up and comes back to Coming up, which still goes ba
   expect(await screen.findByRole('heading', { level: 1, name: 'Today · Wednesday' })).toBeDefined()
 })
 
+it('opens a day from Coming up and comes back to Coming up', async () => {
+  localStorage.setItem('gta.screen', JSON.stringify({ screen: 'comingUp', from: { screen: 'week' } }))
+  store.tasks.push({
+    ...store.tasks[0],
+    id: 'haircut',
+    title: 'Haircut',
+    origin: 'byHand',
+    goalId: null,
+    recurringItemId: null,
+    state: 'open',
+    week: '2026-11-16',
+    plannedDay: '2026-11-18',
+    setAside: false,
+  })
+  const user = userEvent.setup()
+  render(<App />)
+
+  await user.click(await screen.findByRole('button', { name: /Haircut/ }))
+  expect(await screen.findByRole('heading', { level: 1, name: 'Wednesday · Nov 18' })).toBeDefined()
+
+  await user.click(screen.getByRole('button', { name: 'Back to Coming up' }))
+
+  expect(await screen.findByRole('heading', { level: 1, name: 'Coming up' })).toBeDefined()
+})
+
+it("opens Coming up from Week, then from Today's line, and goes back to each", async () => {
+  store.tasks.push({
+    ...store.tasks[0],
+    id: 'haircut',
+    title: 'Haircut',
+    origin: 'byHand',
+    goalId: null,
+    recurringItemId: null,
+    state: 'open',
+    week: '2026-11-09',
+    plannedDay: '2026-11-12',
+    timeOfDay: null,
+    dueDate: null,
+    setAside: false,
+  })
+  const user = userEvent.setup()
+  render(<App />)
+
+  await user.click(await screen.findByRole('button', { name: 'Week' }))
+  await user.click(await screen.findByRole('button', { name: 'Coming up ›' }))
+  expect(await screen.findByRole('heading', { level: 1, name: 'Coming up' })).toBeDefined()
+  await user.click(screen.getByRole('button', { name: 'Back to Week' }))
+  expect(await screen.findByRole('heading', { level: 1, name: 'This week' })).toBeDefined()
+
+  await user.click(screen.getByRole('button', { name: 'Today' }))
+  await user.click(await screen.findByRole('button', { name: /^Coming up: / }))
+  expect(await screen.findByRole('heading', { level: 1, name: 'Coming up' })).toBeDefined()
+  expect(currentTab()).toBe('Today')
+  await user.click(screen.getByRole('button', { name: 'Back to Today' }))
+  expect(await screen.findByRole('heading', { level: 1, name: 'Today · Wednesday' })).toBeDefined()
+})
+
 it('switches to Aspirations and remembers it', async () => {
   const user = userEvent.setup()
   const { unmount } = render(<App />)

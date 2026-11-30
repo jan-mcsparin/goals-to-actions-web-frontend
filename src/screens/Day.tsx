@@ -22,15 +22,20 @@ type DayProps = {
   date: string
   today: string
   onBack?: () => void
+  // Names where back goes when it isn't the day's week: "Coming up".
+  backLabel?: string
+  // Today only: its last line opens Coming up.
+  onOpenComingUp?: () => void
 }
 
-export function Day({ date, today, onBack }: DayProps) {
+export function Day({ date, today, onBack, backLabel, onOpenComingUp }: DayProps) {
   const {
     heading,
     weekTitle,
     day,
     asking,
     waiting,
+    comingUp,
     message,
     clearMessage,
     view,
@@ -83,7 +88,7 @@ export function Day({ date, today, onBack }: DayProps) {
   if (!day) {
     return (
       <main className="today" aria-busy={!message}>
-        {message && <DayTop heading={heading} weekTitle={weekTitle} onBack={onBack} />}
+        {message && <DayTop heading={heading} weekTitle={backLabel ?? weekTitle} onBack={onBack} />}
         <ScreenMessage message={shownMessage.shown} onDismiss={shownMessage.dismiss} />
       </main>
     )
@@ -110,7 +115,7 @@ export function Day({ date, today, onBack }: DayProps) {
     <main className="today" data-view={view}>
       <DayTop
         heading={heading}
-        weekTitle={weekTitle}
+        weekTitle={backLabel ?? weekTitle}
         onBack={onBack}
         progress={isEmpty || notOpen ? undefined : { ...progress, label: isToday ? 'Done today' : 'Done this day' }}
       />
@@ -182,6 +187,12 @@ export function Day({ date, today, onBack }: DayProps) {
       {canPlace && (
         <button type="button" className="today-pull" onClick={() => openSheet({ kind: 'pull' })}>
           Pull from bank
+        </button>
+      )}
+
+      {comingUp && onOpenComingUp && (
+        <button type="button" className="today-coming-up" onClick={onOpenComingUp}>
+          {`${comingUp} ›`}
         </button>
       )}
 

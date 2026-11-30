@@ -24,6 +24,7 @@ import {
   waitingLine,
 } from '../domain/today.ts'
 import { weekdayAndDate } from '../domain/add.ts'
+import { nextUpLine } from '../domain/comingUp.ts'
 import { REMOVE_FAILED } from '../domain/deleting.ts'
 import { notOpenDayOf, type NotOpenDay } from '../domain/notOpenDay.ts'
 import { quitRows, type QuitRow } from '../domain/quitting.ts'
@@ -84,6 +85,8 @@ export type UseDay = {
   asking: StillMattersAsk[]
   // On Today only, while changes wait after a failed send: "3 changes waiting to send".
   waiting?: string
+  // On today's date only: "Coming up: Haircut · Wed at 4:30 p.m.", from the stored week's nextUp.
+  comingUp?: string
   message?: string
   // Lets the message go once it has gone from the screen, so the same text set
   // again shows again.
@@ -266,6 +269,7 @@ export function useDay(date: string, today: string): UseDay {
     day: plan && week && viewOf(plan, week, view, today),
     asking: date === today ? asked.map(askAbout) : [],
     waiting: date === today && queue.stalled ? waitingLine(queue.waiting) : undefined,
+    comingUp: date === today ? nextUpLine(week?.nextUp, today) : undefined,
     message,
     clearMessage: () => setMessage(undefined),
     view,

@@ -15,7 +15,7 @@ import {
   rateUrge,
   wrapUpWeek,
 } from '../api/client.ts'
-import { resetStore } from '../api/mockStore.ts'
+import { resetStore, store } from '../api/mockStore.ts'
 import { Day } from './Day.tsx'
 
 vi.mock('../api/client.ts', async (importOriginal) => {
@@ -963,5 +963,82 @@ describe("Day of a week that hasn't opened", () => {
 
     expect(await screen.findByText('Nothing set yet')).toBeDefined()
     expect(screen.queryByRole('region', { name: 'Also that day' })).toBeNull()
+  })
+})
+
+describe("Today's Coming up line", () => {
+  function addHaircut(fields: Record<string, unknown> = {}) {
+    store.tasks.push({
+      ...store.tasks[0],
+      id: 'haircut',
+      title: 'Haircut',
+      origin: 'byHand',
+      goalId: null,
+      recurringItemId: null,
+      state: 'open',
+      week: '2026-11-16',
+      plannedDay: '2026-11-18',
+      timeOfDay: { kind: 'at', time: '16:30' },
+      dueDate: null,
+      setAside: false,
+      ...fields,
+    })
+  }
+
+  function withoutHandAddedTasks() {
+    store.tasks.splice(0, store.tasks.length, ...store.tasks.filter((task) => task.origin !== 'byHand'))
+  }
+
+  it('names the next thing set to a day, last on Today, and opens Coming up', async () => {
+    withoutHandAddedTasks()
+    addHaircut()
+    const user = userEvent.setup()
+    const onOpenComingUp = vi.fn()
+    render(<Day date={WEDNESDAY_DAY} today={WEDNESDAY_DAY} onOpenComingUp={onOpenComingUp} />)
+
+    await user.click(await screen.findByRole('button', { name: 'Coming up: Haircut · Wed, Nov 18 at 4:30 p.m. ›' }))
+
+    expect(onOpenComingUp).toHaveBeenCalled()
+  })
+
+  it('is left out with nothing coming', async () => {
+    withoutHandAddedTasks()
+    render(<Day date={WEDNESDAY_DAY} today={WEDNESDAY_DAY} onOpenComingUp={() => {}} />)
+
+    await screen.findByRole('heading', { level: 1, name: 'Today · Wednesday' })
+    expect(screen.queryByRole('button', { name: /^Coming up/ })).toBeNull()
+  })
+
+  it("is left out when the stored week's next thing has come", async () => {
+    withoutHandAddedTasks()
+    addHaircut({ week: '2026-11-09', plannedDay: '2026-11-12' })
+    // Thursday: the week read still names Thursday's haircut until it reads again.
+    const week = await getWeek()
+    vi.mocked(getWeek).mockResolvedValueOnce(week)
+    vi.setSystemTime(new Date(2026, 10, 12, 9, 0))
+    render(<Day date="2026-11-12" today="2026-11-12" onOpenComingUp={() => {}} />)
+
+    await screen.findByRole('heading', { level: 1, name: 'Today · Thursday' })
+    expect(week.nextUp?.id).toBe('haircut')
+    expect(screen.queryByRole('button', { name: /^Coming up/ })).toBeNull()
+  })
+
+  it('is not on any other opened day', async () => {
+    withoutHandAddedTasks()
+    addHaircut()
+    render(<Day date="2026-11-10" today={WEDNESDAY_DAY} onBack={() => {}} />)
+
+    await screen.findByRole('heading', { level: 1, name: 'Tuesday · Nov 10' })
+    expect(screen.queryByRole('button', { name: /^Coming up/ })).toBeNull()
+  })
+
+  it('names Coming up as the way back on a day opened from it', async () => {
+    const user = userEvent.setup()
+    const onBack = vi.fn()
+    render(<Day date="2026-11-18" today={WEDNESDAY_DAY} onBack={onBack} backLabel="Coming up" />)
+
+    await user.click(await screen.findByRole('button', { name: 'Back to Coming up' }))
+
+    expect(onBack).toHaveBeenCalled()
   })
 })
