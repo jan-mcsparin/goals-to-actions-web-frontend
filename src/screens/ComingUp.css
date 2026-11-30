@@ -104,9 +104,11 @@
   color: var(--muted);
 }
 
+/* Wide enough for "Wed 16" in bold, with a gap before the dot. */
 .coming-up-day {
   display: grid;
-  grid-template-columns: 3.5rem 1fr;
+  grid-template-columns: 4.25rem 1fr;
+  column-gap: 0.5rem;
   align-items: start;
 }
 
