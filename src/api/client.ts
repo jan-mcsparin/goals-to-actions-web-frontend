@@ -128,12 +128,12 @@ export async function getWeek(asked?: string): Promise<Week> {
 // counts and markers as getWeek gives them, and its dated tasks.
 export async function getComingUp(): Promise<ComingUpRead> {
   if (realApi) return realPlan.getComingUp()
-  const weeks = comingUpWeeks()
+  const dated = datedTasks()
   const read = await Promise.all(
-    weeks.map(async (week) => {
+    comingUpWeeks().map(async (week) => {
       const { status, counts, checkIns, deadlines } = await getWeek(week)
       const days = weekDays(week)
-      const tasks = datedTasks().filter(({ day }) => days.includes(day)).map(({ task }) => task)
+      const tasks = dated.filter(({ day }) => days.includes(day)).map(({ task }) => task)
       return { week, status: status === 'open' ? ('open' as const) : ('notOpen' as const), counts, tasks, checkIns, deadlines }
     }),
   )
