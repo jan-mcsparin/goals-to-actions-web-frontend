@@ -1,14 +1,12 @@
-# 083: Coming up
+# 031: A one-off goal's steps are tasks
 
-- [x] 1. Types
-- [x] 2. The wording
-- [x] 3. The read
-- [x] Checkpoint: tests, lint, build
-- [x] 4. Navigation
-- [x] 5. The hook
-- [x] 6. The page
-- [x] 7. Getting there
-- [x] Checkpoint: tests, lint, build
-- [x] 8. Docs
-- [x] 9. The check
-- [x] Review, then the PR
+- [ ] 1. Mock steps
+- [ ] 2. Step wording and replay
+- [ ] 3. The page model
+- [ ] Checkpoint: tests, lint, build
+- [ ] 4. The hook
+- [ ] 5. The page and sheets
+- [ ] Checkpoint: tests, lint, build
+- [ ] 6. Docs
+- [ ] 7. The check
+- [ ] Review, then the PR (after API #60 is merged)
