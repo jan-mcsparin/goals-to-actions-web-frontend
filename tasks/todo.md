@@ -9,6 +9,6 @@
 - [x] 6. The page
 - [x] 7. Getting there
 - [x] Checkpoint: tests, lint, build
-- [ ] 8. Docs
+- [x] 8. Docs
 - [ ] 9. The check
 - [ ] Review, then the PR

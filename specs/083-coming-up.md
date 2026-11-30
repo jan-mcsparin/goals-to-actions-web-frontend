@@ -1,6 +1,6 @@
 # Spec: Coming up
 
-Status: draft, 2026-11-26; decisions 1 to 7 agreed with Jan as recommended. Finalised when its plan is written. Issue: [#83](https://github.com/jan-mcsparin/goals-to-actions-web-frontend/issues/83). The last front-end piece of the scheduling brief, after [080](080-any-week.md), [082](082-move-and-remove.md) and [081](081-late-check-offs.md). Needs API [#52](https://github.com/jan-mcsparin/goals-to-actions-api/issues/52) ([`api/specs/coming-up.md`](../../api/specs/coming-up.md), built): `getComingUp` and the week read's `nextUp`. This PR regenerates the types for it.
+Status: built 2026-11-30, decisions 1 to 7 agreed with Jan as recommended; plan in `tasks/plan.md`. Issue: [#83](https://github.com/jan-mcsparin/goals-to-actions-web-frontend/issues/83). The last front-end piece of the scheduling brief, after [080](080-any-week.md), [082](082-move-and-remove.md) and [081](081-late-check-offs.md). Needs API [#52](https://github.com/jan-mcsparin/goals-to-actions-api/issues/52) ([`api/specs/coming-up.md`](../../api/specs/coming-up.md), built): `getComingUp` and the week read's `nextUp`. This PR regenerates the types for it.
 
 ## Objective
 
@@ -114,3 +114,11 @@ export function nextUpLine(nextUp: Task | null, today: string): string | undefin
 ## Open questions
 
 None.
+
+## As built
+
+- **Navigation:** `{ screen: 'comingUp', from }` with `from` Today or Week (and the week on show). A day or goal opened from it carries the whole Coming up screen as its `from`, so back from Coming up still goes where it came from. A bad stored `from` falls back to Today on Coming up; on a day it's dropped and back goes to the day's week.
+- **`ComingUpRead`** (`api/types.ts`) is the 12 weeks plus the ids of one-off goals, read from `/coming-up` and `/goals` side by side (`realPlan.getComingUp`).
+- **Today's line** shows only on the Today screen (App passes `onOpenComingUp` there alone). A stored week from before `nextUp` counts as none.
+- **"Wed, Dec 16"** has no year: Coming up reaches 12 weeks, so a weekday and date can't be mistaken.
+- **`CountsLine`** takes `as="span"` so Coming up's counts can sit inside its row's button.
