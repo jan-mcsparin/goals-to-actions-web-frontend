@@ -67,21 +67,20 @@ function rowTitles(group: HTMLElement) {
 }
 
 describe('Day', () => {
-  it("shows today's plan in groups, in day order, with progress", async () => {
+  it("shows today's plan as one list in day order, with progress", async () => {
     render(<Day date={WEDNESDAY_DAY} today={WEDNESDAY_DAY} />)
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Today · Wednesday' })).toBeDefined()
     expect(screen.getByText('0 of 4 done')).toBeDefined()
 
-    const keep = screen.getByRole('region', { name: 'Keep life running' })
-    expect(rowTitles(keep)).toEqual(['Move the car for street sweeping', 'Fill out my ballot'])
-    expect(within(keep).getByText('by 7 a.m.')).toBeDefined()
-
-    const forward = screen.getByRole('region', { name: 'Move forward' })
-    expect(rowTitles(forward)).toEqual(['Lift: bench day', 'Laundry'])
-    expect(within(forward).getByText('at 6 p.m.')).toBeDefined()
-    expect(within(forward).getByText('Be strong · Be fit')).toBeDefined()
-    expect(within(forward).getByText('Keep a calm home')).toBeDefined()
+    const list = screen.getByRole('region', { name: 'Tasks' })
+    expect(rowTitles(list)).toEqual(['Move the car for street sweeping', 'Lift: bench day', 'Laundry', 'Fill out my ballot'])
+    expect(within(list).getByText('by 7 a.m.')).toBeDefined()
+    expect(within(list).getByText('at 6 p.m.')).toBeDefined()
+    expect(within(list).getByText('Be strong · Be fit')).toBeDefined()
+    expect(within(list).getByText('Keep a calm home')).toBeDefined()
+    expect(screen.queryByRole('heading', { level: 2, name: 'Keep life running' })).toBeNull()
+    expect(screen.queryByRole('heading', { level: 2, name: 'Move forward' })).toBeNull()
 
     const freeTime = screen.getByRole('region', { name: 'Free time' })
     expect(within(freeTime).getByText('The rest is yours.')).toBeDefined()
@@ -102,6 +101,35 @@ describe('Day', () => {
 
     expect(laundry.getAttribute('aria-checked')).toBe('false')
     expect(screen.getByText('0 of 4 done')).toBeDefined()
+  })
+
+  it('moves a ticked task to the bottom of List, and back to its place once unticked', async () => {
+    const user = userEvent.setup()
+    render(<Day date={WEDNESDAY_DAY} today={WEDNESDAY_DAY} />)
+    const list = await screen.findByRole('region', { name: 'Tasks' })
+
+    await user.click(screen.getByRole('checkbox', { name: 'Move the car for street sweeping' }))
+
+    expect(rowTitles(list)).toEqual(['Lift: bench day', 'Laundry', 'Fill out my ballot', 'Move the car for street sweeping'])
+
+    await user.click(screen.getByRole('checkbox', { name: 'Move the car for street sweeping' }))
+
+    expect(rowTitles(list)).toEqual(['Move the car for street sweeping', 'Lift: bench day', 'Laundry', 'Fill out my ballot'])
+  })
+
+  it('moves a ticked task to the bottom of its group in By goal', async () => {
+    const user = userEvent.setup()
+    render(<Day date={WEDNESDAY_DAY} today={WEDNESDAY_DAY} />)
+    await user.click(await screen.findByRole('button', { name: 'By goal' }))
+    const upkeep = screen.getByRole('region', { name: 'Keep life running' })
+
+    await user.click(screen.getByRole('checkbox', { name: 'Move the car for street sweeping' }))
+
+    expect(rowTitles(upkeep)).toEqual(['Fill out my ballot', 'Move the car for street sweeping'])
+
+    await user.click(screen.getByRole('checkbox', { name: 'Move the car for street sweeping' }))
+
+    expect(rowTitles(upkeep)).toEqual(['Move the car for street sweeping', 'Fill out my ballot'])
   })
 
   it('says a failed save above the tab bar, and lets it go after a few seconds', async () => {
@@ -195,7 +223,7 @@ describe('Day', () => {
   it('shows only the day bar in List', async () => {
     render(<Day date={WEDNESDAY_DAY} today={WEDNESDAY_DAY} />)
 
-    await screen.findByRole('region', { name: 'Move forward' })
+    await screen.findByRole('region', { name: 'Tasks' })
     expect(screen.getAllByRole('progressbar').map((bar) => bar.getAttribute('aria-label'))).toEqual(['Done today'])
   })
 
@@ -210,11 +238,7 @@ describe('Day', () => {
     await user.click(within(sheet).getByRole('button', { name: 'Lift: deadlift day' }))
 
     expect(screen.queryByRole('dialog')).toBeNull()
-    expect(rowTitles(screen.getByRole('region', { name: 'Move forward' }))).toEqual([
-      'Lift: bench day',
-      'Laundry',
-      'Lift: deadlift day',
-    ])
+    expect(rowTitles(screen.getByRole('region', { name: 'Tasks' })).at(-1)).toBe('Lift: deadlift day')
     expect(screen.getByText('0 of 5 done')).toBeDefined()
     expect(placeTask).toHaveBeenCalledWith('task-lift-bank', '2026-11-09', WEDNESDAY_DAY)
   })
@@ -276,9 +300,10 @@ describe('Day', () => {
 
     expect(screen.queryByRole('dialog')).toBeNull()
     // In the swapped task's place until sent; then in the order the week read gives.
-    expect([...rowTitles(screen.getByRole('region', { name: 'Keep life running' }))].sort()).toEqual([
+    expect([...rowTitles(screen.getByRole('region', { name: 'Tasks' }))].sort()).toEqual([
       'Call the dentist',
       'Fill out my ballot',
+      'Lift: bench day',
       'Move the car for street sweeping',
     ])
     expect(screen.getByText('0 of 4 done')).toBeDefined()
@@ -340,8 +365,8 @@ describe('Day', () => {
     const sheet = await screen.findByRole('dialog', { name: 'Swap Laundry for' })
     await user.click(await within(sheet).findByRole('button', { name: 'Sort the garage shelves' }))
 
-    const forward = screen.getByRole('region', { name: 'Move forward' })
-    expect(within(forward).getByText('Clear out the garage · Keep a calm home')).toBeDefined()
+    const list = screen.getByRole('region', { name: 'Tasks' })
+    expect(within(list).getByText('Clear out the garage · Keep a calm home')).toBeDefined()
   })
 
   it('offers no menu on a done task, since a tap undoes it', async () => {

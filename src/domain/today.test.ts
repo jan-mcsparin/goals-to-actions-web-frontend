@@ -103,60 +103,61 @@ describe('goalSubline', () => {
 })
 
 describe('groupForList', () => {
-  it('puts recurring and unattached tasks under Keep life running and goal tasks under Move forward', () => {
+  it('is one untitled list of every kind of task, timed ones first in time order across kinds', () => {
     const sections = groupForList(
       plan([
-        task('Lift', { goalId: 'goal-strong' }),
+        task('Untimed goal', { goalId: 'goal-strong' }),
+        task('Trash', { recurringItemId: 'rec-trash', timeOfDay: { kind: 'by', time: '19:00' } }),
+        task('Ballot'),
+        task('Lift', { goalId: 'goal-strong', timeOfDay: { kind: 'at', time: '09:00' } }),
+      ]),
+    )
+
+    expect(sections).toHaveLength(1)
+    expect(sections[0]).toMatchObject({ label: 'Tasks' })
+    expect(sections[0].title).toBeUndefined()
+    expect(titles(sections[0].rows)).toEqual(['Lift', 'Trash', 'Untimed goal', 'Ballot'])
+  })
+
+  it('names goal work and an aspiration\'s own item, and gives upkeep and loose tasks no subline', () => {
+    const [list] = groupForList(
+      plan([
+        task('Lift', { goalId: 'goal-strong', timeOfDay: { kind: 'at', time: '18:00' } }),
+        task('Stretch', { recurringItemId: 'rec-stretch', aspiration: fit, fixedDay: true }),
         task('Trash', { recurringItemId: 'rec-trash' }),
         task('Ballot'),
       ]),
     )
 
-    expect(sections.map((section) => section.title)).toEqual(['Keep life running', 'Move forward'])
-    expect(titles(sections[0].rows)).toEqual(['Trash', 'Ballot'])
-    expect(titles(sections[1].rows)).toEqual(['Lift'])
-  })
-
-  it("puts a recurring item's task under an aspiration in Move forward, named by it", () => {
-    const sections = groupForList(
-      plan([
-        task('Stretch', { recurringItemId: 'rec-stretch', aspiration: fit, fixedDay: true }),
-        task('Trash', { recurringItemId: 'rec-trash' }),
-      ]),
-    )
-
-    expect(sections.map((section) => [section.title, titles(section.rows)])).toEqual([
-      ['Keep life running', ['Trash']],
-      ['Move forward', ['Stretch']],
+    expect(list.rows.map((row) => [row.task.title, row.subline])).toEqual([
+      ['Lift', 'Be strong · Be fit'],
+      ['Stretch', 'Be fit'],
+      ['Trash', undefined],
+      ['Ballot', undefined],
     ])
-    expect(sections[1].rows[0]).toMatchObject({ subline: 'Be fit', fixed: true })
+    expect(list.rows[0].timeLabel).toBe('at 6 p.m.')
+    expect(list.rows[1].fixed).toBe(true)
   })
 
-  it('orders timed tasks by time, then untimed tasks in plan order', () => {
-    const [keep] = groupForList(
-      plan([
-        task('Untimed A'),
-        task('Evening', { timeOfDay: { kind: 'at', time: '18:00' } }),
-        task('Untimed B'),
-        task('Morning', { timeOfDay: { kind: 'by', time: '07:00' } }),
-      ]),
-    )
+  it('moves done tasks to the bottom, in their order, and back to their place once unticked', () => {
+    const tasks = [
+      task('Evening', { timeOfDay: { kind: 'at', time: '18:00' } }),
+      task('Untimed A'),
+      task('Morning', { timeOfDay: { kind: 'by', time: '07:00' }, state: 'done' }),
+      task('Untimed B', { state: 'done' }),
+    ]
 
-    expect(titles(keep.rows)).toEqual(['Morning', 'Evening', 'Untimed A', 'Untimed B'])
+    expect(titles(groupForList(plan(tasks))[0].rows)).toEqual(['Evening', 'Untimed A', 'Morning', 'Untimed B'])
+
+    const unticked = tasks.map((one) => (one.title === 'Morning' ? { ...one, state: 'open' as const } : one))
+    expect(titles(groupForList(plan(unticked))[0].rows)).toEqual(['Morning', 'Evening', 'Untimed A', 'Untimed B'])
   })
 
-  it('adds time labels and goal sublines', () => {
-    const [forward] = groupForList(
-      plan([task('Lift', { goalId: 'goal-strong', timeOfDay: { kind: 'at', time: '18:00' } })]),
-    )
-
-    expect(forward.rows[0]).toMatchObject({ timeLabel: 'at 6 p.m.', subline: 'Be strong · Be fit' })
-  })
-
-  it('leaves out tasks that went back to the bank, and empty groups', () => {
-    const sections = groupForList(plan([task('Ballot'), task('Lift', { goalId: 'goal-strong', plannedDay: null })]))
-
-    expect(sections.map((section) => section.title)).toEqual(['Keep life running'])
+  it('leaves out tasks that went back to the bank, and is empty with none', () => {
+    expect(titles(groupForList(plan([task('Ballot'), task('Lift', { goalId: 'goal-strong', plannedDay: null })]))[0].rows)).toEqual([
+      'Ballot',
+    ])
+    expect(groupForList(plan([task('Lift', { plannedDay: null })]))).toEqual([])
   })
 })
 
@@ -191,9 +192,9 @@ describe('a past week\'s tasks (spec 081)', () => {
 
     expect(groupForList(dayPlan).flatMap((section) => section.rows.map((row) => row.task.title))).toEqual([
       'Groceries',
+      'Lift',
       'Ballot',
       'Paint',
-      'Lift',
     ])
     expect(progress(dayPlan)).toEqual({ done: 1, total: 4 })
   })
@@ -287,6 +288,24 @@ describe('groupByGoal', () => {
     expect(sections.map((section) => [section.title, section.progress])).toEqual([
       ['Keep life running', { done: 1, total: 1 }],
       ['Be strong · Be fit', { done: 1, total: 2 }],
+    ])
+  })
+
+  it('moves done tasks to the bottom of each group, keeping the cards in priority order', () => {
+    const sections = groupByGoal(
+      plan([
+        task('Lift', { goalId: 'goal-strong', state: 'done', timeOfDay: { kind: 'at', time: '07:00' } }),
+        task('Run', { goalId: 'goal-strong' }),
+        task('Build', { goalId: 'goal-proto', state: 'done' }),
+        task('Trash', { recurringItemId: 'rec-trash', state: 'done' }),
+        task('Ballot'),
+      ]),
+    )
+
+    expect(sections.map((section) => [section.title, titles(section.rows)])).toEqual([
+      ['Keep life running', ['Ballot', 'Trash']],
+      ['Prototype · Be a builder', ['Build']],
+      ['Be strong · Be fit', ['Run', 'Lift']],
     ])
   })
 

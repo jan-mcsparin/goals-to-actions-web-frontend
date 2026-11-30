@@ -16,13 +16,26 @@ export type TaskRow = {
 
 export type Progress = { done: number; total: number }
 
-export type Section = {
+// A group under a heading in By goal (Keep life running or a goal's card), with its bar.
+type Group = {
   id: string
   title: string
   rows: TaskRow[]
   // By goal only: how much of this card is done on the day.
   progress?: Progress
+  label?: never
 }
+
+// List's one section is the day in order, not a group: no heading, named for screen readers.
+type DayList = {
+  id: string
+  label: string
+  rows: TaskRow[]
+  title?: never
+  progress?: never
+}
+
+export type Section = Group | DayList
 
 // One day of a week: its tasks, and the tasks asking "Still matter?" wherever they sit that
 // week (Today shows them).
@@ -33,7 +46,6 @@ export type Day = {
 }
 
 const KEEP_LIFE_RUNNING = 'Keep life running'
-const MOVE_FORWARD = 'Move forward'
 
 export function dayOf(week: Week, date: string): Day {
   return {
@@ -79,34 +91,24 @@ export function goalSubline(task: Pick<Task, 'goalLabel' | 'aspiration'>): strin
   return task.aspiration ? `${task.goalLabel} · ${task.aspiration.name}` : task.goalLabel
 }
 
+// The day in order: timed tasks at their times across every kind, untimed after, done at the end.
 export function groupForList(plan: Day): Section[] {
-  const tasks = inDayOrder(visibleTasks(plan))
-  const sections: Section[] = [
-    {
-      id: 'keep-life-running',
-      title: KEEP_LIFE_RUNNING,
-      rows: tasks.filter(isMaintenance).map((task) => rowFor(task)),
-    },
-    {
-      id: 'move-forward',
-      title: MOVE_FORWARD,
-      rows: tasks.filter((task) => !isMaintenance(task)).map((task) => rowFor(task, goalSubline(task))),
-    },
-  ]
-  return sections.filter((section) => section.rows.length > 0)
+  const tasks = doneLast(inDayOrder(visibleTasks(plan)))
+  if (tasks.length === 0) return []
+  return [{ id: 'day', label: 'Tasks', rows: tasks.map((task) => rowFor(task, goalSubline(task))) }]
 }
 
 export function groupByGoal(plan: Day): Section[] {
   const tasks = inDayOrder(visibleTasks(plan))
-  const maintenance: Section = {
+  const maintenance: Group = {
     id: 'keep-life-running',
     title: KEEP_LIFE_RUNNING,
-    rows: tasks.filter(isMaintenance).map((task) => rowFor(task)),
+    rows: doneLast(tasks.filter(isMaintenance)).map((task) => rowFor(task)),
   }
   const goalCards = cardsByPriority(tasks).map((cardTask) => ({
     id: cardOf(cardTask)!,
     title: goalSubline(cardTask)!,
-    rows: tasks.filter((task) => cardOf(task) === cardOf(cardTask)).map((task) => rowFor(task)),
+    rows: doneLast(tasks.filter((task) => cardOf(task) === cardOf(cardTask))).map((task) => rowFor(task)),
   }))
   return [maintenance, ...goalCards]
     .filter((section) => section.rows.length > 0)
@@ -149,6 +151,12 @@ export function inDayOrder(tasks: Task[]): Task[] {
     .sort((a, b) => a.timeOfDay!.time.localeCompare(b.timeOfDay!.time))
   const untimed = tasks.filter((task) => !task.timeOfDay)
   return [...timed, ...untimed]
+}
+
+// Done tasks sink below the rest, each part keeping its order; worked out afresh each time, so
+// an unticked task is back in its place.
+function doneLast(tasks: Task[]): Task[] {
+  return [...tasks.filter((task) => !isDone(task)), ...tasks.filter(isDone)]
 }
 
 function rowFor(task: Task, subline?: string): TaskRow {
