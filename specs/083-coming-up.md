@@ -1,6 +1,6 @@
 # Spec: Coming up
 
-Status: draft, 2026-11-26; decisions 1 to 7 agreed with Jan as recommended. Finalised when its plan is written. Issue: [#83](https://github.com/jan-mcsparin/goals-to-actions-web-frontend/issues/83). The last front-end piece of the scheduling brief, after [080](080-any-week.md), [082](082-move-and-remove.md) and [081](081-late-check-offs.md). Needs API [#52](https://github.com/jan-mcsparin/goals-to-actions-api/issues/52) ([`api/specs/coming-up.md`](../../api/specs/coming-up.md), built): `getComingUp` and the week read's `nextUp`. This PR regenerates the types for it.
+Status: built 2026-11-30, decisions 1 to 7 agreed with Jan as recommended; plan in `tasks/plan.md`. Issue: [#83](https://github.com/jan-mcsparin/goals-to-actions-web-frontend/issues/83). The last front-end piece of the scheduling brief, after [080](080-any-week.md), [082](082-move-and-remove.md) and [081](081-late-check-offs.md). Needs API [#52](https://github.com/jan-mcsparin/goals-to-actions-api/issues/52) ([`api/specs/coming-up.md`](../../api/specs/coming-up.md), built): `getComingUp` and the week read's `nextUp`. This PR regenerates the types for it.
 
 ## Objective
 
@@ -114,3 +114,16 @@ export function nextUpLine(nextUp: Task | null, today: string): string | undefin
 ## Open questions
 
 None.
+
+## As built
+
+- **Navigation:** `{ screen: 'comingUp', from }` with `from` Today or Week (and the week on show). A day or goal opened from it carries the whole Coming up screen as its `from`, so back from Coming up still goes where it came from. A bad stored `from` falls back to Today on Coming up; on a day it's dropped and back goes to the day's week.
+- **`ComingUpRead`** (`api/types.ts`) is the 12 weeks plus the ids of one-off goals, read from `/coming-up` and `/goals` side by side (`realPlan.getComingUp`).
+- **Reads again after an Add** made on top of it (the data revision, as every other read does), keeping what's shown meanwhile; a later read that fails keeps it too, and the offline line shows only when nothing has loaded.
+- **Today's line** shows only on the Today screen (App passes `onOpenComingUp` there alone). A stored week from before `nextUp` counts as none.
+- **"Wed, Dec 16"** has no year: Coming up reaches 12 weeks, so a weekday and date can't be mistaken.
+- **`CountsLine`** takes `as="span"` so Coming up's counts can sit inside its row's button.
+
+## Checked
+
+By a Sonnet agent at 390 px against the local API, 2026-11-30 (a Monday), with "Verification: …" data: a task on Wed Dec 9 at 4:30 p.m., a due-only task, a one-off goal with two steps (one timed), a building goal with a milestone and a deadline in Dec 7–13. Coming up › shows on this week, last week and a later week, right-aligned; back returns to the week it came from, Week tab lit. Today's last line read "Coming up: Verification: haircut · Wed, Dec 9 at 4:30 p.m. ›", opened Coming up under Today with "‹ Today", and was absent on a day opened from Week. Coming up showed 12 rows, the first two open, the marker only on Dec 7–13, "Nothing set to a day" on an empty week, and every second line as specified (time, Due, Step · goal, Step · goal · time, check-in, deadline). A task opened its day with "‹ Coming up" and back returned there, whose own back still went to Week; a check-in and a deadline opened the goal and came back; See the week › opened that week. A task added from + on Coming up appeared at once. No horizontal scroll on Coming up, Week or Today; a long marker trims with an ellipsis while the range and bar stay whole (checked with longer text in the page). Offline, Coming up showed its line and Today kept its Coming up line. No app errors in the console. Found and fixed: the date column was too narrow for "Wed 16". Not seen live: "due Tue" and the weekday-alone wording (no data in those cases; covered by `domain/comingUp.test.ts`). Noted on #89: the counts line reads without breaks for screen readers (`CountsLine`, also on Week).

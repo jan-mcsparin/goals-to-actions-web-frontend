@@ -15,6 +15,7 @@ import { useQueue } from './hooks/useQueue.ts'
 import { useSession, type UseSession } from './hooks/useSession.ts'
 import { Aspiration } from './screens/Aspiration.tsx'
 import { Aspirations } from './screens/Aspirations.tsx'
+import { ComingUp } from './screens/ComingUp.tsx'
 import { Day } from './screens/Day.tsx'
 import { GoalDetail } from './screens/GoalDetail.tsx'
 import { Settings } from './screens/Settings.tsx'
@@ -75,17 +76,40 @@ function App() {
         {/* Only the open screen: a screen that fails to draw leaves the tab bar
             and + working, and any other screen starts fresh. */}
         <ErrorBoundary key={JSON.stringify(current)}>
-          {current.screen === 'today' && <Day key="today" date={today} today={today} />}
+          {current.screen === 'today' && (
+            <Day
+              key="today"
+              date={today}
+              today={today}
+              onOpenComingUp={() => goTo({ screen: 'comingUp', from: { screen: 'today' } })}
+            />
+          )}
           {current.screen === 'week' && (
             <Week
               today={today}
               week={current.week}
               onShowWeek={(week) => goTo(week ? { screen: 'week', week } : { screen: 'week' })}
               onOpenDay={(date) => goTo({ screen: 'day', date })}
+              onOpenComingUp={(week) => goTo({ screen: 'comingUp', from: week ? { screen: 'week', week } : { screen: 'week' } })}
             />
           )}
           {current.screen === 'day' && (
-            <Day key={current.date} date={current.date} today={today} onBack={() => goTo({ screen: 'week', week: mondayOfDay(current.date) })} />
+            <Day
+              key={current.date}
+              date={current.date}
+              today={today}
+              backLabel={current.from && 'Coming up'}
+              onBack={() => goTo(current.from ?? { screen: 'week', week: mondayOfDay(current.date) })}
+            />
+          )}
+          {current.screen === 'comingUp' && (
+            <ComingUp
+              backTo={current.from.screen === 'week' ? 'Week' : 'Today'}
+              onBack={() => goTo(current.from)}
+              onOpenDay={(date) => goTo({ screen: 'day', date, from: current })}
+              onOpenGoal={(goalId) => goTo({ screen: 'goal', goalId, from: current })}
+              onShowWeek={(week) => goTo({ screen: 'week', week })}
+            />
           )}
           {current.screen === 'aspirations' && (
             <Aspirations

@@ -1,13 +1,14 @@
-# 081: Tick off a past day's tasks late
+# 083: Coming up
 
-- [x] 1. The wording and what's ticked
-- [x] 2. Replay tests
-- [x] 3. The mock
+- [x] 1. Types
+- [x] 2. The wording
+- [x] 3. The read
 - [x] Checkpoint: tests, lint, build
-- [x] 4. The day's hook
-- [x] 5. The screen
-- [x] 6. The quit row on a closed week's day
-- [x] Checkpoint: the screen end to end (tests; the check below runs it live)
-- [x] 7. Docs
-- [x] 8. The check
+- [x] 4. Navigation
+- [x] 5. The hook
+- [x] 6. The page
+- [x] 7. Getting there
+- [x] Checkpoint: tests, lint, build
+- [x] 8. Docs
+- [x] 9. The check
 - [x] Review, then the PR

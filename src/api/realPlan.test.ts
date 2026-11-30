@@ -13,6 +13,7 @@ import {
   turnOffRecurringItem,
   turnOnRecurringItem,
   updateRecurringItem,
+  getComingUp,
   getUpcoming,
   getUpkeep,
   getWeek,
@@ -244,5 +245,21 @@ describe('deleteTask and deleteRecurringItem', () => {
 
     await expect(deleteRecurringItem('r1')).resolves.toBeUndefined()
     expect(sent()).toEqual({ url: '/api/recurring-items/r1', method: 'DELETE', body: undefined })
+  })
+})
+
+describe('getComingUp', () => {
+  it('reads Coming up and the goals side by side, keeping the one-off goals', async () => {
+    const weeks = [{ week: '2026-11-23', status: 'notOpen', tasks: [], checkIns: [], deadlines: [] }]
+    fetchMock.mockImplementation(async (url) => {
+      const body =
+        String(url) === '/api/coming-up'
+          ? { weeks }
+          : { goals: [{ id: 'ski', type: 'oneOff' }, { id: 'fit', type: 'building' }] }
+      return new Response(JSON.stringify(body), { status: 200 })
+    })
+
+    expect(await getComingUp()).toEqual({ weeks, oneOffGoalIds: ['ski'] })
+    expect(fetchMock.mock.calls.map(([url]) => url).sort()).toEqual(['/api/coming-up', '/api/goals'])
   })
 })

@@ -51,6 +51,11 @@ describe('current screen', () => {
     { screen: 'settings' },
     { screen: 'goal', goalId: 'goal-strong', from: { screen: 'aspirations' } },
     { screen: 'goal', goalId: 'goal-strong', from: { screen: 'aspiration', aspirationId: 'asp-fit' } },
+    { screen: 'comingUp', from: { screen: 'today' } },
+    { screen: 'comingUp', from: { screen: 'week' } },
+    { screen: 'comingUp', from: { screen: 'week', week: '2026-12-07' } },
+    { screen: 'day', date: '2026-12-02', from: { screen: 'comingUp', from: { screen: 'today' } } },
+    { screen: 'goal', goalId: 'goal-strong', from: { screen: 'comingUp', from: { screen: 'week', week: '2026-12-07' } } },
   ])('remembers $screen', (opened) => {
     vi.stubGlobal('localStorage', memoryStorage())
 
@@ -72,6 +77,10 @@ describe('current screen', () => {
     '{"screen":"goal","goalId":"goal-strong"}',
     '{"screen":"goal","goalId":"goal-strong","from":{"screen":"week"}}',
     '{"screen":"goal","goalId":"goal-strong","from":{"screen":"aspiration"}}',
+    '{"screen":"comingUp"}',
+    '{"screen":"comingUp","from":{"screen":"aspirations"}}',
+    '{"screen":"comingUp","from":{"screen":"week","week":"next"}}',
+    '{"screen":"goal","goalId":"goal-strong","from":{"screen":"comingUp"}}',
   ])(
     'falls back to Today for a bad stored value: %s',
     (stored) => {
@@ -82,6 +91,13 @@ describe('current screen', () => {
       expect(readScreen()).toEqual({ screen: 'today' })
     },
   )
+
+  it('opens a day whose way back is bad, without it', () => {
+    vi.stubGlobal('localStorage', memoryStorage())
+    localStorage.setItem('gta.screen', '{"screen":"day","date":"2026-12-02","from":{"screen":"comingUp"}}')
+
+    expect(readScreen()).toEqual({ screen: 'day', date: '2026-12-02' })
+  })
 
   it('works without storage, as in private browsing', () => {
     const blocked = () => {
@@ -103,6 +119,10 @@ describe('tabOf', () => {
     [{ screen: 'aspiration', aspirationId: 'asp-fit' }, 'aspirations'],
     [{ screen: 'upkeep' }, 'aspirations'],
     [{ screen: 'goal', goalId: 'goal-strong', from: { screen: 'aspirations' } }, 'aspirations'],
+    [{ screen: 'comingUp', from: { screen: 'today' } }, 'today'],
+    [{ screen: 'comingUp', from: { screen: 'week', week: '2026-12-07' } }, 'week'],
+    [{ screen: 'day', date: '2026-12-02', from: { screen: 'comingUp', from: { screen: 'today' } } }, 'today'],
+    [{ screen: 'goal', goalId: 'g', from: { screen: 'comingUp', from: { screen: 'week' } } }, 'week'],
   ])('counts %o as the %s tab', (opened, tab) => {
     expect(tabOf(opened)).toBe(tab)
   })

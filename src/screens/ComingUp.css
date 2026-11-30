@@ -1,0 +1,160 @@
+.coming-up-subtitle {
+  margin: 0.25rem 0 0;
+  color: var(--muted);
+}
+
+.coming-up-note {
+  margin: 1rem 0 0;
+  color: var(--muted);
+}
+
+.coming-up-weeks,
+.coming-up-days,
+.coming-up-rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.coming-up-week {
+  border-bottom: 1px solid var(--line);
+}
+
+.coming-up-toggle {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0.75rem 0;
+  border: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+
+/* The range and bar never trim; only the marker text gives way on a narrow phone. */
+.coming-up-line {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  width: 100%;
+}
+
+.coming-up-range {
+  flex: none;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.coming-up-marker {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 0.875rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.coming-up-bar {
+  display: inline-flex;
+  flex: none;
+}
+
+.coming-up-chevron {
+  flex: none;
+  width: 1rem;
+  color: var(--muted);
+  text-align: center;
+}
+
+/* A hollow ring: a check-in or deadline. A filled dot: a task, in the "added" blue. */
+.coming-up-ring,
+.coming-up-mark {
+  display: inline-block;
+  flex: none;
+  box-sizing: border-box;
+  width: 0.5rem;
+  height: 0.5rem;
+  border: 1.5px solid var(--fullness-upkeep);
+  border-radius: 50%;
+}
+
+.coming-up-ring {
+  margin-right: 0.25rem;
+}
+
+.coming-up-mark {
+  margin-top: 0.45rem;
+}
+
+.coming-up-mark[data-kind='task'] {
+  border-color: var(--fullness-added);
+  background: var(--fullness-added);
+}
+
+.coming-up-open {
+  padding-bottom: 0.5rem;
+}
+
+.coming-up-nothing {
+  margin: 0;
+  color: var(--muted);
+}
+
+/* Wide enough for "Wed 16" in bold, with a gap before the dot. */
+.coming-up-day {
+  display: grid;
+  grid-template-columns: 4.25rem 1fr;
+  column-gap: 0.5rem;
+  align-items: start;
+}
+
+.coming-up-date {
+  padding-top: 0.625rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.coming-up-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0.625rem 0;
+  border: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+
+.coming-up-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.coming-up-detail {
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.coming-up-go {
+  flex: none;
+  color: var(--muted);
+}
+
+.coming-up-see-week {
+  min-height: 2.75rem;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--accent);
+  font: inherit;
+}

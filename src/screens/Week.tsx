@@ -19,9 +19,11 @@ type WeekProps = {
   week?: string
   onShowWeek: (week?: string) => void
   onOpenDay: (date: string) => void
+  // Opened from the week on show, so back returns to it.
+  onOpenComingUp: (week?: string) => void
 }
 
-export function Week({ today, week: shown, onShowWeek, onOpenDay }: WeekProps) {
+export function Week({ today, week: shown, onShowWeek, onOpenDay, onOpenComingUp }: WeekProps) {
   const stepping = useWeek(today, shown, onShowWeek)
   const { week, message, clearMessage, place, deleting, wrapUp } = stepping
   const [wrapping, setWrapping] = useState(false)
@@ -32,7 +34,7 @@ export function Week({ today, week: shown, onShowWeek, onOpenDay }: WeekProps) {
   if (!week) {
     return (
       <main className="week" aria-busy={!message}>
-        <WeekTop stepping={stepping} />
+        <WeekTop stepping={stepping} onOpenComingUp={() => onOpenComingUp(shown)} />
         <ScreenMessage message={shownMessage.shown} onDismiss={shownMessage.dismiss} />
       </main>
     )
@@ -40,7 +42,7 @@ export function Week({ today, week: shown, onShowWeek, onOpenDay }: WeekProps) {
 
   return (
     <main className="week">
-      <WeekTop stepping={stepping}>
+      <WeekTop stepping={stepping} onOpenComingUp={() => onOpenComingUp(shown)}>
         {week.counts && (
           <div className="week-fullness">
             <CountsLine counts={week.counts} />
@@ -149,8 +151,10 @@ export function Week({ today, week: shown, onShowWeek, onOpenDay }: WeekProps) {
   )
 }
 
-// The pinned top: ‹ the week's title ›, its range, and the way back to this week.
-function WeekTop({ stepping, children }: { stepping: UseWeek; children?: ReactNode }) {
+type WeekTopProps = { stepping: UseWeek; onOpenComingUp: () => void; children?: ReactNode }
+
+// The pinned top: ‹ the week's title ›, its range, the way back to this week, and Coming up.
+function WeekTop({ stepping, onOpenComingUp, children }: WeekTopProps) {
   const { title, range, canGoBack, canGoForward, step, toThisWeek } = stepping
   return (
     <header className="screen-top week-header">
@@ -177,13 +181,16 @@ function WeekTop({ stepping, children }: { stepping: UseWeek; children?: ReactNo
       </div>
       <p className="week-range">{range}</p>
       {children}
-      {toThisWeek && (
-        <div className="week-links">
+      <div className="week-links">
+        {toThisWeek && (
           <button type="button" className="week-link" onClick={toThisWeek}>
             This week
           </button>
-        </div>
-      )}
+        )}
+        <button type="button" className="week-link week-link-coming-up" onClick={onOpenComingUp}>
+          Coming up ›
+        </button>
+      </div>
     </header>
   )
 }

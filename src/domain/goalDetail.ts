@@ -333,10 +333,11 @@ function withMilestoneChanged(
 // Where back goes, named only when sure: the tab, or the aspiration the goal
 // was opened from while it's still the goal's own.
 export function backLabel(
-  from: { screen: 'aspirations' } | { screen: 'aspiration'; aspirationId: string },
+  from: { screen: 'aspirations' } | { screen: 'aspiration'; aspirationId: string } | { screen: 'comingUp' },
   aspiration: AspirationRef | null | undefined,
 ): string | undefined {
   if (from.screen === 'aspirations') return 'Aspirations'
+  if (from.screen === 'comingUp') return 'Coming up'
   return aspiration?.id === from.aspirationId ? aspiration.name : undefined
 }
 

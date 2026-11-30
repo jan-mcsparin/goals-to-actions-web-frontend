@@ -23,6 +23,7 @@ import type {
   AspirationDetail,
   AspirationsOverview,
   CheckOff,
+  ComingUpRead,
   Goal,
   GoalDetail,
   GoalStatus,
@@ -119,7 +120,55 @@ export async function getWeek(asked?: string): Promise<Week> {
     checkIns: checkInsIn(store, week),
     deadlines: deadlinesIn(store, week),
     quittingGoals: weekQuitGoals(week),
+    nextUp: week === current ? nextUpAfter(toLocalDay(new Date())) : null,
   })
+}
+
+// The 12 weeks after the current one, as the API reads them (spec 083): each week's status,
+// counts and markers as getWeek gives them, and its dated tasks.
+export async function getComingUp(): Promise<ComingUpRead> {
+  if (realApi) return realPlan.getComingUp()
+  const dated = datedTasks()
+  const read = await Promise.all(
+    comingUpWeeks().map(async (week) => {
+      const { status, counts, checkIns, deadlines } = await getWeek(week)
+      const days = weekDays(week)
+      const tasks = dated.filter(({ day }) => days.includes(day)).map(({ task }) => task)
+      return { week, status: status === 'open' ? ('open' as const) : ('notOpen' as const), counts, tasks, checkIns, deadlines }
+    }),
+  )
+  const oneOffGoalIds = store.goals.filter((goal) => goal.type === 'oneOff').map((goal) => goal.id)
+  return structuredClone({ weeks: read, oneOffGoalIds })
+}
+
+function comingUpWeeks(): string[] {
+  const weeks = [weekAfter(thisWeek())]
+  while (weeks.length < 12) weeks.push(weekAfter(weeks[weeks.length - 1]))
+  return weeks
+}
+
+// The next hand-added task set to a day or due after today, through Coming up's last week.
+function nextUpAfter(today: string): Task | null {
+  const through = toLocalDay(addDays(fromLocalDay(comingUpWeeks()[11]), 6))
+  return datedTasks().find(({ day }) => day > today && day <= through)?.task ?? null
+}
+
+// Open tasks added by hand, under no goal or an active one, each on its planned day or else its
+// due date; by day, then time.
+function datedTasks(): { task: Task; day: string }[] {
+  return store.tasks
+    .flatMap((task) => {
+      const goal = store.goals.find((candidate) => candidate.id === task.goalId)
+      const day = task.plannedDay ?? task.dueDate
+      const listed = task.origin === 'byHand' && isWaiting(task) && (!goal || goal.status === 'active')
+      return listed && day ? [{ task: taskOut(task), day }] : []
+    })
+    .sort((a, b) => a.day.localeCompare(b.day) || timeOf(a.task).localeCompare(timeOf(b.task)))
+}
+
+// Untimed tasks after timed ones on a day.
+function timeOf(task: Task): string {
+  return task.timeOfDay?.time ?? '99:99'
 }
 
 // Done, still open, lapsed, and rolled over to a later week, each as the week ended it.

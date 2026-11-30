@@ -112,6 +112,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/coming-up": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Coming Up
+         * @description The 12 weeks after the current one: each week's counts and what's dated in it.
+         */
+        get: operations["getComingUp"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/goals": {
         parameters: {
             query?: never;
@@ -1008,6 +1028,48 @@ export interface components {
              */
             valueLogged?: number | null;
         };
+        /** ComingUp */
+        ComingUp: {
+            /**
+             * Weeks
+             * @description The 12 weeks after the current one, oldest first.
+             */
+            weeks: components["schemas"]["ComingUpWeek"][];
+        };
+        /**
+         * ComingUpWeek
+         * @description A week on Coming up (spec `coming-up`).
+         */
+        ComingUpWeek: {
+            /**
+             * Checkins
+             * @description As `getWeek`'s.
+             */
+            checkIns: components["schemas"]["CheckInDate"][];
+            /** @description The same numbers `getWeek` gives for the week. */
+            counts: components["schemas"]["WeekCounts"];
+            /**
+             * Deadlines
+             * @description As `getWeek`'s.
+             */
+            deadlines: components["schemas"]["GoalDeadline"][];
+            /**
+             * Status
+             * @description The first week is `open` from Sunday evening; the rest are `notOpen`.
+             * @enum {string}
+             */
+            status: "open" | "notOpen";
+            /**
+             * Tasks
+             * @description Open tasks added by hand, under no goal or an active one, set to a day in the week or else due in it; by day, then time.
+             */
+            tasks: components["schemas"]["Task"][];
+            /**
+             * Week
+             * Format: date
+             */
+            week: string;
+        };
         /**
          * DayCounts
          * @description A day's tasks by origin, as `WeekCounts` counts them.
@@ -1891,6 +1953,8 @@ export interface components {
             goals: components["schemas"]["WeekGoal"][];
             /** Iscurrent */
             isCurrent: boolean;
+            /** @description The current week's read only: the next open task added by hand set to a day, or else due, after today and through Coming up's last week. Earliest by its day, then time. Empty in every other week's read, and when there's none. */
+            nextUp: components["schemas"]["Task"] | null;
             /**
              * Nextweekopen
              * @description Next week has been opened (from Sunday evening).
@@ -2375,6 +2439,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ErrorMessage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    getComingUp: {
+        parameters: {
+            query?: never;
+            header: {
+                "x-time-zone": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ComingUp"];
                 };
             };
             /** @description Validation Error */
