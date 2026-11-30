@@ -58,6 +58,11 @@
   white-space: nowrap;
 }
 
+.coming-up-bar {
+  display: inline-flex;
+  flex: none;
+}
+
 .coming-up-chevron {
   flex: none;
   width: 1rem;

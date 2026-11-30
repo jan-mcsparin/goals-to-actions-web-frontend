@@ -73,7 +73,10 @@ function WeekRow({ week, onToggle, onOpen, onShowWeek }: WeekRowProps) {
               </>
             )}
           </span>
-          <FullnessBar counts={week.counts} against={TYPICAL_WEEK} size="week" label={weekBarLabel(week.counts)} />
+          {/* The counts line below says the same, so the toggle's name stays short. */}
+          <span className="coming-up-bar" aria-hidden="true">
+            <FullnessBar counts={week.counts} against={TYPICAL_WEEK} size="week" label={weekBarLabel(week.counts)} />
+          </span>
           <span className="coming-up-chevron" aria-hidden="true">
             {week.isOpen ? '▾' : '▸'}
           </span>

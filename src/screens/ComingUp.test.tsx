@@ -60,7 +60,8 @@ describe('ComingUp', () => {
     const toggles = await screen.findAllByRole('button', { expanded: true })
     const all = [...toggles, ...screen.getAllByRole('button', { expanded: false })]
     expect(all).toHaveLength(12)
-    expect(within(weekRow('Nov 16–22')).getAllByRole('img', { name: /against a typical week of 25/ })).toHaveLength(1)
+    expect(weekRow('Nov 16–22').querySelectorAll('.fullness-bar')).toHaveLength(1)
+    expect(screen.getByRole('button', { name: /^Nov 16–22/ }).getAttribute('aria-label')).toBeNull()
     expect(within(weekRow('Nov 16–22')).getByText(/upkeep/)).toBeDefined()
   })
 
