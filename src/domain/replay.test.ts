@@ -202,6 +202,22 @@ describe('replay', () => {
   })
 })
 
+describe("replay, a waiting step put on a day (spec 031)", () => {
+  const step = aTask('step', { week: null, goalId: 'goal-garage', origin: 'byHand' })
+
+  it('shows it on its day when the day is in the stored week', () => {
+    const shown = replay(weekOf([laundry]), [{ kind: 'place', id: 'c1', taskId: 'step', week: WEEK, day: '2026-11-13', task: step }])
+
+    expect(shown.tasks.at(-1)).toMatchObject({ id: 'step', week: WEEK, plannedDay: '2026-11-13', placedByHand: true })
+  })
+
+  it('leaves the week alone when the day is in another', () => {
+    const stored = weekOf([laundry])
+
+    expect(replay(stored, [{ kind: 'place', id: 'c1', taskId: 'step', week: WEEK, day: '2026-11-18', task: step }])).toEqual(stored)
+  })
+})
+
 describe('predictedPlace', () => {
   const current = weekOf([], { nextWeekOpen: true })
   const task = { title: 'Call the vet', day: null, dueDate: null, goalId: null, timeOfDay: null }

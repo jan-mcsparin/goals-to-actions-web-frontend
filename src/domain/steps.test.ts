@@ -1,0 +1,100 @@
+import { describe, expect, it } from 'vitest'
+import type { NewTask } from '../api/types.ts'
+import { aTask } from '../test/tasks.ts'
+import type { Change } from './replay.ts'
+import { replaySteps, stepCount, stepRows } from './steps.ts'
+
+const GOAL = 'goal-garage'
+const CHECK_OFF = { completedAt: '2026-11-11T16:00:00.000Z', completedOn: '2026-11-11', valueLogged: null }
+
+function aStep(id: string, fields: Parameters<typeof aTask>[1] = {}) {
+  return aTask(id, { goalId: GOAL, origin: 'byHand', week: null, ...fields })
+}
+
+describe('stepRows', () => {
+  it('says where each step is: its day, with a time; the bank; its due date; or nothing while it waits', () => {
+    const rows = stepRows([
+      aStep('on-a-day', { week: '2026-11-30', plannedDay: '2026-12-02' }),
+      aStep('timed', { week: '2026-11-30', plannedDay: '2026-12-02', timeOfDay: { kind: 'at', time: '16:30' } }),
+      aStep('bank', { week: '2026-11-09' }),
+      aStep('due', { dueDate: '2026-12-04' }),
+      aStep('waiting'),
+    ])
+
+    expect(rows.map((row) => [row.stepId, row.line])).toEqual([
+      ['on-a-day', 'Wed, Dec 2'],
+      ['timed', 'Wed, Dec 2 at 4:30 p.m.'],
+      ['bank', 'In the bank'],
+      ['due', 'Due Fri, Dec 4'],
+      ['waiting', undefined],
+    ])
+    expect(rows.map((row) => row.waiting)).toEqual([false, false, false, true, true])
+  })
+
+  it('shows a done step checked, with no second line, in its place', () => {
+    const rows = stepRows([aStep('first', { state: 'done', week: '2026-11-09', plannedDay: '2026-11-10' }), aStep('second')])
+
+    expect(rows.map((row) => [row.stepId, row.done, row.line])).toEqual([
+      ['first', true, undefined],
+      ['second', false, undefined],
+    ])
+    expect(rows[0].title).toBe('first')
+  })
+})
+
+describe('stepCount', () => {
+  it('counts the steps done out of those listed', () => {
+    expect(stepCount([])).toBe('0 of 0 done')
+    expect(stepCount([aStep('a', { state: 'done' }), aStep('b')])).toBe('1 of 2 done')
+    expect(stepCount([aStep('a', { state: 'done' }), aStep('b', { state: 'done' })])).toBe('2 of 2 done')
+  })
+})
+
+describe('replaySteps', () => {
+  const waiting = aStep('waiting')
+  const banked = aStep('banked', { week: '2026-11-09' })
+
+  it('ticks and unticks a step, a waiting one landing on the day it was ticked', () => {
+    const ticked = replaySteps([waiting, banked], [{ kind: 'checkOff', id: 'c1', taskId: 'waiting', checkOff: CHECK_OFF }], GOAL)
+
+    expect(ticked[0]).toMatchObject({ state: 'done', week: '2026-11-09', plannedDay: '2026-11-11' })
+    expect(ticked[1]).toBe(banked)
+    const unticked = replaySteps(ticked, [{ kind: 'uncheck', id: 'c2', taskId: 'waiting' }], GOAL)
+    expect(unticked[0]).toMatchObject({ state: 'open', completedOn: null })
+  })
+
+  it("puts a step on a day, in that day's week", () => {
+    const change: Change = { kind: 'place', id: 'c1', taskId: 'waiting', week: '2026-11-09', day: '2026-11-18', task: waiting }
+
+    expect(replaySteps([waiting], [change], GOAL)[0]).toMatchObject({ week: '2026-11-16', plannedDay: '2026-11-18', placedByHand: true })
+  })
+
+  it("adds a new step for this goal last, and leaves another goal's task out", () => {
+    const added = (taskId: string, task: NewTask): Change => ({ kind: 'addTask', id: `c-${taskId}`, taskId, task, goalLabel: null, place: null })
+
+    const steps = replaySteps(
+      [waiting],
+      [
+        added('new', { title: 'Book the movers', goalId: GOAL, dueDate: '2026-12-04' }),
+        added('other', { title: 'Lift', goalId: 'goal-strong' }),
+        added('new', { title: 'Book the movers', goalId: GOAL, dueDate: '2026-12-04' }),
+      ],
+      GOAL,
+    )
+
+    expect(steps.map((step) => [step.id, step.title, step.week, step.dueDate])).toEqual([
+      ['waiting', 'waiting', null, null],
+      ['new', 'Book the movers', null, '2026-12-04'],
+    ])
+  })
+
+  it('takes a new step where it is expected to go: a bank, or a day', () => {
+    const steps = replaySteps(
+      [],
+      [{ kind: 'addTask', id: 'c1', taskId: 'new', task: { title: 'Pack', goalId: GOAL }, goalLabel: null, place: { week: '2026-11-09', day: null } }],
+      GOAL,
+    )
+
+    expect(steps[0]).toMatchObject({ week: '2026-11-09', plannedDay: null })
+  })
+})
