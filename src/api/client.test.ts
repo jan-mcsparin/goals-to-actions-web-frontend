@@ -26,6 +26,7 @@ import {
   getAspirations,
   getGoal,
   getSettings,
+  getComingUp,
   getUpkeep,
   getWeek,
   goAgain,
@@ -2166,5 +2167,73 @@ describe('the deletes', () => {
     await expect(deleteGoal('nope')).rejects.toBeInstanceOf(NotFoundError)
     await expect(deleteAspiration('nope')).rejects.toBeInstanceOf(NotFoundError)
     await expect(deleteRecurringItem('nope')).rejects.toBeInstanceOf(NotFoundError)
+  })
+})
+
+describe('getComingUp', () => {
+  // Wednesday 11 Nov 2026: Coming up runs from the week of Nov 16 to the week of Feb 1.
+  it('gives the 12 weeks after the current one, each with the counts and markers getWeek gives', async () => {
+    const { weeks } = await getComingUp()
+
+    expect(weeks.map((week) => week.week)).toHaveLength(12)
+    expect(weeks[0].week).toBe('2026-11-16')
+    expect(weeks[11].week).toBe('2027-02-01')
+    for (const week of [weeks[0], weeks[2], weeks[5]]) {
+      const read = await getWeek(week.week)
+      expect(week).toMatchObject({ status: read.status, counts: read.counts, checkIns: read.checkIns, deadlines: read.deadlines })
+    }
+  })
+
+  it('lists open hand-added tasks by their day, or else their due date, and nothing else', async () => {
+    store.tasks.push(
+      aStoredTask('pinned', { week: '2026-11-23', plannedDay: '2026-11-25', placedByHand: true }),
+      aStoredTask('due', { week: null, dueDate: '2026-11-18' }),
+      aStoredTask('bank-due', { week: THIS_WEEK, dueDate: '2026-12-01' }),
+      aStoredTask('both', { week: '2026-11-23', plannedDay: '2026-11-24', dueDate: '2026-12-10', placedByHand: true }),
+      aStoredTask('done', { week: null, dueDate: '2026-11-18', state: 'done' }),
+      aStoredTask('paused', { week: null, dueDate: '2026-11-18', goalId: 'goal-cook', origin: 'byHand' }),
+      aStoredTask('this-week', { week: null, dueDate: '2026-11-13' }),
+      aStoredTask('too-far', { week: null, dueDate: '2027-02-08' }),
+    )
+
+    const { weeks } = await getComingUp()
+    const listed = weeks.map((week) => week.tasks.map((task) => task.id))
+
+    expect(listed[0]).toEqual(['due'])
+    expect(listed[1]).toEqual(['both', 'pinned'])
+    expect(listed[2]).toEqual(['bank-due'])
+    expect(listed.flat()).not.toContain('done')
+    expect(listed.flat()).not.toContain('paused')
+    expect(listed.flat()).not.toContain('this-week')
+    expect(listed.flat()).not.toContain('too-far')
+  })
+
+  it('names the one-off goals, so a step reads by its goal', async () => {
+    const { oneOffGoalIds } = await getComingUp()
+
+    expect(oneOffGoalIds).toEqual(expect.arrayContaining(['goal-garage', 'goal-passport']))
+    expect(oneOffGoalIds).not.toContain('goal-strong')
+  })
+})
+
+describe("the current week's nextUp", () => {
+  it('is the earliest hand-added task set to a day or due after today', async () => {
+    store.tasks.push(
+      aStoredTask('later', { week: null, dueDate: '2026-11-20' }),
+      aStoredTask('tomorrow-late', { week: THIS_WEEK, plannedDay: '2026-11-12', timeOfDay: { kind: 'at', time: '18:00' } }),
+      aStoredTask('tomorrow-early', { week: THIS_WEEK, plannedDay: '2026-11-12', timeOfDay: { kind: 'at', time: '08:00' } }),
+      aStoredTask('today', { week: THIS_WEEK, plannedDay: WEDNESDAY_DAY }),
+    )
+    store.tasks.splice(0, store.tasks.length, ...store.tasks.filter((task) => task.origin !== 'byHand' || ['later', 'tomorrow-late', 'tomorrow-early', 'today'].includes(task.id)))
+
+    expect((await getWeek()).nextUp?.id).toBe('tomorrow-early')
+  })
+
+  it('is empty with nothing coming, and on any other week', async () => {
+    store.tasks.splice(0, store.tasks.length, ...store.tasks.filter((task) => task.origin !== 'byHand'))
+
+    expect((await getWeek()).nextUp).toBeNull()
+    store.tasks.push(aStoredTask('due', { week: null, dueDate: '2026-11-20' }))
+    expect((await getWeek('2026-11-16')).nextUp).toBeNull()
   })
 })

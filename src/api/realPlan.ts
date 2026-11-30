@@ -3,10 +3,13 @@
 // got. A plan edit names the week it was made in, and is refused (409) once the task has left it.
 import { mondayOfDay, toLocalDay, weekAfter } from './dates.ts'
 import { newDeviceId } from './ids.ts'
+import { listGoals } from './realGoals.ts'
 import { request } from './request.ts'
 import type { components } from './openapi.ts'
 import type {
   CheckOff,
+  ComingUp,
+  ComingUpRead,
   NewRecurringItem,
   NewTask,
   RecurringItem,
@@ -30,6 +33,12 @@ export async function getWeek(week?: string): Promise<Week> {
   const phonesWeek = mondayOfDay(toLocalDay(new Date()))
   const read = await request<Week>('GET', `/weeks/${phonesWeek}`)
   return read.isCurrent ? read : request('GET', `/weeks/${weekAfter(phonesWeek)}`)
+}
+
+// The next 12 weeks, read with the goals so a one-off goal's step can say so (spec 083).
+export async function getComingUp(): Promise<ComingUpRead> {
+  const [{ weeks }, goals] = await Promise.all([request<ComingUp>('GET', '/coming-up'), listGoals()])
+  return { weeks, oneOffGoalIds: goals.filter((goal) => goal.type === 'oneOff').map((goal) => goal.id) }
 }
 
 // At an id made here, so sending it again makes no second task. A queued add brings its own.

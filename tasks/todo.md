@@ -2,8 +2,8 @@
 
 - [x] 1. Types
 - [x] 2. The wording
-- [ ] 3. The read
-- [ ] Checkpoint: tests, lint, build
+- [x] 3. The read
+- [x] Checkpoint: tests, lint, build
 - [ ] 4. Navigation
 - [ ] 5. The hook
 - [ ] 6. The page
