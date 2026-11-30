@@ -52,10 +52,17 @@ export function saveScreen(screen: Screen): void {
 // from, and so does a day or goal opened from it.
 export function tabOf(screen: Screen): Tab {
   if (screen.screen === 'comingUp') return screen.from.screen
-  if ((screen.screen === 'day' || screen.screen === 'goal') && screen.from?.screen === 'comingUp') return tabOf(screen.from)
+  const comingUp = openedFromComingUp(screen)
+  if (comingUp) return tabOf(comingUp)
   if (screen.screen === 'today') return 'today'
   if (screen.screen === 'week' || screen.screen === 'day') return 'week'
   return 'aspirations'
+}
+
+// The Coming up a day or goal was opened from, if it was.
+function openedFromComingUp(screen: Screen): ComingUpScreen | undefined {
+  if (screen.screen !== 'day' && screen.screen !== 'goal') return undefined
+  return screen.from?.screen === 'comingUp' ? screen.from : undefined
 }
 
 function parseScreen(value: unknown): Screen | undefined {
