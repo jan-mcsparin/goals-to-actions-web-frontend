@@ -7,8 +7,7 @@ import { useModalDialog } from './useModalDialog.ts'
 type MilestoneSheetProps = {
   open: boolean
   title?: string
-  noun: 'milestone' | 'step'
-  // Next, or any step not done on a one-off goal.
+  // Next only.
   canCheckIn: boolean
   onCheckIn: () => void
   onDelete: () => void
@@ -16,7 +15,7 @@ type MilestoneSheetProps = {
 }
 
 // What a milestone row opens: Check in when it can be, and Delete, last and set apart.
-export function MilestoneSheet({ open, title, noun, canCheckIn, onCheckIn, onDelete, onClose }: MilestoneSheetProps) {
+export function MilestoneSheet({ open, title, canCheckIn, onCheckIn, onDelete, onClose }: MilestoneSheetProps) {
   const dialog = useModalDialog(open)
   const backdropClose = useBackdropClose(onClose)
   const titleId = useId()
@@ -37,7 +36,7 @@ export function MilestoneSheet({ open, title, noun, canCheckIn, onCheckIn, onDel
         </div>
       )}
       <button type="button" className="sheet-delete" onClick={onDelete}>
-        {`Delete ${noun}`}
+        Delete milestone
       </button>
     </dialog>
   )

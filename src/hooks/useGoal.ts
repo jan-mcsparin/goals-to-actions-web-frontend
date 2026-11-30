@@ -8,6 +8,7 @@ import {
   checkIn as saveCheckIn,
   deleteGoal,
   deleteMilestone,
+  deleteTask,
   endGoal,
   getGoal,
   goAgain,
@@ -19,6 +20,7 @@ import {
   setWeeklyTarget,
   updateMilestone,
 } from '../api/client.ts'
+import { mondayOfDay } from '../api/dates.ts'
 import { newDeviceId } from '../api/ids.ts'
 import { enqueue, onEmptied } from '../api/queue.ts'
 import type { Goal, GoalDetail, UrgeLevel } from '../api/types.ts'
@@ -38,12 +40,16 @@ import {
   withReopened,
   withTarget,
   type GoalPage,
+  type Timeline,
   type MilestoneDraft,
   type ReopenChanges,
   type ShownRow,
   type TargetDraft,
 } from '../domain/goalDetail.ts'
 import { withQueuedQuitDays } from '../domain/quitting.ts'
+import type { Change } from '../domain/replay.ts'
+import { replaySteps } from '../domain/steps.ts'
+import { checkOffAt } from '../domain/tasks.ts'
 import { readTimelineExpanded, saveTimelineExpanded } from '../storage/timelinePreference.ts'
 import type { GoalOrigin } from './useNavigation.ts'
 import { useDelete, type UseDelete } from './useDelete.ts'
@@ -99,6 +105,16 @@ export type UseGoal = {
   clearQuitDay: (day: string) => void
   // null clears the rating.
   rateUrge: (day: string, level: UrgeLevel | null) => void
+  // A one-off goal's steps, through the queue as on Today (ADR-010): shown at once; the goal
+  // is read again once the queue has sent them.
+  checkOffStep: (stepId: string) => void
+  uncheckStep: (stepId: string) => void
+  // A task under the goal: in a bank when it's due in an open week, else waiting. '' for no date.
+  addStep: (title: string, dueDate: string) => void
+  // A waiting step onto a day from today on.
+  placeStep: (stepId: string, day: string) => void
+  // A step made by mistake, by id: asked once, then sent; the goal is read again once it's gone.
+  deletingStep: UseDelete<string>
 }
 
 export function useGoal(goalId: string, from: GoalOrigin, today: string): UseGoal {
@@ -111,6 +127,7 @@ export function useGoal(goalId: string, from: GoalOrigin, today: string): UseGoa
   const [justHit, setJustHit] = useState<string>()
   const track = useSavesOnTheirWay(reload, setMessage)
   const deletingMilestone = useDelete<string>({ send: deleteMilestone, done: reload, failed: setMessage })
+  const deletingStep = useDelete<string>({ send: deleteTask, done: reload, failed: setMessage })
   const [deleted, setDeleted] = useState(false)
   const deletingGoal = useDelete<string>({
     send: deleteGoal,
@@ -124,14 +141,13 @@ export function useGoal(goalId: string, from: GoalOrigin, today: string): UseGoa
   const lastSave = useRef(0)
   const waiting = useRef(false)
   const queue = useQueue()
-  const detail = loaded?.quitRecord
-    ? { ...loaded, quitRecord: withQueuedQuitDays(loaded.quitRecord, goalId, queue.changes) }
-    : loaded
+  const detail = loaded && withQueued(loaded, goalId, queue.changes)
 
-  // A quitting goal's run is worked out by the server: read again once answers are sent.
-  const isQuitting = loaded?.goal.type === 'quitting'
+  // A quitting goal's run and a one-off goal's steps are the server's: read again once the
+  // queue has sent its changes.
+  const readsAgain = loaded?.goal.type === 'quitting' || loaded?.goal.type === 'oneOff'
   const readAgain = useEffectEvent(() => void reload())
-  useEffect(() => (isQuitting ? onEmptied(readAgain) : undefined), [isQuitting])
+  useEffect(() => (readsAgain ? onEmptied(readAgain) : undefined), [readsAgain])
 
   function answerQuitDay(day: string, held: boolean) {
     setMessage(undefined)
@@ -152,6 +168,34 @@ export function useGoal(goalId: string, from: GoalOrigin, today: string): UseGoa
         ? { kind: 'clearUrgeRating', id: newDeviceId(), goalId, day }
         : { kind: 'rateUrge', id: newDeviceId(), goalId, day, level },
     )
+  }
+
+  function checkOffStep(stepId: string) {
+    setMessage(undefined)
+    void enqueue({ kind: 'checkOff', id: newDeviceId(), taskId: stepId, checkOff: checkOffAt(new Date()) })
+  }
+
+  function uncheckStep(stepId: string) {
+    setMessage(undefined)
+    void enqueue({ kind: 'uncheck', id: newDeviceId(), taskId: stepId })
+  }
+
+  // Where it goes is the server's to say (ADR-008), so it shows waiting until the goal is read again.
+  function addStep(title: string, dueDate: string) {
+    const trimmed = title.trim()
+    if (!trimmed || !detail) return
+    setMessage(undefined)
+    const task = { title: trimmed, goalId, ...(dueDate && { dueDate }) }
+    void enqueue({ kind: 'addTask', id: newDeviceId(), taskId: newDeviceId(), task, goalLabel: detail.goal.label, place: null })
+  }
+
+  // The API doesn't check the week for a waiting step; the step goes with the change, so a stored
+  // week its day falls in shows it at once.
+  function placeStep(stepId: string, day: string) {
+    const step = detail?.steps.find((candidate) => candidate.id === stepId)
+    if (!step) return
+    setMessage(undefined)
+    void enqueue({ kind: 'place', id: newDeviceId(), taskId: stepId, week: mondayOfDay(today), day, task: step })
   }
 
   function showAll(next: boolean) {
@@ -264,7 +308,7 @@ export function useGoal(goalId: string, from: GoalOrigin, today: string): UseGoa
   return {
     page,
     backTo: backLabel(from, detail?.aspiration),
-    timeline: page && shownTimeline(page, expanded),
+    timeline: page?.timeline && shownTimeline(page.timeline, expanded),
     targetDraft: detail && targetDraft(detail),
     reopenDraftFor: (milestoneId) => (detail ? reopenDraft(detail, milestoneId) : { measurableLine: '', targetDate: '' }),
     justHit,
@@ -286,7 +330,19 @@ export function useGoal(goalId: string, from: GoalOrigin, today: string): UseGoa
     answerQuitDay,
     clearQuitDay,
     rateUrge,
+    checkOffStep,
+    uncheckStep,
+    addStep,
+    placeStep,
+    deletingStep,
   }
+}
+
+// The queue's changes over the goal's last read: a quitting goal's days, a one-off goal's steps.
+// A page kept from before steps were sent has none until the fresh read lands.
+function withQueued(loaded: GoalDetail, goalId: string, changes: Change[]): GoalDetail {
+  const detail = { ...loaded, steps: replaySteps(loaded.steps ?? [], changes, goalId) }
+  return loaded.quitRecord ? { ...detail, quitRecord: withQueuedQuitDays(loaded.quitRecord, goalId, changes) } : detail
 }
 
 // A milestone or check-in write returns the whole page.
@@ -294,7 +350,7 @@ function showPage(_shown: GoalDetail, page: GoalDetail): GoalDetail {
   return page
 }
 
-function shownTimeline({ timeline }: GoalPage, expanded: boolean): ShownTimeline {
+function shownTimeline(timeline: Timeline, expanded: boolean): ShownTimeline {
   const condensable = canCondense(timeline)
   return {
     rows: expanded ? timeline.rows : condenseTimeline(timeline),

@@ -60,7 +60,7 @@ describe('Keep life running', () => {
     render(<Upkeep today={WEDNESDAY_DAY} onBack={() => {}} />)
 
     const todo = rows(await screen.findByRole('region', { name: 'To do' }))
-    expect(todo).toHaveLength(13)
+    expect(todo).toHaveLength(15)
     expect(todo.slice(0, 3)).toEqual([
       ['Move the car for street sweeping', 'Today'],
       ['Fill out my ballot', 'Today · due Nov 13'],

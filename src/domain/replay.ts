@@ -88,12 +88,15 @@ function withTask(week: Week, taskId: string, change: (task: Task) => Task): Wee
 }
 
 // Within the week it was made in, the task moves to its day. To a day in another week: it leaves
-// the week it was in, and shows in the day's week when that's stored (spec 082).
+// the week it was in, and shows in the day's week when that's stored (spec 082). A waiting step,
+// in no week yet, shows on its day from the task the change carries (spec 031).
 function placed(week: Week, change: Extract<Change, { kind: 'place' }>): Week {
   const dayWeek = mondayOfDay(change.day)
   if (dayWeek === week.week) {
-    if (change.week === week.week) return withTask(week, change.taskId, (task) => placedOnDay(task, change.day))
-    if (!change.task || week.tasks.some((task) => task.id === change.taskId)) return week
+    if (week.tasks.some((task) => task.id === change.taskId)) {
+      return change.week === week.week ? withTask(week, change.taskId, (task) => placedOnDay(task, change.day)) : week
+    }
+    if (!change.task) return week
     return { ...week, tasks: [...week.tasks, placedOnDay({ ...change.task, week: dayWeek }, change.day)] }
   }
   if (change.week !== week.week) return week
@@ -119,7 +122,8 @@ function added(week: Week, change: Extract<Change, { kind: 'addTask' }>): Week {
   return { ...week, tasks: [...week.tasks, newTask(change.taskId, change.task, change.goalLabel, change.place)] }
 }
 
-function newTask(id: string, task: NewTask, goalLabel: string | null, place: Place): Task {
+// A task added by hand, as the server is expected to send it back. With no place it waits.
+export function newTask(id: string, task: NewTask, goalLabel: string | null, place: Place | null): Task {
   return {
     id,
     title: task.title,
@@ -135,11 +139,11 @@ function newTask(id: string, task: NewTask, goalLabel: string | null, place: Pla
     valueLogged: null,
     completedAt: null,
     completedOn: null,
-    week: place.week,
-    plannedDay: place.day,
-    placedByHand: place.day !== null,
+    week: place?.week ?? null,
+    plannedDay: place?.day ?? null,
+    placedByHand: (place?.day ?? null) !== null,
     carriedOver: 0,
-    atClose: 'carriesOver',
+    atClose: place ? 'carriesOver' : null,
     stillMatters: false,
     weekOutcome: null,
   }

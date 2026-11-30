@@ -1,11 +1,15 @@
 // What one goal's page shows, worked out from a GoalDetail: the header, where
 // it started, the timeline from Start to the goal itself, the weekly target,
 // the next check-in and, while a milestone is not yet, the card that leads
-// with progress. Also the push-out rule for moving a milestone's date.
+// with progress. A one-off goal has its steps (its tasks) instead of the
+// timeline, the next check-in and the card. Also the push-out rule for moving
+// a milestone's date.
 // Nothing here paces or warns: a passed date reads like any other.
 import { addDays, fromLocalDay, mondayOfDay, toLocalDay } from '../api/dates.ts'
 import type { AspirationRef, Goal, GoalDetail, GoalType, Milestone, MilestoneStatus, WeeklyTargetInput } from '../api/types.ts'
 import { recordDays, runLine, type RecordDay } from './quitting.ts'
+import { stepCount, stepRows, type StepRow } from './steps.ts'
+import { isDone } from './tasks.ts'
 
 export type Header = {
   goalId: string
@@ -55,7 +59,7 @@ export type GoalEndRow = {
 export type TimelineRow = StartRow | MilestoneRow | GoalEndRow
 
 export type Timeline = {
-  heading: 'Milestones' | 'Steps'
+  heading: 'Milestones'
   count: string
   rows: TimelineRow[]
 }
@@ -79,10 +83,15 @@ export type NotYetCard = {
 // A quitting goal's record: "12 days held" and its last days, newest first.
 export type RecordSection = { runLine: string; days: RecordDay[] }
 
+// A one-off goal's steps: "3 of 6 done", and whether they can be ticked (an active goal's only).
+export type StepsSection = { count: string; rows: StepRow[]; canTick: boolean }
+
+// A one-off goal has steps; every other goal has the timeline.
 type PageBase = {
   header: Header
   started?: Started
-  timeline: Timeline
+  timeline?: Timeline
+  steps?: StepsSection
   record?: RecordSection
 }
 
@@ -93,7 +102,7 @@ export type CurrentPage = PageBase & {
   kind: 'current'
   dateRange: DateRange
   target?: TargetSection
-  nextCheckIn: NextCheckIn
+  nextCheckIn?: NextCheckIn // none on a one-off goal
   notYet?: NotYetCard
   pauseAction: 'Pause' | 'Resume'
   // What the End sheet leads with, after Started at / Latest.
@@ -117,7 +126,9 @@ export function goalPage(detail: GoalDetail, today: string): GoalPage {
   const { goal } = detail
   const started = startedLines(detail)
   const record = detail.quitRecord && { runLine: runLine(detail.quitRecord), days: recordDays(detail.quitRecord, today) }
-  const base = { header: header(detail), ...(started && { started }), timeline: timeline(detail), ...(record && { record }) }
+  const oneOff = goal.type === 'oneOff'
+  const progress = oneOff ? { steps: stepsSection(detail, today) } : { timeline: timeline(detail) }
+  const base = { header: header(detail), ...(started && { started }), ...progress, ...(record && { record }) }
 
   if (goal.status === 'reached' || goal.status === 'ended') {
     if (!goal.endedOn) throw new Error(`Goal ${goal.id} is ${goal.status} but has no endedOn`)
@@ -137,7 +148,7 @@ export function goalPage(detail: GoalDetail, today: string): GoalPage {
     ...base,
     dateRange: { min: goal.startDate, ...(goal.deadline && { max: goal.deadline }) },
     ...(target && { target }),
-    nextCheckIn: nextCheckIn(detail),
+    ...(!oneOff && { nextCheckIn: nextCheckIn(detail) }),
     ...(notYet && { notYet }),
     pauseAction: goal.status === 'paused' ? 'Resume' : 'Pause',
     achievement: achievementLine(detail),
@@ -155,24 +166,24 @@ function weekOnly(startDate: string, targetDate: string | null): string {
   return targetDate ? `Wk ${weekNumber(startDate, targetDate)}` : 'No date'
 }
 
-// "2 of 6 milestones hit", "2 of 6 steps done". The API's count: the goal is
-// the last, and a reached goal is complete.
-export function achievementLine({ goal, progress: { hit, of } }: GoalDetail): string {
-  return goal.type === 'oneOff' ? `${hit} of ${of} steps done` : `${hit} of ${of} milestones hit`
+// "2 of 6 milestones hit": the API's count, with the goal the last and a reached
+// goal complete. "2 of 6 steps done": the steps as listed.
+export function achievementLine({ goal, progress: { hit, of }, steps }: GoalDetail): string {
+  if (goal.type !== 'oneOff') return `${hit} of ${of} milestones hit`
+  return `${steps.filter(isDone).length} of ${steps.length} steps done`
 }
 
-// The goal's milestones after one is given a new date. Moving a building or
-// quitting goal's milestone later moves every later dated milestone not yet
-// hit by the same number of days. Nothing goes past the deadline, moving
-// earlier pulls nothing in, and a one-off goal's steps move on their own.
-export function pushedDates<M extends MilestoneDates>(goal: Pick<Goal, 'id' | 'type' | 'deadline'>, milestones: M[], movedId: string, newDate: string): M[] {
+// The goal's milestones after one is given a new date. Moving a milestone
+// later moves every later dated milestone not yet hit by the same number of
+// days. Nothing goes past the deadline, and moving earlier pulls nothing in.
+export function pushedDates<M extends MilestoneDates>(goal: Pick<Goal, 'id' | 'deadline'>, milestones: M[], movedId: string, newDate: string): M[] {
   const movedIndex = milestones.findIndex((milestone) => milestone.id === movedId)
   if (movedIndex === -1) throw new Error(`No milestone ${movedId} on goal ${goal.id}`)
   const capped = (day: string) => (goal.deadline && day > goal.deadline ? goal.deadline : day)
 
   const oldDate = milestones[movedIndex].targetDate
   const newCapped = capped(newDate)
-  const shift = oldDate && goal.type !== 'oneOff' ? daysBetween(oldDate, newCapped) : 0
+  const shift = oldDate ? daysBetween(oldDate, newCapped) : 0
 
   return milestones.map((milestone, index) => {
     if (index === movedIndex) return { ...milestone, targetDate: newCapped }
@@ -274,10 +285,10 @@ export function withCheckIn(
   }
 }
 
-// "Milestone hit: Bench 155, …", or "Step done: …" on a one-off goal.
-export function hitLine({ goal, milestones }: GoalDetail, milestoneId: string): string {
+// "Milestone hit: Bench 155, …"
+export function hitLine({ milestones }: GoalDetail, milestoneId: string): string {
   const line = milestones.find((milestone) => milestone.id === milestoneId)?.measurableLine ?? ''
-  return goal.type === 'oneOff' ? `Step done: ${line}` : `Milestone hit: ${line}`
+  return `Milestone hit: ${line}`
 }
 
 // What Move the date and Adjust the milestone change.
@@ -376,7 +387,6 @@ export function canCondense(timeline: Timeline): boolean {
 export function condenseTimeline(timeline: Timeline): ShownRow[] {
   const { rows } = timeline
   if (!canCondense(timeline)) return rows
-  const steps = timeline.heading === 'Steps'
   const latestHit = rows.findLast((row) => row.kind === 'milestone' && row.status === 'hit')
   const kept = (row: TimelineRow) =>
     row.kind === 'goal' || row === latestHit || (row.kind === 'milestone' && (row.next || row.status === 'notYet'))
@@ -386,7 +396,7 @@ export function condenseTimeline(timeline: Timeline): ShownRow[] {
   const closeRun = () => {
     if (run.length === 1) shown.push(run[0])
     else if (run.length > 1) {
-      shown.push({ kind: 'fold', key: `fold-${shownRowKey(run[0])}`, label: foldLabel(run, steps), hidden: run.length })
+      shown.push({ kind: 'fold', key: `fold-${shownRowKey(run[0])}`, label: foldLabel(run), hidden: run.length })
     }
     run = []
   }
@@ -403,14 +413,12 @@ export function condenseTimeline(timeline: Timeline): ShownRow[] {
 }
 
 // "Start and 2 hit milestones", "2 more: Wk 16, No date".
-function foldLabel(run: TimelineRow[], steps: boolean): string {
+function foldLabel(run: TimelineRow[]): string {
   const milestones = run.filter((row): row is MilestoneRow => row.kind === 'milestone')
   const count = milestones.length
   let rest: string
   if (!milestones.every((row) => row.status === 'hit')) {
     rest = `${count} more: ${milestones.map((row) => row.week).join(', ')}`
-  } else if (steps) {
-    rest = `${count} ${count === 1 ? 'step' : 'steps'} done`
   } else {
     rest = `${count} hit ${count === 1 ? 'milestone' : 'milestones'}`
   }
@@ -440,7 +448,6 @@ function startedLines({ goal, latest }: GoalDetail): Started | undefined {
 
 function timeline(detail: GoalDetail): Timeline {
   const { goal, milestones } = detail
-  const oneOff = goal.type === 'oneOff'
   const current = goal.status === 'active' || goal.status === 'paused'
   const next = current ? nextMilestone(milestones) : undefined
   const { hit: reached, of: total } = detail.progress
@@ -462,7 +469,7 @@ function timeline(detail: GoalDetail): Timeline {
       ...(status && { statusLine: status }),
       passed,
       next: isNext,
-      checkable: current && (oneOff ? milestone.status !== 'hit' : isNext),
+      checkable: current && isNext,
     }
   })
   const goalIsNext = current && next === undefined
@@ -477,10 +484,14 @@ function timeline(detail: GoalDetail): Timeline {
   }
 
   return {
-    heading: oneOff ? 'Steps' : 'Milestones',
-    count: `${reached} of ${total} ${oneOff ? 'done' : 'hit'}`,
+    heading: 'Milestones',
+    count: `${reached} of ${total} hit`,
     rows: [start, ...rows, end],
   }
+}
+
+function stepsSection({ goal, steps }: GoalDetail, today: string): StepsSection {
+  return { count: stepCount(steps), rows: stepRows(steps, today), canTick: goal.status === 'active' }
 }
 
 // What a milestone row says under its line, if anything.

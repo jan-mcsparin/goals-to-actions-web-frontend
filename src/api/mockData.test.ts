@@ -44,8 +44,16 @@ describe.each([
     }
   })
 
-  it("puts every task in the current week, which starts on a Monday, in the bank of the next, or on a day of last week", () => {
+  it("puts every task in the current week, which starts on a Monday, in the bank of the next, on a day of an earlier week, or waiting", () => {
     for (const task of data.tasks) {
+      if (task.week === null) {
+        expect(task.goalId === 'goal-garage' || task.goalId === 'goal-passport').toBe(true)
+        continue
+      }
+      if (task.week === '2026-10-26') {
+        expect(task.state === 'done' && task.plannedDay! >= '2026-10-26' && task.plannedDay! <= '2026-11-01').toBe(true)
+        continue
+      }
       if (task.week === '2026-11-16') {
         expect(task.plannedDay).toBeNull()
         continue
@@ -120,10 +128,27 @@ describe('mock data contents', () => {
     expect(hitCount('goal-endurance')).toEqual([2, 3])
   })
 
-  it('gives Look good two milestones and no weekly target, and the garage five steps', () => {
+  it('gives Look good two milestones and no weekly target', () => {
     expect(hitCount('goal-look-good')).toEqual([0, 2])
     expect(data.weeklyTargets.some((target) => target.goalId === 'goal-look-good')).toBe(false)
-    expect(hitCount('goal-garage')).toEqual([3, 5])
+  })
+
+  // A one-off goal's steps are its tasks (#31), added by hand.
+  it('gives the garage six steps: three done, one on a day, one in the bank, one waiting', () => {
+    const steps = data.tasks.filter((task) => task.goalId === 'goal-garage')
+    expect(steps.map((task) => (task.state === 'done' ? 'done' : task.week === null ? 'waiting' : task.plannedDay ? 'onADay' : 'inBank'))).toEqual(
+      ['done', 'done', 'done', 'onADay', 'inBank', 'waiting'],
+    )
+    expect(steps.every((task) => task.origin === 'byHand')).toBe(true)
+    expect(data.milestones.some((milestone) => milestone.goalId === 'goal-garage')).toBe(false)
+  })
+
+  it('gives the passport two waiting steps, one due in a later week', () => {
+    const steps = data.tasks.filter((task) => task.goalId === 'goal-passport')
+    expect(steps.map((task) => [task.week, task.dueDate !== null])).toEqual([
+      [null, false],
+      [null, true],
+    ])
   })
 
   it('has paused and reached goals, and goals with no aspiration', () => {

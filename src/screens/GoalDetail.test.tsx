@@ -1,8 +1,9 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { answerQuitDay, createGoal, deleteGoal, deleteMilestone, getGoal, getWeek, NotFoundError, setWeeklyTarget } from '../api/client.ts'
+import { answerQuitDay, checkOffTask, createGoal, deleteGoal, deleteMilestone, getGoal, getWeek, NotFoundError, pauseGoal, setWeeklyTarget } from '../api/client.ts'
 import { resetStore } from '../api/mockStore.ts'
+import { queued, resetQueue } from '../api/queue.ts'
 import { planStore } from '../storage/planStore.ts'
 import type { GoalOrigin } from '../hooks/useNavigation.ts'
 import { GoalDetail } from './GoalDetail.tsx'
@@ -168,7 +169,7 @@ describe('GoalDetail, timeline', () => {
     expect(screen.queryByRole('button', { name: /^Show / })).toBeNull()
   })
 
-  it('calls a one-off goal’s milestones Steps', async () => {
+  it('lists a one-off goal’s steps with their count', async () => {
     renderGoal('goal-garage', { screen: 'aspirations' })
 
     const section = await screen.findByRole('region', { name: 'Steps' })
@@ -285,16 +286,6 @@ describe('GoalDetail, add milestone sheet', () => {
     expect(within(await timeline()).getByText('1 of 7 hit')).toBeDefined()
     await user.click(screen.getByRole('button', { name: 'Show all 7' }))
     expect(screen.getByText('Bench 172, squat 345, deadlift 395')).toBeDefined()
-  })
-
-  it('says step on a one-off goal, with dates from the start to the deadline', async () => {
-    const user = userEvent.setup()
-    renderGoal('goal-garage', { screen: 'aspirations' })
-
-    await user.click(await screen.findByRole('button', { name: '+ Add step' }))
-    const date = within(screen.getByRole('dialog', { name: 'Add step' })).getByLabelText('Date (optional)')
-    expect(date).toHaveProperty('min', '2026-11-02')
-    expect(date).toHaveProperty('max', '2026-12-04')
   })
 
   it('offers no adding on a reached goal', async () => {
@@ -421,20 +412,6 @@ describe('GoalDetail, checking in', () => {
     expect(screen.queryByRole('region', { name: 'Next check-in' })).toBeNull()
   })
 
-  it('a one-off goal’s later step can be done first, from its row', async () => {
-    const user = userEvent.setup()
-    renderGoal('goal-garage', { screen: 'aspirations' })
-
-    await user.click(await screen.findByRole('button', { name: /^Put up the shelves/ }))
-    await user.click(within(screen.getByRole('dialog', { name: 'Put up the shelves' })).getByRole('button', { name: 'Check in' }))
-    const sheet = screen.getByRole('dialog', { name: 'Put up the shelves' })
-    await user.click(within(sheet).getByRole('button', { name: 'Done' }))
-
-    expect(within(screen.getByRole('region', { name: 'Steps' })).getByText('4 of 6 done')).toBeDefined()
-    expect(screen.getByText('Step done: Put up the shelves')).toBeDefined()
-    expect(within(screen.getByRole('region', { name: 'Next check-in' })).getByText('Donate and dump the rest')).toBeDefined()
-  })
-
   it('never uses words of judgment', async () => {
     const user = userEvent.setup()
     renderGoal()
@@ -479,16 +456,6 @@ describe('GoalDetail, deleting a milestone', () => {
 
     expect(await within(region).findByText(`1 of ${total - 1} hit`)).toBeDefined()
     expect(deleteMilestone).toHaveBeenCalledOnce()
-  })
-
-  it('says step on a one-off goal', async () => {
-    const user = userEvent.setup()
-    renderGoal('goal-garage', { screen: 'aspirations' })
-
-    await user.click(await screen.findByRole('button', { name: /^Put up the shelves/ }))
-    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Delete step' }))
-
-    expect(screen.getByRole('dialog', { name: 'Delete this step? Its check-ins go with it.' })).toBeDefined()
   })
 
   it("keeps the milestone, with a message, when it can't be deleted", async () => {
@@ -722,5 +689,155 @@ describe("GoalDetail, a quitting goal's record", () => {
     await screen.findByRole('heading', { level: 1, name: 'Be strong' })
 
     expect(screen.queryByRole('region', { name: 'Recent days' })).toBeNull()
+  })
+})
+
+describe("GoalDetail, a one-off goal's steps (spec 031)", () => {
+  beforeEach(() => {
+    resetQueue()
+  })
+
+  async function steps() {
+    renderGoal('goal-garage', { screen: 'aspirations' })
+    return screen.findByRole('region', { name: 'Steps' })
+  }
+
+  function stepCheck(section: HTMLElement, title: string) {
+    return within(section).getByRole('checkbox', { name: title })
+  }
+
+  it('lists each step in the order added, saying where it is, with no timeline or check-in', async () => {
+    const section = await steps()
+
+    expect(within(section).getAllByRole('checkbox').map((box) => [box.getAttribute('aria-label'), box.getAttribute('aria-checked')])).toEqual([
+      ['Empty the left wall', 'true'],
+      ['Sort into keep, donate and dump', 'true'],
+      ['Sell the table saw', 'true'],
+      ['Haul boxes to the dump', 'false'],
+      ['Sort the garage shelves', 'false'],
+      ['Put up the shelves', 'false'],
+    ])
+    expect(within(section).getByText('Fri, Nov 13')).toBeDefined()
+    expect(within(section).getByText('In the bank')).toBeDefined()
+    expect(screen.queryByRole('region', { name: 'Milestones' })).toBeNull()
+    expect(screen.queryByRole('region', { name: 'Next check-in' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Check in' })).toBeNull()
+  })
+
+  it('ticks and unticks a step at once, and the count follows', async () => {
+    const user = userEvent.setup()
+    const section = await steps()
+
+    await user.click(stepCheck(section, 'Put up the shelves'))
+    expect(stepCheck(section, 'Put up the shelves').getAttribute('aria-checked')).toBe('true')
+    expect(within(section).getByText('4 of 6 done')).toBeDefined()
+
+    await user.click(stepCheck(section, 'Put up the shelves'))
+    expect(stepCheck(section, 'Put up the shelves').getAttribute('aria-checked')).toBe('false')
+    expect(within(section).getByText('3 of 6 done')).toBeDefined()
+  })
+
+  it('puts a waiting step on a day from its sheet, today first', async () => {
+    const user = userEvent.setup()
+    const section = await steps()
+
+    await user.click(within(section).getByRole('button', { name: /^Put up the shelves/ }))
+    const sheet = screen.getByRole('dialog', { name: 'Put up the shelves' })
+    const day = within(sheet).getByLabelText('Put on a day')
+    expect(day).toHaveProperty('value', TODAY)
+    expect(day).toHaveProperty('min', TODAY)
+    fireEvent.change(day, { target: { value: '2026-11-13' } })
+    await user.click(within(sheet).getByRole('button', { name: 'Put it there' }))
+
+    expect(queued()[0]).toMatchObject({ kind: 'place', taskId: 'task-shelves-up', day: '2026-11-13' })
+    expect(await within(section).findAllByText('Fri, Nov 13')).toHaveLength(2)
+  })
+
+  it("can't tick a step put on a day in a week that hasn't started", async () => {
+    const user = userEvent.setup()
+    const section = await steps()
+
+    await user.click(within(section).getByRole('button', { name: /^Put up the shelves/ }))
+    const sheet = screen.getByRole('dialog', { name: 'Put up the shelves' })
+    fireEvent.change(within(sheet).getByLabelText('Put on a day'), { target: { value: '2026-11-17' } })
+    await user.click(within(sheet).getByRole('button', { name: 'Put it there' }))
+
+    expect(await within(section).findByText('Tue, Nov 17')).toBeDefined()
+    expect(stepCheck(section, 'Put up the shelves')).toHaveProperty('disabled', true)
+    expect(stepCheck(section, 'Sort the garage shelves')).toHaveProperty('disabled', false)
+  })
+
+  it('offers Put on a day only for a waiting step', async () => {
+    const user = userEvent.setup()
+    const section = await steps()
+
+    await user.click(within(section).getByRole('button', { name: /^Sort the garage shelves/ }))
+    const sheet = screen.getByRole('dialog', { name: 'Sort the garage shelves' })
+    expect(within(sheet).queryByRole('button', { name: 'Put it there' })).toBeNull()
+    expect(within(sheet).getByRole('button', { name: 'Delete step' })).toBeDefined()
+  })
+
+  it('deletes a step once asked', async () => {
+    const user = userEvent.setup()
+    const section = await steps()
+
+    await user.click(within(section).getByRole('button', { name: /^Put up the shelves/ }))
+    await user.click(within(screen.getByRole('dialog', { name: 'Put up the shelves' })).getByRole('button', { name: 'Delete step' }))
+    const asking = screen.getByRole('dialog', { name: 'Delete “Put up the shelves”? It goes as if it was never made.' })
+    await user.click(within(asking).getByRole('button', { name: 'Delete' }))
+
+    await waitFor(() => expect(within(section).queryByText('Put up the shelves')).toBeNull())
+    expect(within(section).getByText('3 of 5 done')).toBeDefined()
+  })
+
+  it('adds a step with or without a due date', async () => {
+    const user = userEvent.setup()
+    const section = await steps()
+
+    await user.click(within(section).getByRole('button', { name: '+ Add step' }))
+    let sheet = screen.getByRole('dialog', { name: 'Add step' })
+    await user.type(within(sheet).getByLabelText('Title'), 'Book the movers')
+    fireEvent.change(within(sheet).getByLabelText('Due date (optional)'), { target: { value: '2026-12-04' } })
+    await user.click(within(sheet).getByRole('button', { name: 'Save' }))
+    expect(within(section).getByText('Book the movers')).toBeDefined()
+    expect(within(section).getByText('3 of 7 done')).toBeDefined()
+
+    await user.click(within(section).getByRole('button', { name: '+ Add step' }))
+    sheet = screen.getByRole('dialog', { name: 'Add step' })
+    await user.type(within(sheet).getByLabelText('Title'), 'Buy hooks')
+    await user.click(within(sheet).getByRole('button', { name: 'Save' }))
+
+    expect(queued().map((change) => change.kind === 'addTask' && change.task)).toEqual([
+      { title: 'Book the movers', goalId: 'goal-garage', dueDate: '2026-12-04' },
+      { title: 'Buy hooks', goalId: 'goal-garage' },
+    ])
+  })
+
+  it("shows a paused goal's steps read-only, with no Add step", async () => {
+    await pauseGoal('goal-garage')
+    const section = await steps()
+
+    expect(stepCheck(section, 'Put up the shelves')).toHaveProperty('disabled', true)
+    expect(within(section).queryByRole('button', { name: '+ Add step' })).toBeNull()
+  })
+
+  it("keeps Delete step on a paused goal's step, with no Put on a day", async () => {
+    const user = userEvent.setup()
+    await pauseGoal('goal-garage')
+    const section = await steps()
+
+    await user.click(within(section).getByRole('button', { name: /^Put up the shelves/ }))
+    const sheet = screen.getByRole('dialog', { name: 'Put up the shelves' })
+    expect(within(sheet).queryByRole('button', { name: 'Put it there' })).toBeNull()
+    expect(within(sheet).getByRole('button', { name: 'Delete step' })).toBeDefined()
+  })
+
+  it('shows a step ticked on Today done when the page opens', async () => {
+    await checkOffTask('task-dump', { completedAt: new Date().toISOString(), completedOn: TODAY })
+
+    const section = await steps()
+
+    expect(stepCheck(section, 'Haul boxes to the dump').getAttribute('aria-checked')).toBe('true')
+    expect(within(section).getByText('4 of 6 done')).toBeDefined()
   })
 })

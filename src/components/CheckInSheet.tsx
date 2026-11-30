@@ -8,8 +8,6 @@ type CheckInSheetProps = {
   open: boolean
   // The milestone's (or the goal's) measurable line, as the title.
   title?: string
-  // A one-off goal's steps read Done instead of Hit it.
-  doneLabel: 'Hit it' | 'Done'
   onCheckIn: (outcome: 'hit' | 'notYet', result: string) => void
   onClose: () => void
 }
@@ -17,7 +15,7 @@ type CheckInSheetProps = {
 // The result field lives inside only while the sheet is open, so each
 // check-in starts empty. The result is optional, so focus goes to the title
 // rather than the field: on iOS the keyboard waits for a tap on it.
-export function CheckInSheet({ open, title, doneLabel, onCheckIn, onClose }: CheckInSheetProps) {
+export function CheckInSheet({ open, title, onCheckIn, onClose }: CheckInSheetProps) {
   const dialog = useModalDialog(open)
   const backdropClose = useBackdropClose(onClose)
   const titleId = useId()
@@ -34,18 +32,17 @@ export function CheckInSheet({ open, title, doneLabel, onCheckIn, onClose }: Che
           {title}
         </h2>
       </header>
-      {open && <CheckInForm doneLabel={doneLabel} onCheckIn={onCheckIn} onCancel={onClose} />}
+      {open && <CheckInForm onCheckIn={onCheckIn} onCancel={onClose} />}
     </dialog>
   )
 }
 
 type CheckInFormProps = {
-  doneLabel: 'Hit it' | 'Done'
   onCheckIn: (outcome: 'hit' | 'notYet', result: string) => void
   onCancel: () => void
 }
 
-function CheckInForm({ doneLabel, onCheckIn, onCancel }: CheckInFormProps) {
+function CheckInForm({ onCheckIn, onCancel }: CheckInFormProps) {
   const [result, setResult] = useState('')
   const resultId = useId()
 
@@ -74,7 +71,7 @@ function CheckInForm({ doneLabel, onCheckIn, onCancel }: CheckInFormProps) {
           Not yet
         </button>
         <button type="submit" className="edit-form-save">
-          {doneLabel}
+          Hit it
         </button>
       </div>
     </form>

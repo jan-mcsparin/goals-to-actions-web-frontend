@@ -180,6 +180,15 @@ describe('checkOffTask', () => {
     await expect(checkOffTask('no-such-task', TAPPED)).rejects.toThrow('no-such-task')
   })
 
+  // As the API does: a waiting step ticked on the goal's page gets a done row on the day sent.
+  it("gives a waiting step a done row on the day it was ticked, and unchecking leaves it there", async () => {
+    const task = await checkOffTask('task-shelves-up', TAPPED)
+
+    expect(task).toMatchObject({ state: 'done', week: THIS_WEEK, plannedDay: WEDNESDAY_DAY, placedByHand: false })
+    expect(statusIn((await readDay(WEDNESDAY_DAY)).tasks, 'task-shelves-up')).toBe('done')
+    expect(await uncheckTask('task-shelves-up')).toMatchObject({ state: 'open', week: THIS_WEEK, plannedDay: WEDNESDAY_DAY })
+  })
+
   it('returns a copy, so changing it does not change the store', async () => {
     const task = await checkOffTask('task-laundry', TAPPED)
     task.state = 'open'
@@ -289,6 +298,34 @@ describe('placeTask', () => {
 
   it('rejects a task that is done', async () => {
     await expect(placeTask('task-run-mon', THIS_WEEK, WEDNESDAY_DAY)).rejects.toThrow('not in play')
+  })
+
+  // API #60: a waiting task gets its row on the day, in that day's week, whatever week is sent.
+  it("puts a waiting step on a day, in that day's week", async () => {
+    const task = await placeTask('task-shelves-up', THIS_WEEK, '2026-11-18')
+
+    expect(task).toMatchObject({ week: NEXT_WEEK, plannedDay: '2026-11-18', placedByHand: true })
+    expect(await placeTask('task-shelves-up', THIS_WEEK, '2026-11-18')).toEqual(task)
+  })
+
+  it('puts a waiting step under a paused goal on its day, set aside', async () => {
+    await pauseGoal('goal-garage')
+
+    await placeTask('task-shelves-up', THIS_WEEK, '2026-11-13')
+
+    expect(statusIn((await readDay('2026-11-13')).tasks, 'task-shelves-up')).toBeUndefined()
+  })
+
+  it('refuses a waiting step on a past day', async () => {
+    await expect(placeTask('task-shelves-up', THIS_WEEK, '2026-11-10')).rejects.toThrow(RefusedError)
+  })
+
+  it('refuses a waiting task that isn’t open, as the API does', async () => {
+    const step = store.tasks.find((task) => task.id === 'task-shelves-up')!
+    step.state = 'lapsed'
+
+    await expect(placeTask('task-shelves-up', THIS_WEEK, '2026-11-13')).rejects.toThrow(RefusedError)
+    expect(step.week).toBeNull()
   })
 
   it('moves a task on a day to another day of its week', async () => {
@@ -633,8 +670,10 @@ describe('getAspirations', () => {
       'goal-endurance': { hit: 2, of: 4 },
       'goal-look-good': { hit: 0, of: 3 },
       'goal-garage': { hit: 3, of: 6 },
+      'goal-passport': { hit: 0, of: 2 },
       'goal-5k': { hit: 2, of: 2 },
-      'goal-taxes': { hit: 1, of: 1 },
+      // A one-off goal counts its steps, as the API does; a reached one with none is 0 of 0.
+      'goal-taxes': { hit: 0, of: 0 },
       'goal-cook': { hit: 0, of: 1 },
     })
   })
@@ -820,6 +859,24 @@ describe('getGoal', () => {
     expect(detail.goal.weeklyTarget).toBeNull()
   })
 
+  // As the API sends them: the goal's tasks in the order added, dropped ones left out.
+  it("returns a one-off goal's steps, and none for other goals", async () => {
+    await dropTask('task-garage-shelves')
+
+    const detail = await getGoal('goal-garage')
+
+    expect(detail.steps.map((step) => [step.title, step.state, step.week])).toEqual([
+      ['Empty the left wall', 'done', '2026-10-26'],
+      ['Sort into keep, donate and dump', 'done', '2026-10-26'],
+      ['Sell the table saw', 'done', '2026-10-26'],
+      ['Haul boxes to the dump', 'open', THIS_WEEK],
+      ['Put up the shelves', 'open', null],
+    ])
+    expect(detail.progress).toEqual({ hit: 3, of: 5 })
+    expect(detail.milestones).toEqual([])
+    expect((await getGoal('goal-strong')).steps).toEqual([])
+  })
+
   it('returns a paused goal with no target', async () => {
     const detail = await getGoal('goal-cook')
 
@@ -976,23 +1033,11 @@ describe('checkIn', () => {
     expect(page.milestones[1]).toMatchObject({ status: 'hit', result: null })
   })
 
-  it('takes only Next on a building goal, but any step not done on a one-off goal', async () => {
+  it('takes only Next on a building goal', async () => {
     await expect(checkIn('goal-strong', 'ms-strong-4', 'hit')).rejects.toThrow()
     await expect(checkIn('goal-strong', null, 'hit')).rejects.toThrow()
     expect(milestoneById('ms-strong-4').status).toBe('upcoming')
     expect(goalById('goal-strong').status).toBe('active')
-
-    await expect(checkIn('goal-garage', 'ms-garage-5', 'hit')).resolves.toBeDefined()
-    expect(milestoneById('ms-garage-5').status).toBe('hit')
-  })
-
-  // The API refuses every check-in on a one-off goal until #31; the mock
-  // takes its own line once every step is done, as the screen offers it.
-  it("reaches a one-off goal with a hit on its own line once every step is done", async () => {
-    await expect(checkIn('goal-garage', null, 'hit')).rejects.toThrow()
-    hitEvery('goal-garage')
-
-    await expect(checkIn('goal-garage', null, 'hit')).resolves.toMatchObject({ goal: { status: 'reached' } })
   })
 
   it("reaches the goal with a hit on its own line once every milestone is hit, keeping the check-in", async () => {
@@ -1437,6 +1482,7 @@ describe('getUpkeep', () => {
       'task-bathroom',
       'task-dentist',
       'task-dentist-appt',
+      'task-donate-bikes',
       'task-dry-cleaning',
       'task-groceries',
       'task-lease',
@@ -1445,6 +1491,7 @@ describe('getUpkeep', () => {
       'task-move-car',
       'task-plants',
       'task-plumber',
+      'task-sweep-garage',
     ])
   })
 

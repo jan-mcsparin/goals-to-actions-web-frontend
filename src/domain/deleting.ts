@@ -14,9 +14,8 @@ export function deleteTaskLine(title: string): string {
   return `Delete “${title}”? It goes as if it was never made.`
 }
 
-// A one-off goal's milestones are its steps.
-export function deleteMilestoneLine(noun: 'milestone' | 'step'): string {
-  return `Delete this ${noun}? Its check-ins go with it.`
+export function deleteMilestoneLine(): string {
+  return 'Delete this milestone? Its check-ins go with it.'
 }
 
 export function deleteGoalLine(title: string): string {

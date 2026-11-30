@@ -15,6 +15,7 @@ import {
   updateMilestone,
 } from '../api/client.ts'
 import { resetStore, store } from '../api/mockStore.ts'
+import { flush, queued, resetQueue } from '../api/queue.ts'
 import type { Goal, GoalDetail } from '../api/types.ts'
 import type { CurrentPage } from '../domain/goalDetail.ts'
 import { useGoal } from './useGoal.ts'
@@ -196,10 +197,10 @@ describe('useGoal, saving', () => {
 
     act(() => result.current.addMilestone({ measurableLine: 'Bench 172', targetDate: '' }))
 
-    expect(result.current.page?.timeline.count).toBe('1 of 7 hit')
+    expect(result.current.page?.timeline?.count).toBe('1 of 7 hit')
     await waitFor(() => expect(addMilestone).toHaveBeenCalledWith('goal-strong', { measurableLine: 'Bench 172' }))
     await waitFor(() => {
-      const last = result.current.page?.timeline.rows.at(-2)
+      const last = result.current.page?.timeline?.rows.at(-2)
       expect(last).toMatchObject({ kind: 'milestone', measurableLine: 'Bench 172' })
       expect((last as { milestoneId: string }).milestoneId).not.toMatch(/^pending-/)
     })
@@ -216,7 +217,7 @@ describe('useGoal, saving', () => {
     await waitFor(() => expect(result.current.message).toBe("Couldn't save that. Try again."))
     await waitFor(() => {
       expect(targetLine(result.current.page)).toBe('3 lifting sessions')
-      expect(result.current.page?.timeline.count).toBe('1 of 6 hit')
+      expect(result.current.page?.timeline?.count).toBe('1 of 6 hit')
     })
     expect(vi.mocked(getGoal).mock.calls.length).toBeGreaterThanOrEqual(2)
   })
@@ -236,14 +237,14 @@ describe('useGoal, saving', () => {
     await act(async () => result.current.setTarget({ sessions: '4', unit: 'lifting sessions' }))
 
     expect(result.current.message).toBe("Couldn't save that. Try again.")
-    expect(result.current.page?.timeline.count).toBe('1 of 7 hit')
+    expect(result.current.page?.timeline?.count).toBe('1 of 7 hit')
     expect(getGoal).toHaveBeenCalledTimes(loads)
 
     await act(async () => finishMilestone())
 
     await waitFor(() => expect(getGoal).toHaveBeenCalledTimes(loads + 1))
     await waitFor(() => expect(targetLine(result.current.page)).toBe('3 lifting sessions'))
-    expect(result.current.page?.timeline.count).toBe('1 of 7 hit')
+    expect(result.current.page?.timeline?.count).toBe('1 of 7 hit')
   })
 })
 
@@ -263,7 +264,7 @@ describe('useGoal, checking in', () => {
 
     act(() => result.current.checkIn('ms-strong-2', 'hit', 'Bench 155, squat 300, deadlift 345'))
 
-    expect(current(result.current.page).nextCheckIn.milestoneId).toBe('ms-strong-3')
+    expect(current(result.current.page).nextCheckIn?.milestoneId).toBe('ms-strong-3')
     expect(current(result.current.page).notYet).toBeUndefined()
     expect(result.current.justHit).toBe('Milestone hit: Bench 155, squat 300, deadlift 345')
     await waitFor(() => expect(checkIn).toHaveBeenCalledWith('goal-strong', 'ms-strong-2', 'hit', 'Bench 155, squat 300, deadlift 345'))
@@ -275,7 +276,7 @@ describe('useGoal, checking in', () => {
     act(() => result.current.reopen('ms-strong-2', { targetDate: '2026-11-27' }))
 
     expect(current(result.current.page).notYet).toBeUndefined()
-    expect(result.current.page?.timeline.rows.find((row) => row.kind === 'milestone' && row.milestoneId === 'ms-strong-3')).toMatchObject({
+    expect(result.current.page?.timeline?.rows.find((row) => row.kind === 'milestone' && row.milestoneId === 'ms-strong-3')).toMatchObject({
       when: 'Wk 12 · Dec 21',
     })
     await waitFor(() =>
@@ -386,5 +387,115 @@ describe('useGoal, pause and end', () => {
 
     expect(result.current.page?.header.kindLine).toBe('Building')
     expect(result.current.message).toBe("Couldn't save that. Try again.")
+  })
+})
+
+describe("useGoal, a one-off goal's steps (spec 031)", () => {
+  beforeEach(() => {
+    resetQueue()
+  })
+
+  async function garage() {
+    const hook = renderHook(() => useGoal('goal-garage', FROM_TAB, TODAY))
+    await waitFor(() => expect(hook.result.current.page?.steps).toBeDefined())
+    return hook
+  }
+
+  function rowOf(result: { current: ReturnType<typeof useGoal> }, stepId: string) {
+    return result.current.page?.steps?.rows.find((row) => row.stepId === stepId)
+  }
+
+  it('lists the steps with their count', async () => {
+    const { result } = await garage()
+
+    expect(result.current.page?.steps?.count).toBe('3 of 6 done')
+    expect(rowOf(result, 'task-shelves-up')).toMatchObject({ waiting: true, done: false })
+  })
+
+  it('ticks a step for today through the queue, shown at once, and unticks it', async () => {
+    const { result } = await garage()
+
+    act(() => result.current.checkOffStep('task-shelves-up'))
+
+    expect(queued()[0]).toMatchObject({ kind: 'checkOff', taskId: 'task-shelves-up', checkOff: { completedOn: TODAY } })
+    expect(rowOf(result, 'task-shelves-up')?.done).toBe(true)
+    expect(result.current.page?.steps?.count).toBe('4 of 6 done')
+
+    act(() => result.current.uncheckStep('task-shelves-up'))
+    expect(queued().at(-1)).toMatchObject({ kind: 'uncheck', taskId: 'task-shelves-up' })
+    expect(rowOf(result, 'task-shelves-up')?.done).toBe(false)
+  })
+
+  it('adds a step with its goal and due date through the queue, waiting until the server places it', async () => {
+    const { result } = await garage()
+
+    act(() => result.current.addStep('Book the movers', '2026-12-04'))
+
+    expect(queued()[0]).toMatchObject({
+      kind: 'addTask',
+      task: { title: 'Book the movers', goalId: 'goal-garage', dueDate: '2026-12-04' },
+      goalLabel: 'Clear out the garage',
+      place: null,
+    })
+    expect(result.current.page?.steps?.rows.at(-1)).toMatchObject({ title: 'Book the movers', line: 'Due Fri, Dec 4' })
+    expect(result.current.page?.steps?.count).toBe('3 of 7 done')
+  })
+
+  it('adds a step with no date, and none with no title', async () => {
+    const { result } = await garage()
+
+    act(() => result.current.addStep('  ', ''))
+    act(() => result.current.addStep(' Buy hooks ', ''))
+
+    expect(queued()).toHaveLength(1)
+    expect(queued()[0]).toMatchObject({ task: { title: 'Buy hooks', goalId: 'goal-garage' } })
+    expect(queued()[0]).not.toHaveProperty('task.dueDate')
+  })
+
+  it('puts a waiting step on a day through the queue, with this week and the step', async () => {
+    const { result } = await garage()
+
+    act(() => result.current.placeStep('task-shelves-up', '2026-11-13'))
+
+    expect(queued()[0]).toMatchObject({
+      kind: 'place',
+      taskId: 'task-shelves-up',
+      week: '2026-11-09',
+      day: '2026-11-13',
+      task: { id: 'task-shelves-up', week: null },
+    })
+    expect(rowOf(result, 'task-shelves-up')).toMatchObject({ waiting: false, line: 'Fri, Nov 13' })
+  })
+
+  it('reads the goal again once the queue has sent its changes', async () => {
+    const { result } = await garage()
+    vi.mocked(getGoal).mockClear()
+
+    await act(async () => {
+      result.current.checkOffStep('task-shelves-up')
+      await flush()
+    })
+
+    await waitFor(() => expect(getGoal).toHaveBeenCalledWith('goal-garage'))
+    expect(rowOf(result, 'task-shelves-up')?.done).toBe(true)
+  })
+
+  it('treats a kept page with no steps as none until the fresh read lands', async () => {
+    const { steps: _steps, ...older } = await getGoal('goal-garage')
+    vi.mocked(getGoal).mockResolvedValueOnce(older as GoalDetail)
+
+    const { result } = renderHook(() => useGoal('goal-garage', FROM_TAB, TODAY))
+
+    await waitFor(() => expect(result.current.page?.steps?.count).toBe('0 of 0 done'))
+  })
+
+  it('deletes a step once asked, then reads the goal again', async () => {
+    const { result } = await garage()
+
+    act(() => result.current.deletingStep.ask('task-shelves-up'))
+    await act(async () => result.current.deletingStep.confirm())
+
+    await waitFor(() => expect(rowOf(result, 'task-shelves-up')).toBeUndefined())
+    expect(result.current.page?.steps?.count).toBe('3 of 5 done')
   })
 })

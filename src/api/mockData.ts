@@ -218,12 +218,6 @@ export function buildMockData(today: Date): MockData {
     upcoming('ms-endurance-3', 'goal-endurance', 'Run 10k in under 55 minutes'),
     upcoming('ms-look-good-1', 'goal-look-good', 'Body fat at 19%'),
     upcoming('ms-look-good-2', 'goal-look-good', 'Body fat at 17%'),
-    // A one-off goal's milestones are its steps.
-    hit('ms-garage-1', 'goal-garage', 'Empty the left wall', '2026-11-03'),
-    hit('ms-garage-2', 'goal-garage', 'Sort into keep, donate and dump', '2026-11-05'),
-    hit('ms-garage-3', 'goal-garage', 'Sell the table saw', '2026-11-07'),
-    upcoming('ms-garage-4', 'goal-garage', 'Donate and dump the rest'),
-    upcoming('ms-garage-5', 'goal-garage', 'Put up the shelves'),
   ]
 
   // One for each milestone that's hit or not yet, on its date.
@@ -402,14 +396,12 @@ export function buildMockData(today: Date): MockData {
       title: 'Donate the old bikes',
       week: weekOf,
       plannedDay: day(3),
-      goalId: 'goal-garage',
     },
     {
       id: 'task-sweep-garage',
       title: 'Sweep the garage floor',
       week: weekOf,
       plannedDay: day(3),
-      goalId: 'goal-garage',
     },
     {
       id: 'task-lease',
@@ -430,12 +422,25 @@ export function buildMockData(today: Date): MockData {
       plannedDay: day(3),
       timeOfDay: { kind: 'at', time: '19:00' },
     },
+    // A one-off goal's steps are its tasks, added by hand (#31): three done two weeks ago, one
+    // on a day, one in the bank and one waiting with no date.
+    ...['Empty the left wall', 'Sort into keep, donate and dump', 'Sell the table saw'].map((title, index) => ({
+      id: `task-garage-step-${index + 1}`,
+      title,
+      state: 'done' as const,
+      week: day(-14),
+      plannedDay: day(-13 + 2 * index),
+      goalId: 'goal-garage',
+      origin: 'byHand' as const,
+      completedAt: atTime(addDays(monday, -13 + 2 * index), 18, 0),
+    })),
     {
       id: 'task-dump',
       title: 'Haul boxes to the dump',
       week: weekOf,
       plannedDay: day(4),
       goalId: 'goal-garage',
+      origin: 'byHand',
       placedByHand: true,
     },
     {
@@ -457,6 +462,17 @@ export function buildMockData(today: Date): MockData {
       plannedDay: null,
       week: weekOf,
       goalId: 'goal-garage',
+      origin: 'byHand',
+    },
+    { id: 'task-shelves-up', title: 'Put up the shelves', goalId: 'goal-garage', origin: 'byHand' },
+    // The passport's two steps wait: one with no date, one due in a later week.
+    { id: 'task-passport-photos', title: 'Get new passport photos', goalId: 'goal-passport', origin: 'byHand' },
+    {
+      id: 'task-passport-mail',
+      title: 'Mail the renewal form',
+      goalId: 'goal-passport',
+      origin: 'byHand',
+      dueDate: day(31),
     },
     {
       id: 'task-dentist',

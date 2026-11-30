@@ -2,7 +2,7 @@
 // except that with the switch on real (mode.ts) the ones on the API call it
 // instead (realAspirations.ts, realGoals.ts, realPlan.ts), with the same
 // signatures.
-import { addDays, fromLocalDay, mondayOf, toLocalDay, weekAfter } from './dates.ts'
+import { addDays, fromLocalDay, mondayOf, mondayOfDay, toLocalDay, weekAfter } from './dates.ts'
 import { checkedOff, inTheBank, isDone, isInBank, isPlanned, placedOnDay, uncheckedOff } from '../domain/tasks.ts'
 import { isWithinGoal, MOST_SESSIONS, nextMilestone, pushedDates } from '../domain/goalDetail.ts'
 import { isFixedDay } from '../domain/recurring.ts'
@@ -59,6 +59,8 @@ export async function checkOffTask(taskId: string, checkOff: CheckOff): Promise<
   const task = findTask(taskId)
   if (task.state === 'dropped') throw new RefusedError("A dropped task can't be checked off.")
   if (task.week !== null && task.week > thisWeek()) throw new RefusedError("Can't check off a task in a week that hasn't started")
+  // A waiting step ticked on its goal's page gets a done row on that day, as the API does.
+  if (task.week === null) Object.assign(task, { week: mondayOfDay(checkOff.completedOn), plannedDay: checkOff.completedOn })
   replaceTask(task, checkedOff(task, checkOff))
   return taskOut(task)
 }
@@ -290,9 +292,9 @@ export async function getGoal(goalId: string): Promise<GoalDetail> {
     aspiration: aspiration ? { id: aspiration.id, name: aspiration.name } : null,
     milestones: milestonesOf(goalId).map(milestoneOut),
     progress: progressOf(goal),
-    // Not counted by the mock: no screen reads them until #31 and #42.
+    // Not counted by the mock: no screen reads it.
     weekProgress: null,
-    steps: [],
+    steps: stepsOf(goal).map(taskOut),
     latest: latestResult(goalId),
     quitRecord: quitRecordOf(goal),
   })
@@ -331,7 +333,7 @@ export async function addMilestone(
 // Hit or not yet, kept as a check-in dated today with the result. A building
 // or quitting goal's milestones are checked in in order, so only Next can be,
 // and the goal's own line (no milestone) once every milestone is hit: a hit
-// there reaches the goal. A one-off goal's steps can be done in any order.
+// there reaches the goal.
 export async function checkIn(
   goalId: string,
   milestoneId: string | null,
@@ -344,7 +346,7 @@ export async function checkIn(
   const milestone = milestoneId === null ? undefined : findMilestone(milestoneId)
   if (milestone && milestone.goalId !== goalId) throw new Error(`${milestoneId} isn't one of ${goalId}'s`)
   if (milestone?.status === 'hit') throw new Error(`${milestoneId} is already hit`)
-  if (milestone && goal.type !== 'oneOff' && milestone !== next) throw new Error(`${milestoneId} isn't next`)
+  if (milestone && milestone !== next) throw new Error(`${milestoneId} isn't next`)
   if (!milestone && next) throw new Error(`${goalId} has milestones still to hit`)
 
   const today = toLocalDay(new Date())
@@ -806,8 +808,9 @@ export async function placeTask(taskId: string, week: string, day: string): Prom
   if (realApi) return realPlan.placeTask(taskId, week, day)
   const task = findWaitingTask(taskId)
   if (task.plannedDay === day && task.placedByHand) return taskOut(task)
+  if (task.week === null) return placeWaiting(task, day)
   checkWeek(task, week)
-  const dayWeek = toLocalDay(mondayOf(fromLocalDay(day)))
+  const dayWeek = mondayOfDay(day)
   if (dayWeek === week) {
     checkDay(day, week)
   } else {
@@ -842,6 +845,18 @@ export async function swapTasks(
   replaceTask(toBank, inTheBank(toBank))
   replaceTask(placed, placedOnDay(placed, day))
   return { toBank: taskOut(toBank), placed: taskOut(placed) }
+}
+
+// A waiting task (no row yet, such as a one-off goal's undated step) gets its row on the day, in
+// that day's week; under a goal that isn't active it's set aside (API #60).
+function placeWaiting(task: StoredTask, day: string): Task {
+  if (task.origin !== 'byHand') throw new RefusedError(`Task ${task.id} is not in play`)
+  const dayWeek = mondayOfDay(day)
+  if (day < toLocalDay(new Date()) || dayWeek < thisWeek()) throw new RefusedError('A task goes on a day from today on.')
+  const goal = store.goals.find((candidate) => candidate.id === task.goalId)
+  replaceTask(task, placedOnDay({ ...task, week: dayWeek }, day))
+  task.setAside = goal !== undefined && goal.status !== 'active'
+  return taskOut(task)
 }
 
 function checkWeek(task: Task, week: string) {
@@ -1029,7 +1044,20 @@ function listedGoal(goal: StoredGoal): ListedGoal {
   return { ...goalOut(goal), progress: progressOf(goal), weekProgress: null }
 }
 
+// A one-off goal's steps: its tasks in the order added, dropped ones left out.
+function stepsOf(goal: StoredGoal): StoredTask[] {
+  if (goal.type !== 'oneOff') return []
+  return store.tasks.filter((task) => task.goalId === goal.id && task.state !== 'dropped')
+}
+
+// "2 of 6": milestones hit plus the goal itself, or a one-off goal's steps done. A reached goal
+// counts complete.
 function progressOf(goal: StoredGoal): ListedGoal['progress'] {
+  if (goal.type === 'oneOff') {
+    const steps = stepsOf(goal)
+    const of = steps.length
+    return { hit: goal.status === 'reached' ? of : steps.filter(isDone).length, of }
+  }
   const milestones = milestonesOf(goal.id)
   const of = milestones.length + 1
   const hit = goal.status === 'reached' ? of : milestones.filter((milestone) => milestone.status === 'hit').length
