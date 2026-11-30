@@ -821,6 +821,17 @@ describe("GoalDetail, a one-off goal's steps (spec 031)", () => {
     expect(within(section).queryByRole('button', { name: '+ Add step' })).toBeNull()
   })
 
+  it("keeps Delete step on a paused goal's step, with no Put on a day", async () => {
+    const user = userEvent.setup()
+    await pauseGoal('goal-garage')
+    const section = await steps()
+
+    await user.click(within(section).getByRole('button', { name: /^Put up the shelves/ }))
+    const sheet = screen.getByRole('dialog', { name: 'Put up the shelves' })
+    expect(within(sheet).queryByRole('button', { name: 'Put it there' })).toBeNull()
+    expect(within(sheet).getByRole('button', { name: 'Delete step' })).toBeDefined()
+  })
+
   it('shows a step ticked on Today done when the page opens', async () => {
     await checkOffTask('task-dump', { completedAt: new Date().toISOString(), completedOn: TODAY })
 

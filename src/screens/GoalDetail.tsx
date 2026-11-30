@@ -63,9 +63,9 @@ export function GoalDetail({ goalId, from, today, onBack, onOpenAspiration, onNo
   // The record's day being answered: shown from the page, so a change shows at once.
   const [answeringDay, setAnsweringDay] = useState<string>()
   const answering = page?.record?.days.find((day) => day.day === answeringDay)
-  // The step whose title was tapped: its sheet offers Put on a day and Delete.
+  // The step whose title was tapped: its sheet offers Put on a day and Delete, and the delete
+  // question keeps its title even if a fresh read drops it meanwhile.
   const [openedStep, setOpenedStep] = useState<StepRow>()
-  const deletingStepTitle = page?.steps?.rows.find((row) => row.stepId === goal.deletingStep.asking)?.title
   const notYet = page?.kind === 'current' ? page.notYet : undefined
 
   function openCheckIn(target: CheckInTarget) {
@@ -255,7 +255,7 @@ export function GoalDetail({ goalId, from, today, onBack, onOpenAspiration, onNo
       />
       <DeleteSheet
         open={goal.deletingStep.asking !== undefined}
-        question={deletingStepTitle ? deleteTaskLine(deletingStepTitle) : ''}
+        question={deleteTaskLine(openedStep?.title ?? '')}
         onDelete={() => void goal.deletingStep.confirm()}
         onClose={goal.deletingStep.cancel}
       />

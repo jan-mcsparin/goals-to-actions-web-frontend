@@ -9,6 +9,7 @@ import { addDays, fromLocalDay, mondayOfDay, toLocalDay } from '../api/dates.ts'
 import type { AspirationRef, Goal, GoalDetail, GoalType, Milestone, MilestoneStatus, WeeklyTargetInput } from '../api/types.ts'
 import { recordDays, runLine, type RecordDay } from './quitting.ts'
 import { stepCount, stepRows, type StepRow } from './steps.ts'
+import { isDone } from './tasks.ts'
 
 export type Header = {
   goalId: string
@@ -168,7 +169,8 @@ function weekOnly(startDate: string, targetDate: string | null): string {
 // "2 of 6 milestones hit": the API's count, with the goal the last and a reached
 // goal complete. "2 of 6 steps done": the steps as listed.
 export function achievementLine({ goal, progress: { hit, of }, steps }: GoalDetail): string {
-  return goal.type === 'oneOff' ? `${stepCount(steps).replace(' done', ' steps done')}` : `${hit} of ${of} milestones hit`
+  if (goal.type !== 'oneOff') return `${hit} of ${of} milestones hit`
+  return `${steps.filter(isDone).length} of ${steps.length} steps done`
 }
 
 // The goal's milestones after one is given a new date. Moving a milestone

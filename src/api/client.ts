@@ -2,7 +2,7 @@
 // except that with the switch on real (mode.ts) the ones on the API call it
 // instead (realAspirations.ts, realGoals.ts, realPlan.ts), with the same
 // signatures.
-import { addDays, fromLocalDay, mondayOf, toLocalDay, weekAfter } from './dates.ts'
+import { addDays, fromLocalDay, mondayOf, mondayOfDay, toLocalDay, weekAfter } from './dates.ts'
 import { checkedOff, inTheBank, isDone, isInBank, isPlanned, placedOnDay, uncheckedOff } from '../domain/tasks.ts'
 import { isWithinGoal, MOST_SESSIONS, nextMilestone, pushedDates } from '../domain/goalDetail.ts'
 import { isFixedDay } from '../domain/recurring.ts'
@@ -60,7 +60,7 @@ export async function checkOffTask(taskId: string, checkOff: CheckOff): Promise<
   if (task.state === 'dropped') throw new RefusedError("A dropped task can't be checked off.")
   if (task.week !== null && task.week > thisWeek()) throw new RefusedError("Can't check off a task in a week that hasn't started")
   // A waiting step ticked on its goal's page gets a done row on that day, as the API does.
-  if (task.week === null) Object.assign(task, { week: weekOfDay(checkOff.completedOn), plannedDay: checkOff.completedOn })
+  if (task.week === null) Object.assign(task, { week: mondayOfDay(checkOff.completedOn), plannedDay: checkOff.completedOn })
   replaceTask(task, checkedOff(task, checkOff))
   return taskOut(task)
 }
@@ -810,7 +810,7 @@ export async function placeTask(taskId: string, week: string, day: string): Prom
   if (task.plannedDay === day && task.placedByHand) return taskOut(task)
   if (task.week === null) return placeWaiting(task, day)
   checkWeek(task, week)
-  const dayWeek = toLocalDay(mondayOf(fromLocalDay(day)))
+  const dayWeek = mondayOfDay(day)
   if (dayWeek === week) {
     checkDay(day, week)
   } else {
@@ -851,16 +851,12 @@ export async function swapTasks(
 // that day's week; under a goal that isn't active it's set aside (API #60).
 function placeWaiting(task: StoredTask, day: string): Task {
   if (task.origin !== 'byHand') throw new RefusedError(`Task ${task.id} is not in play`)
-  const dayWeek = weekOfDay(day)
+  const dayWeek = mondayOfDay(day)
   if (day < toLocalDay(new Date()) || dayWeek < thisWeek()) throw new RefusedError('A task goes on a day from today on.')
   const goal = store.goals.find((candidate) => candidate.id === task.goalId)
   replaceTask(task, placedOnDay({ ...task, week: dayWeek }, day))
   task.setAside = goal !== undefined && goal.status !== 'active'
   return taskOut(task)
-}
-
-function weekOfDay(day: string): string {
-  return toLocalDay(mondayOf(fromLocalDay(day)))
 }
 
 function checkWeek(task: Task, week: string) {

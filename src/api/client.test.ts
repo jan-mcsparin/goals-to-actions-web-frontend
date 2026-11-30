@@ -320,6 +320,14 @@ describe('placeTask', () => {
     await expect(placeTask('task-shelves-up', THIS_WEEK, '2026-11-10')).rejects.toThrow(RefusedError)
   })
 
+  it('refuses a waiting task that isn’t open, as the API does', async () => {
+    const step = store.tasks.find((task) => task.id === 'task-shelves-up')!
+    step.state = 'lapsed'
+
+    await expect(placeTask('task-shelves-up', THIS_WEEK, '2026-11-13')).rejects.toThrow(RefusedError)
+    expect(step.week).toBeNull()
+  })
+
   it('moves a task on a day to another day of its week', async () => {
     const task = await placeTask('task-laundry', THIS_WEEK, '2026-11-13')
 
