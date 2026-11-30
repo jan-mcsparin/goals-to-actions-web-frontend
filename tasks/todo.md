@@ -5,7 +5,7 @@
 - [x] 3. The read
 - [x] Checkpoint: tests, lint, build
 - [x] 4. Navigation
-- [ ] 5. The hook
+- [x] 5. The hook
 - [ ] 6. The page
 - [ ] 7. Getting there
 - [ ] Checkpoint: tests, lint, build
