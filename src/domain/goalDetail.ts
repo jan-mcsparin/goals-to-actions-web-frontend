@@ -126,7 +126,7 @@ export function goalPage(detail: GoalDetail, today: string): GoalPage {
   const started = startedLines(detail)
   const record = detail.quitRecord && { runLine: runLine(detail.quitRecord), days: recordDays(detail.quitRecord, today) }
   const oneOff = goal.type === 'oneOff'
-  const progress = oneOff ? { steps: stepsSection(detail) } : { timeline: timeline(detail) }
+  const progress = oneOff ? { steps: stepsSection(detail, today) } : { timeline: timeline(detail) }
   const base = { header: header(detail), ...(started && { started }), ...progress, ...(record && { record }) }
 
   if (goal.status === 'reached' || goal.status === 'ended') {
@@ -488,8 +488,8 @@ function timeline(detail: GoalDetail): Timeline {
   }
 }
 
-function stepsSection({ goal, steps }: GoalDetail): StepsSection {
-  return { count: stepCount(steps), rows: stepRows(steps), canTick: goal.status === 'active' }
+function stepsSection({ goal, steps }: GoalDetail, today: string): StepsSection {
+  return { count: stepCount(steps), rows: stepRows(steps, today), canTick: goal.status === 'active' }
 }
 
 // What a milestone row says under its line, if anything.

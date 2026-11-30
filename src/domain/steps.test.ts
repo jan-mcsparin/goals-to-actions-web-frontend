@@ -19,7 +19,7 @@ describe('stepRows', () => {
       aStep('bank', { week: '2026-11-09' }),
       aStep('due', { dueDate: '2026-12-04' }),
       aStep('waiting'),
-    ])
+    ], '2026-12-01')
 
     expect(rows.map((row) => [row.stepId, row.line])).toEqual([
       ['on-a-day', 'Wed, Dec 2'],
@@ -32,13 +32,32 @@ describe('stepRows', () => {
   })
 
   it('shows a done step checked, with no second line, in its place', () => {
-    const rows = stepRows([aStep('first', { state: 'done', week: '2026-11-09', plannedDay: '2026-11-10' }), aStep('second')])
+    const rows = stepRows([aStep('first', { state: 'done', week: '2026-11-09', plannedDay: '2026-11-10' }), aStep('second')], '2026-12-01')
 
     expect(rows.map((row) => [row.stepId, row.done, row.line])).toEqual([
       ['first', true, undefined],
       ['second', false, undefined],
     ])
     expect(rows[0].title).toBe('first')
+  })
+
+  it('lets a step be ticked once its week has started, or while it waits, as the API does', () => {
+    const rows = stepRows(
+      [
+        aStep('this-week', { week: '2026-11-30', plannedDay: '2026-12-02' }),
+        aStep('last-week', { week: '2026-11-23' }),
+        aStep('next-week', { week: '2026-12-07', plannedDay: '2026-12-08' }),
+        aStep('waiting'),
+      ],
+      '2026-12-01',
+    )
+
+    expect(rows.map((row) => [row.stepId, row.tickable])).toEqual([
+      ['this-week', true],
+      ['last-week', true],
+      ['next-week', false],
+      ['waiting', true],
+    ])
   })
 })
 

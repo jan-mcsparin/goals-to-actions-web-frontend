@@ -753,6 +753,20 @@ describe("GoalDetail, a one-off goal's steps (spec 031)", () => {
     expect(await within(section).findAllByText('Fri, Nov 13')).toHaveLength(2)
   })
 
+  it("can't tick a step put on a day in a week that hasn't started", async () => {
+    const user = userEvent.setup()
+    const section = await steps()
+
+    await user.click(within(section).getByRole('button', { name: /^Put up the shelves/ }))
+    const sheet = screen.getByRole('dialog', { name: 'Put up the shelves' })
+    fireEvent.change(within(sheet).getByLabelText('Put on a day'), { target: { value: '2026-11-17' } })
+    await user.click(within(sheet).getByRole('button', { name: 'Put it there' }))
+
+    expect(await within(section).findByText('Tue, Nov 17')).toBeDefined()
+    expect(stepCheck(section, 'Put up the shelves')).toHaveProperty('disabled', true)
+    expect(stepCheck(section, 'Sort the garage shelves')).toHaveProperty('disabled', false)
+  })
+
   it('offers Put on a day only for a waiting step', async () => {
     const user = userEvent.setup()
     const section = await steps()

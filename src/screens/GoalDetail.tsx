@@ -383,7 +383,7 @@ function StepsSection({ steps, onToggle, onOpen, onAdd }: StepsSectionProps) {
               aria-checked={row.done}
               aria-label={row.title}
               className="goal-step-check"
-              disabled={!steps.canTick}
+              disabled={!steps.canTick || !row.tickable}
               onClick={() => onToggle(row)}
             >
               <span className="task-check" aria-hidden="true" />

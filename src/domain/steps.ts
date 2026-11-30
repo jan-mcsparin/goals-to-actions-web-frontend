@@ -13,15 +13,18 @@ export type StepRow = {
   line?: string // where it is: its day, the bank or its due date; none while it waits, or once done
   done: boolean
   waiting: boolean // in no week yet, so it can be put on a day from its sheet
+  tickable: boolean // waiting, or in a week that has started: the API refuses a later week's
 }
 
-export function stepRows(steps: Task[]): StepRow[] {
+export function stepRows(steps: Task[], today: string): StepRow[] {
+  const thisWeek = mondayOfDay(today)
   return steps.map((step) => ({
     stepId: step.id,
     title: step.title,
     line: isDone(step) ? undefined : whereLine(step),
     done: isDone(step),
     waiting: step.week === null,
+    tickable: step.week === null || step.week <= thisWeek,
   }))
 }
 
