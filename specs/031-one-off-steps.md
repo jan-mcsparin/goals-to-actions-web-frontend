@@ -1,6 +1,6 @@
 # Spec: A one-off goal's steps are tasks
 
-Status: agreed with Jan 2026-11-30: decisions 1 to 6 as recommended, the API change built alongside (decision 6). Issue: [#31](https://github.com/jan-mcsparin/goals-to-actions-web-frontend/issues/31). Depends on #30 (done) and API [#60](https://github.com/jan-mcsparin/goals-to-actions-api/issues/60) ([`api/specs/place-waiting.md`](../../api/specs/place-waiting.md)). Changes what #5 built. The rest of the API side is built ([`api/specs/tasks-week.md`](../../api/specs/tasks-week.md): `GoalPage.steps`, a one-off goal's `progress`, checking off a waiting step).
+Status: built 2026-11-30; decisions 1 to 6 agreed with Jan as recommended, the API change built alongside (decision 6, API PR #61). Plan in `tasks/plan.md`. Issue: [#31](https://github.com/jan-mcsparin/goals-to-actions-web-frontend/issues/31). Depends on #30 (done) and API [#60](https://github.com/jan-mcsparin/goals-to-actions-api/issues/60) ([`api/specs/place-waiting.md`](../../api/specs/place-waiting.md)). Changes what #5 built. The rest of the API side is built ([`api/specs/tasks-week.md`](../../api/specs/tasks-week.md): `GoalPage.steps`, a one-off goal's `progress`, checking off a waiting step).
 
 ## Objective
 
@@ -100,14 +100,26 @@ export function replaySteps(steps: Task[], changes: Change[], goalId: string): T
 
 ## Success criteria
 
-- [ ] A one-off goal's page lists its steps as tasks with "3 of 6 done", dropped and deleted ones left out.
-- [ ] Add step adds a task for the goal, with an optional due date; "Saved. Add steps when you're ready." still leads there.
-- [ ] A step can be ticked on the page or on Today, in any order, and both agree; offline too.
-- [ ] A step with no date waits on the page until it's put on a day from its sheet.
-- [ ] No check-in, milestones, timeline or Next check-in on a one-off goal.
-- [ ] The Aspirations tab and Aspiration page show the same count.
-- [ ] Mock, tests and `../docs/screens/README.md` updated; tests, lint and build pass.
+- [x] A one-off goal's page lists its steps as tasks with "3 of 6 done", dropped and deleted ones left out.
+- [x] Add step adds a task for the goal, with an optional due date; "Saved. Add steps when you're ready." still leads there.
+- [x] A step can be ticked on the page or on Today, in any order, and both agree; offline too.
+- [x] A step with no date waits on the page until it's put on a day from its sheet.
+- [x] No check-in, milestones, timeline or Next check-in on a one-off goal.
+- [x] The Aspirations tab and Aspiration page show the same count.
+- [x] Mock, tests and `../docs/screens/README.md` updated; tests, lint and build pass.
 
 ## Open questions
 
 None. Open question 1 (pulling a waiting step in) became decision 6.
+
+## As built
+
+- **The page model** (`domain/goalDetail.ts`): a one-off page has `steps` (`StepsSection`: count, rows, `canTick` for an active goal) and no `timeline` or `nextCheckIn`; those two are optional on the page rather than a fourth page kind. `achievementLine` counts the steps as listed. The one-off branches of the milestone code went: `heading` is only "Milestones", only Next can be checked in, no "Step done:", no steps fold label, and `pushedDates` always pushes.
+- **`domain/steps.ts`**: `stepRows`, `stepCount` and `replaySteps` (check-off, uncheck, place, and an `addTask` for this goal). A waiting step ticked lands on that day's week, as the API does. `replay.ts` exports `newTask`, which now takes no place for a task that waits.
+- **`replay.ts`**: a `place` whose task isn't in the stored week, but whose day is, shows it there from the change's `task`, whatever week the change names.
+- **`useGoal`** replays the queue over `steps` (a kept page with none reads as none), reads again once the queue empties for one-off goals too, and has `checkOffStep`, `uncheckStep`, `addStep(title, dueDate)` (`place: null`), `placeStep(stepId, day)` (the week of today, with the step) and `deletingStep`.
+- **Sheets:** `StepSheet` (Put on a day for a waiting step on an active goal, then Delete step) and `AddStepSheet` (Title, Due date (optional)). Delete step asks with the task's words ("Delete “Put up the shelves”? It goes as if it was never made."), as on Today and Week, not "There's no undo", which only a goal says (`deleting.ts`). `AddMilestoneSheet`, `MilestoneSheet`, `CheckInSheet` and `ReopenSheet` lost their step wording; `deleteMilestoneLine` takes no noun.
+- **The step row** is two buttons: the check circle (a checkbox named by the title, disabled on a goal that isn't active) and the title, which opens the sheet. Styles in `GoalDetail.css`, with Today's `.task-check` and `.task-title`.
+- **Mock:** `goal-garage`'s milestones became six tasks added by hand (three done two weeks back, "Haul boxes to the dump" on Friday, "Sort the garage shelves" in the bank, "Put up the shelves" waiting); its other two tasks ("Donate the old bikes", "Sweep the garage floor") moved to Keep life running. `goal-passport` has two waiting steps, one due in a later week. `progressOf` counts a one-off goal's steps, so a reached one with none is 0 of 0, as the API says. `placeTask` gives a waiting task its row; a waiting step's check-off gets a done row on its day.
+- **Day picker:** starts at today, as the Add sheet's On a day does.
+

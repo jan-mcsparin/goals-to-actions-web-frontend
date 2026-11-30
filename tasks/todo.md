@@ -7,6 +7,6 @@
 - [x] 4. The hook
 - [x] 5. The page and sheets
 - [x] Checkpoint: tests, lint, build
-- [ ] 6. Docs
+- [x] 6. Docs
 - [ ] 7. The check
 - [ ] Review, then the PR (after API #60 is merged)
