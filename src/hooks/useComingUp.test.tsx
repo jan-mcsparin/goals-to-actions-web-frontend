@@ -1,7 +1,9 @@
 import { act, renderHook, waitFor } from '@testing-library/react'
+import type { ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { getComingUp } from '../api/client.ts'
 import { resetStore } from '../api/mockStore.ts'
+import { DataRevision } from './dataRevision.ts'
 import { useComingUp } from './useComingUp.ts'
 
 vi.mock('../api/client.ts', async (importOriginal) => {
@@ -53,6 +55,40 @@ describe('useComingUp', () => {
     expect(result.current.weeks?.[2].isOpen).toBe(true)
     act(() => result.current.toggle('2026-11-16'))
     expect(result.current.weeks?.[0].isOpen).toBe(false)
+  })
+
+  it('reads again after something is added, keeping what it shows meanwhile', async () => {
+    let revision = 0
+    const { result, rerender } = renderHook(() => useComingUp(), {
+      wrapper: ({ children }: { children: ReactNode }) => <DataRevision value={revision}>{children}</DataRevision>,
+    })
+    await waitFor(() => expect(result.current.weeks).toHaveLength(12))
+
+    let answer: (value: Awaited<ReturnType<typeof getComingUp>>) => void = () => {}
+    vi.mocked(getComingUp).mockImplementationOnce(() => new Promise((resolve) => (answer = resolve)))
+    revision = 1
+    rerender()
+
+    expect(getComingUp).toHaveBeenCalledTimes(2)
+    expect(result.current.weeks).toHaveLength(12)
+    await act(async () => answer({ weeks: [], oneOffGoalIds: [] }))
+    expect(result.current.weeks).toEqual([])
+  })
+
+  it('keeps what it shows when a later read fails', async () => {
+    let revision = 0
+    const { result, rerender } = renderHook(() => useComingUp(), {
+      wrapper: ({ children }: { children: ReactNode }) => <DataRevision value={revision}>{children}</DataRevision>,
+    })
+    await waitFor(() => expect(result.current.weeks).toHaveLength(12))
+
+    vi.mocked(getComingUp).mockRejectedValueOnce(new TypeError('Failed to fetch'))
+    revision = 1
+    rerender()
+
+    await waitFor(() => expect(getComingUp).toHaveBeenCalledTimes(2))
+    expect(result.current.weeks).toHaveLength(12)
+    expect(result.current.failed).toBeUndefined()
   })
 
   it('says it needs a connection when the read fails', async () => {

@@ -1,10 +1,12 @@
-// Coming up, ready to render (spec 083): the next 12 weeks, read each time the page opens and
-// never stored (ADR-010), and which of them are open. Wording comes from domain/comingUp.ts.
+// Coming up, ready to render (spec 083): the next 12 weeks, read each time the page opens, and
+// again after something is added (the data revision), never stored (ADR-010); and which of them
+// are open. A later read that fails keeps what's shown. Wording comes from domain/comingUp.ts.
 import { useEffect, useMemo, useState } from 'react'
 import { getComingUp } from '../api/client.ts'
 import type { ComingUpRead, WeekCounts } from '../api/types.ts'
 import { comingUpDays, initiallyOpen, markerLine, type ComingUpDay } from '../domain/comingUp.ts'
 import { weekRange } from '../domain/week.ts'
+import { useDataRevision } from './dataRevision.ts'
 
 const OFFLINE = "Coming up needs a connection. It'll show once you're back online."
 
@@ -29,17 +31,22 @@ export function useComingUp(): UseComingUp {
   const [failed, setFailed] = useState<string>()
   // The weeks tapped open or closed, against how they start.
   const [toggled, setToggled] = useState<Set<string>>(() => new Set())
+  const revision = useDataRevision()
 
   useEffect(() => {
     let current = true
     getComingUp().then(
-      (answer) => current && setRead(answer),
+      (answer) => {
+        if (!current) return
+        setRead(answer)
+        setFailed(undefined)
+      },
       () => current && setFailed(OFFLINE),
     )
     return () => {
       current = false
     }
-  }, [])
+  }, [revision])
 
   const weeks = useMemo(
     () =>
@@ -62,5 +69,5 @@ export function useComingUp(): UseComingUp {
     })
   }
 
-  return { weeks, failed, toggle }
+  return { weeks, failed: weeks ? undefined : failed, toggle }
 }
