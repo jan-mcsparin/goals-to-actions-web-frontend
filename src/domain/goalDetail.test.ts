@@ -596,6 +596,7 @@ describe('backLabel', () => {
   it('names the tab, or the aspiration the goal was opened from', () => {
     expect(backLabel({ screen: 'aspirations' }, BE_FIT)).toBe('Aspirations')
     expect(backLabel({ screen: 'aspiration', aspirationId: 'fit' }, BE_FIT)).toBe('Be fit')
+    expect(backLabel({ screen: 'comingUp' }, BE_FIT)).toBe('Coming up')
   })
 
   it('says nothing it can’t be sure of', () => {
