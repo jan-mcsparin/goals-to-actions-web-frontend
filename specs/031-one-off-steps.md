@@ -123,3 +123,16 @@ None. Open question 1 (pulling a waiting step in) became decision 6.
 - **Mock:** `goal-garage`'s milestones became six tasks added by hand (three done two weeks back, "Haul boxes to the dump" on Friday, "Sort the garage shelves" in the bank, "Put up the shelves" waiting); its other two tasks ("Donate the old bikes", "Sweep the garage floor") moved to Keep life running. `goal-passport` has two waiting steps, one due in a later week. `progressOf` counts a one-off goal's steps, so a reached one with none is 0 of 0, as the API says. `placeTask` gives a waiting task its row; a waiting step's check-off gets a done row on its day.
 - **Day picker:** starts at today, as the Add sheet's On a day does.
 
+
+## Checked
+
+2026-11-30, at 390 × 844 on the real API (`place-waiting`), on a one-off goal "Verification" (line "steps"):
+
+- A new one-off goal's page shows Steps "0 of 0 done", with no milestones, Next check-in or Check in.
+- Steps added with no date, with a due date this week ("In the bank") and a later one ("Due Mon, Jan 4").
+- Ticking a waiting step puts it on today, done; Today, the Aspirations tab and the aspiration's page agree ("Step 1 of 3"). Ticked on Today, it shows ticked on the goal page. Unticking takes the count back.
+- Put on a day: today shows the step on Today at once; a day next week shows it on Week's next week. A step with a day opens a sheet with only Delete step.
+- Delete step asks with the task's words; the step leaves the list (204).
+- Paused: the circles are disabled and Add step goes. Pausing takes the steps off their days and Resume returns them to the bank, as flows.md says for any goal.
+- Offline: a tick shows at once, is sent once back online, and stays after a reload.
+- No sideways scroll on the page or the sheet; no console errors beyond the deliberate offline request.
