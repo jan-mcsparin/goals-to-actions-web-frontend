@@ -20,6 +20,7 @@ import {
   reopenGoal,
   resumeGoal,
   setWeeklyTarget,
+  updateGoal,
   updateMilestone,
 } from './realGoals.ts'
 
@@ -100,6 +101,14 @@ describe('writes', () => {
     expect(method).toBe('PUT')
     expect(String(url).replace('/api/milestones/', '')).toMatch(UUID_V4)
     expect(body).toEqual({ goalId: 'g1', measurableLine: 'Bench 172', targetDate: null })
+  })
+
+  it('edits a goal whole', async () => {
+    const edit = { label: 'Look good', measurableLine: 'Body fat at 15%', baseline: null, aspirationId: 'a1', deadline: '2026-11-20' }
+
+    await updateGoal('g1', edit)
+
+    expect(sent()).toEqual({ url: '/api/goals/g1', method: 'PATCH', body: edit })
   })
 
   it('edits a milestone whole, and keeps one with no body', async () => {

@@ -1,6 +1,6 @@
 # 036: "This one slipped" when a deadline passes
 
-- [ ] 1. updateGoal and the slipped seed
+- [x] 1. updateGoal and the slipped seed
 - [ ] 2. The page model
 - [ ] Checkpoint: tests, lint, build
 - [ ] 3. The hook

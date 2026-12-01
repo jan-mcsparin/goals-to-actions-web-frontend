@@ -26,6 +26,9 @@ export type Goal = Schemas['Goal']
 export type GoalType = Goal['type']
 export type GoalStatus = Goal['status']
 
+// A goal's edit, sent whole: what the person typed and its deadline. Type and start don't change.
+export type GoalEdit = Schemas['GoalEdit']
+
 // A goal as listGoals sends it, with "2 of 6": milestones hit plus the goal
 // itself, which a reached goal fills.
 export type ListedGoal = Schemas['ListedGoal']

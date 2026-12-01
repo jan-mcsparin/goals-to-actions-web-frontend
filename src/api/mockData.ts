@@ -138,6 +138,8 @@ export function buildMockData(today: Date): MockData {
       baseline: 'Body fat at 21%',
       status: 'active',
       startDate: '2026-10-12',
+      // Slipped: its deadline, the Friday before this week, has passed (#36).
+      deadline: toLocalDay(addDays(monday, -3)),
       aspirationId: 'asp-fit',
     }),
     storedGoal({
