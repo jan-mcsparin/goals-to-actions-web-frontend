@@ -8,7 +8,7 @@
 - [x] 5. Week reads amounts
 - [x] 6. The This week bars
 - [x] 6b. The endurance seed
-- [ ] Checkpoint: tests, lint, build
+- [x] Checkpoint: tests, lint, build
 - [x] 7. Docs
-- [ ] 8. The check
+- [x] 8. The check
 - [ ] Review, then the PR
