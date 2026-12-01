@@ -1,32 +1,42 @@
-# Implementation Plan: "This one slipped" when a deadline passes (#36)
+# Implementation Plan: Amount targets alongside count targets (#32)
 
-Spec: [`../specs/036-slipped-deadline.md`](../specs/036-slipped-deadline.md). Issue: [#36](https://github.com/jan-mcsparin/goals-to-actions-web-frontend/issues/36). Tasks: [`todo.md`](todo.md). (Plans for earlier specs are in git history.)
+Spec: [`../specs/032-amount-targets.md`](../specs/032-amount-targets.md). Issue: [#32](https://github.com/jan-mcsparin/goals-to-actions-web-frontend/issues/32). Tasks: [`todo.md`](todo.md). (Plans for earlier specs are in git history.)
 
 ## Overview
 
-An active goal whose deadline has passed shows **This one slipped** first on its page: Push it back (a new deadline from today on) or End it for now. Front end only; the API already sends `Goal.slipped` and takes `PATCH /api/goals/{id}`. One PR, branch `slipped-deadline`, closes #36; the screens doc in a parent-repo PR, branch `slipped-deadline-docs`.
+A weekly target is a count or an amount over a number of sessions. The Goal form and target sheet choose the kind; a done task under an amount goal can log a value afterwards (a second queued check-off); Week, the goal page and the This week bars read amounts. Front end only, no type regeneration. One PR, branch `amount-targets`, closes #32; the screens doc in a parent-repo PR, branch `amount-targets-docs`.
 
 ## Architecture decisions
 
-- **`updateGoal(goalId, edit: GoalEdit)`** in `client.ts` (mock) and `realGoals.ts` (real, `PATCH /goals/{id}`), returning the `Goal`. The mock refuses a deadline before the start or a milestone's date, as the API does. `types.ts` names `GoalEdit`.
-- **The page model:** `CurrentPage.slipped?: { line: string }`, from `goal.slipped` and `goal.deadline` ("The deadline was Fri, Nov 20."). The API's flag decides; the phone doesn't compare dates.
-- **`useGoal.pushBack(deadline)`** sends the goal whole (label, line, baseline, aspiration, new deadline) through `saveThenReload`, as End goal does. End it for now is the existing `end('ended')`.
-- **`PushBackSheet`**: New deadline (date, min today, empty), Cancel / Save, Save disabled until a date.
-- **The card** renders first under the header in `GoalDetail.tsx`, styled like the Not yet card.
-- **Mock seed:** `goal-look-good` (active, building, no milestones or tasks) gets a deadline of the Friday before this week.
+- **`domain/targets.ts`** (new) holds the wording shared by four screens: `targetLine` ("25 miles over 4 sessions" / "3 lifting sessions"), `amountLine` ("14 of 25 miles"), `formatNumber` (no trailing zeros), and `sessionsWorth` (an amount goal's share of the This week bar).
+- **The mock first.** Its week `progress`, the goal page's `weekProgress` (null for every goal today, filled for both kinds) and a value replaced by a second check-off are what every later task's screen tests read. `goal-endurance` gets a second target row from this week: 10 miles over 2 sessions.
+- **Logging a value** is `useDay.logValue(taskId, value | null)`: a `checkOff` through the queue with the task's own `completedAt` / `completedOn` and the value. Replay's `checkedOff` already writes `valueLogged`, so the row shows it at once. No new queue kind.
+- **Which rows can log:** `dayOf` gains `amountUnits` (goal id → unit, from the week's `goals` with an amount target); `rowFor` adds `value: { unit, logged }` on a done task whose goal is in it. `TaskRow` renders a sibling button under the row ("Add miles" or "5 miles"), since the row itself is the checkbox.
+- **`ValueSheet`** (new): one decimal field (`inputMode="decimal"`), labelled with the unit, Cancel / Save; empty saves no value.
+- **`TargetDraft`** becomes `{ kind, sessions, amount, unit }`; `parsedTarget` checks either kind. `TargetSheet` and `GoalForm` render Count · Amount as two radio buttons in a segmented row.
 
 ## Tasks
 
-1. **`updateGoal` and the slipped seed.** Mock and real client, the type, the seed. Tests: `client.test.ts`, `realGoals.test.ts`, `mockData.test.ts`; fix any test the seed moves. (S)
-2. **The page model.** `slipped` on the current page. Tests: `goalDetail.test.ts` (each type; paused, reached, ended, due today, none). (S)
-3. **The hook.** `pushBack`. Test: `useGoal.test.tsx` (sends the goal whole, reads again, the card goes; a failure keeps it with the message). (S)
-4. **The sheet and the card.** `PushBackSheet`, the card in `GoalDetail.tsx` and `.css`. Tests: `PushBackSheet.test.tsx`, `GoalDetail.test.tsx` (card, Push it back, End it for now with Go again, no card when paused). (M)
-5. **Docs.** `../docs/screens/README.md` (parent PR), `specs/README.md`, the spec's status and As built, `CLAUDE.md` only if a rule changes. (S)
-6. **The check.** A Sonnet agent at 390 px against the local API on "Verification: slipped" (deadline set in the past through the API), then deletes it. Findings in the spec's Checked section. (S)
+1. **The mock reads amounts.** Mock `progress` by kind, `weekProgress` on the goal page for both kinds, a second check-off replacing the value, the endurance seed. Tests: `client.test.ts`, `mockData.test.ts`; fix tests the seed moves. (S–M)
+2. **Target wording and the goal page.** `domain/targets.ts`; `targetSection` by kind and the This week line; render in `GoalDetail.tsx`. Tests: `targets.test.ts`, `goalDetail.test.ts`, `GoalDetail.test.tsx`. (M)
+3. **Choosing count or amount.** `TargetDraft`, `parsedTarget`, `targetDraft`, `add.ts`; `TargetSheet`, `GoalForm`. Tests: `goalDetail.test.ts`, `add.test.ts`, `GoalDetail.test.tsx` (sheet), `AddSheet.test.tsx` (form). (M)
+4. **Logging a value.** `dayOf` / `rowFor`, `useDay.logValue`, `ValueSheet`, `TaskRow`, `Day.tsx`. Tests: `today.test.ts`, `useDay.test.tsx`, `Day.test.tsx`. (M–L, ~6 files with tests)
+5. **Week reads amounts.** `weekProgress` and the pacing line for an amount goal. Tests: `week.test.ts`, `Week.test.tsx`. (S)
+6. **The This week bars.** `weekCount` with `sessionsWorth`; the aspiration card's lines for an amount goal. Tests: `aspirations.test.ts`, `aspiration.test.ts`. (S)
+7. **Docs.** `../docs/screens/README.md` (parent PR), decision 16 and the index in `specs/README.md`, the spec's status and As built, `CLAUDE.md` only if a rule changes. (S)
+8. **The check.** A Sonnet agent at 390 px against the local API on "Verification: amount" (25 miles over 4 sessions): set the target, tick a session, log a value, see Week, the goal page and the bar follow; change it back to a count; delete it. Findings in the spec's Checked section. (S)
 
-Checkpoints after 2 and 4: `npm test`, `npm run lint`, `npm run build`.
+Checkpoints after 3 and 6: `npm test`, `npm run lint`, `npm run build` (through a Sonnet agent, per the usual practice).
 
 ## Risks
 
-- **The seed deadline moves other tests** (Week's past weeks list deadlines). Mitigation: pick a date in last week only; fix counts in task 1.
-- **A kept page from yesterday** may not show the card until the fresh read lands. Acceptable: the fresh read comes at once online.
+| Risk | Impact | Mitigation |
+|---|---|---|
+| The endurance seed moves Week, Aspirations and aspiration-page tests that count its runs | Med | Task 1 updates them, each to the new reading, and nothing else |
+| A second `checkOff` on a done task: does the stored week's replay or the server treat it differently? | Med | Replay's `checkedOff` overwrites; the API's `check_off` on a done task only sets the fields again. Task 4 tests the replay; task 8 checks it live |
+| Floating sums ("14.000000001 of 25") | Low | `formatNumber` rounds to two places and drops trailing zeros |
+| A value button beside a row that is itself a button: tap targets and focus | Low | A sibling button, as `TaskMenu` is; checked at 390 px in task 8 |
+
+## Open questions
+
+None: the spec's assumptions 5 to 8 stand unless Jan says otherwise.

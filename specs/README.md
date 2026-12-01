@@ -95,6 +95,12 @@ Order: 079 → 080 and 082 → 081 → 083.
 |---|---|---|---|---|
 | `slipped-deadline` | [036](036-slipped-deadline.md) | #36 | An active goal past its deadline asks first on its page: push it back to a day from today on, or end it for now (done) | API's `Goal.slipped` and goal edit |
 
+### Amount targets (drafted 2026-12-01)
+
+| Module id | Spec | Issue | Responsibility | Depends on |
+|---|---|---|---|---|
+| `amount-targets` | [032](032-amount-targets.md) | #32 | Count or amount targets; a value logged on a done task; amount progress on Week, the goal page and the This week bars | API's amount targets and `valueLogged` (built) |
+
 ## Decisions shared by these specs
 
 Settled with Jan on 2026-11-10:
