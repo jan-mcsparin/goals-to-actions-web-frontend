@@ -7,5 +7,5 @@
 - [x] 4. The sheet and the card
 - [x] Checkpoint: tests, lint, build
 - [x] 5. Docs
-- [ ] 6. The check
-- [ ] Review, then the PR
+- [x] 6. The check
+- [x] Review, then the PR

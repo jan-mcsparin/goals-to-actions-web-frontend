@@ -104,3 +104,12 @@ None.
 - **The card** (`SlippedSection` in `GoalDetail.tsx`) renders first, before Started and the timeline or steps, with the Not yet card's styles. **`PushBackSheet`**: New deadline (empty, from today on), Cancel / Save, Save disabled until there's a date. Its behavior is tested through `GoalDetail.test.tsx`, as `StepSheet`'s is, rather than in a file of its own.
 - **Mock:** `goal-look-good` has a deadline of the Friday before this week, so the click-through shows the card. No other test moved.
 
+
+## Checked
+
+2026-11-30, at 390 × 844 on the real API, on two one-off goals "Verification: slipped A" and "B" (started Nov 2, deadline Nov 20), deleted afterwards:
+
+- The card is first under the header: "The deadline was Fri, Nov 20.", then Push it back and End it for now. No "missed" anywhere. Calm: a thin border, no fill, the actions as the page's text buttons.
+- Push it back: New deadline empty, from Nov 30 on, Save disabled until a date; Cancel sends nothing. Saving Dec 18 sent the goal whole (`PATCH`, 200, `slipped: false`); the card went and the note read "Deadline: Dec 18", still so after a reload.
+- End it for now ended the goal (200) with Go again on the page. Go again brought the card back (the deadline still passed); pausing took it away.
+- No sideways scroll on the page or the sheet; no console errors from the app.
