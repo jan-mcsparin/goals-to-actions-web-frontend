@@ -38,7 +38,7 @@ Signed in, the app needs a passkey, and a browser driven by an agent has no Touc
 
 1. With the API and `npm run dev` running, open `http://localhost:5173`. Signed out, the sign-in page shows as soon as a screen on the API gets a 401, which Today does on opening.
 2. Run the script in the page. With the Chrome DevTools MCP, that's `evaluate_script` with `sourcePath` set to this file and `format: "script"`. Do it again after each reload, before signing in.
-3. The first time in that browser, make a code (in `../api`: `uv run python -m app.sign_in.command code <user-id>`; the founder's account is `00000000-0000-4000-8000-000000000001`). Then **New device? Use a one-time code**, the code, Continue, and **Add passkey**.
+3. The first time in that browser, make a code (in `../api`: `uv run python -m app.sign_in.command code founder`, or another user's name or id). Then **New device? Use a one-time code**, the code, Continue, and **Add passkey**.
 4. After that, **Sign in with Face ID** signs in with the kept key. `window.softPasskey.forget()` removes it.
 
 After each API change, regenerate the types from the API's committed schema and commit the result:
