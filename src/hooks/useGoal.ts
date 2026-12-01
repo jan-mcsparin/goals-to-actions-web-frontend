@@ -209,36 +209,38 @@ export function useGoal(goalId: string, from: GoalOrigin, today: string): UseGoa
   // Shows the change, then saves it, then shows what the save returned. Only
   // the latest save is shown, so a slow first save can't flash over a quick
   // second one. If a save fails, the message shows, whichever save it was, and
-  // the goal is read again once no saves are on their way (useSavesOnTheirWay).
+  // the goal is read again once no saves are on their way (useSavesOnTheirWay);
+  // with `readAfter`, so it is when the save works.
   function saveOptimistically<T>(
     change: (before: GoalDetail) => GoalDetail,
     save: () => Promise<T>,
     settle: (shown: GoalDetail, saved: T) => GoalDetail,
-  ): Promise<T> {
+    { readAfter = false } = {},
+  ) {
     const thisSave = ++lastSave.current
     setDetail((before) => before && change(before))
     const saving = save()
-    track(saving)
+    track(saving, { readAfter })
     saving.then(
       (saved) => thisSave === lastSave.current && setDetail((shown) => shown && settle(shown, saved)),
       () => setJustHit(undefined),
     )
-    return saving
   }
 
   // The goal that comes back has the target as saved, so a change waiting
   // for next week (ADR-009) shows its own week. A change of kind leaves this week's progress
-  // out until the goal is read again: the API counts it afresh (#32).
+  // out until the goal is read again, once no saves are on their way: the API counts it
+  // afresh (#32).
   function setTarget(draft: TargetDraft) {
     const target = parsedTarget(draft)
     if (!target) return
     const kindChanges = detail?.goal.weeklyTarget?.kind !== target.kind
-    const saving = saveOptimistically(
+    saveOptimistically(
       (before) => withTarget(before, target, today),
       () => setWeeklyTarget(goalId, target),
       (shown, goal: Goal) => ({ ...shown, goal }),
+      { readAfter: kindChanges },
     )
-    if (kindChanges) saving.then(() => void reload(), () => {})
   }
 
   function addMilestone(draft: MilestoneDraft) {

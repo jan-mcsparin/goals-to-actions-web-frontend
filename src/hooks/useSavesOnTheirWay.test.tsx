@@ -64,4 +64,37 @@ describe('useSavesOnTheirWay', () => {
 
     expect(reload).toHaveBeenCalledTimes(2)
   })
+  it('reads again after a save that asks for it, once none are on their way', async () => {
+    const reload = vi.fn(async () => {})
+    const first = deferred<void>()
+    const second = deferred<void>()
+    const { result } = renderSaves(reload)
+
+    act(() => {
+      result.current.track(first.promise, { readAfter: true })
+      result.current.track(second.promise)
+    })
+    await act(async () => first.resolve())
+    expect(reload).not.toHaveBeenCalled()
+
+    await act(async () => second.resolve())
+    expect(reload).toHaveBeenCalledOnce()
+    expect(result.current.message).toBeUndefined()
+  })
+
+  it('reads again after that read when a save starts while it is on its way', async () => {
+    const reading = deferred<void>()
+    const reload = vi.fn().mockReturnValueOnce(reading.promise).mockResolvedValue(undefined)
+    const { result } = renderSaves(reload)
+
+    await act(async () => result.current.track(Promise.resolve(), { readAfter: true }))
+    expect(reload).toHaveBeenCalledOnce()
+
+    const later = deferred<void>()
+    act(() => result.current.track(later.promise))
+    await act(async () => later.resolve())
+    await act(async () => reading.resolve())
+
+    expect(reload).toHaveBeenCalledTimes(2)
+  })
 })
