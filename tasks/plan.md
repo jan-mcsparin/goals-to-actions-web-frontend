@@ -17,12 +17,13 @@ A weekly target is a count or an amount over a number of sessions. The Goal form
 
 ## Tasks
 
-1. **The mock reads amounts.** Mock `progress` by kind, `weekProgress` on the goal page for both kinds, a second check-off replacing the value, the endurance seed. Tests: `client.test.ts`, `mockData.test.ts`; fix tests the seed moves. (S–M)
+1. **The mock reads amounts.** Mock `progress` by kind, `weekProgress` on the goal page and the list for both kinds, an amount target's limits, a second check-off replacing the value. Tests: `client.test.ts`, setting an amount target themselves. (S–M)
 2. **Target wording and the goal page.** `domain/targets.ts`; `targetSection` by kind and the This week line; render in `GoalDetail.tsx`. Tests: `targets.test.ts`, `goalDetail.test.ts`, `GoalDetail.test.tsx`. (M)
 3. **Choosing count or amount.** `TargetDraft`, `parsedTarget`, `targetDraft`, `add.ts`; `TargetSheet`, `GoalForm`. Tests: `goalDetail.test.ts`, `add.test.ts`, `GoalDetail.test.tsx` (sheet), `AddSheet.test.tsx` (form). (M)
 4. **Logging a value.** `dayOf` / `rowFor`, `useDay.logValue`, `ValueSheet`, `TaskRow`, `Day.tsx`. Tests: `today.test.ts`, `useDay.test.tsx`, `Day.test.tsx`. (M–L, ~6 files with tests)
 5. **Week reads amounts.** `weekProgress` and the pacing line for an amount goal. Tests: `week.test.ts`, `Week.test.tsx`. (S)
 6. **The This week bars.** `weekCount` with `sessionsWorth`; the aspiration card's lines for an amount goal. Tests: `aspirations.test.ts`, `aspiration.test.ts`. (S)
+6b. **The endurance seed.** `goal-endurance` gets 10 miles over 2 sessions from this week, and Monday's run 3.1 miles; update the screen tests it moves (Week, Aspirations, Aspiration). Moved here from task 1 so each commit stays green: those screens read amounts only after 5 and 6. (S)
 7. **Docs.** `../docs/screens/README.md` (parent PR), decision 16 and the index in `specs/README.md`, the spec's status and As built, `CLAUDE.md` only if a rule changes. (S)
 8. **The check.** A Sonnet agent at 390 px against the local API on "Verification: amount" (25 miles over 4 sessions): set the target, tick a session, log a value, see Week, the goal page and the bar follow; change it back to a count; delete it. Findings in the spec's Checked section. (S)
 
@@ -32,7 +33,7 @@ Checkpoints after 3 and 6: `npm test`, `npm run lint`, `npm run build` (through 
 
 | Risk | Impact | Mitigation |
 |---|---|---|
-| The endurance seed moves Week, Aspirations and aspiration-page tests that count its runs | Med | Task 1 updates them, each to the new reading, and nothing else |
+| The endurance seed moves Week, Aspirations and aspiration-page tests that count its runs | Med | Task 6b, after the screens read amounts, updates them to the new reading and nothing else |
 | A second `checkOff` on a done task: does the stored week's replay or the server treat it differently? | Med | Replay's `checkedOff` overwrites; the API's `check_off` on a done task only sets the fields again. Task 4 tests the replay; task 8 checks it live |
 | Floating sums ("14.000000001 of 25") | Low | `formatNumber` rounds to two places and drops trailing zeros |
 | A value button beside a row that is itself a button: tap targets and focus | Low | A sibling button, as `TaskMenu` is; checked at 390 px in task 8 |

@@ -4,7 +4,7 @@
 // signatures.
 import { addDays, fromLocalDay, mondayOf, mondayOfDay, toLocalDay, weekAfter } from './dates.ts'
 import { checkedOff, inTheBank, isDone, isInBank, isPlanned, placedOnDay, uncheckedOff } from '../domain/tasks.ts'
-import { isWithinGoal, MOST_SESSIONS, nextMilestone, pushedDates } from '../domain/goalDetail.ts'
+import { isWithinGoal, MOST_AMOUNT, MOST_SESSIONS, nextMilestone, pushedDates } from '../domain/goalDetail.ts'
 import { isFixedDay } from '../domain/recurring.ts'
 import { isIntensity } from '../domain/settings.ts'
 import { NotFoundError, RefusedError, SignedOutError } from './errors.ts'
@@ -49,6 +49,7 @@ import type {
   WeekGoal,
   WeekQuitGoal,
   WeeklyTarget,
+  WeekProgress,
   WeeklyTargetInput,
 } from './types.ts'
 
@@ -202,9 +203,26 @@ function weekGoals(week: string, tasks: Task[]): WeekGoal[] {
   return store.goals.flatMap((goal) => {
     const weeklyTarget = targetIn(goal.id, week)
     if (goal.status !== 'active' || goal.type !== 'building' || !weeklyTarget) return []
-    const done = tasks.filter((task) => task.goalId === goal.id && isDone(task)).length
-    return [{ id: goal.id, label: goal.label, aspiration: aspirationOf({ goalId: goal.id }), weeklyTarget, progress: { done, of: weeklyTarget.sessions } }]
+    const progress = progressAgainst(weeklyTarget, tasks.filter((task) => task.goalId === goal.id))
+    return [{ id: goal.id, label: goal.label, aspiration: aspirationOf({ goalId: goal.id }), weeklyTarget, progress }]
   })
+}
+
+// A count is the goal's tasks done; an amount is the values logged on them, out of the amount.
+function progressAgainst(target: WeeklyTarget, goalTasks: Task[]): WeekProgress {
+  const done = goalTasks.filter(isDone)
+  if (target.kind === 'amount') return { done: roundedSum(done.map((task) => task.valueLogged ?? 0)), of: target.amount! }
+  return { done: done.length, of: target.sessions }
+}
+
+// Two places, as the API's numeric sum reads: 3.1 + 4.5 is 7.6, not 7.6000000000000005.
+function roundedSum(values: number[]): number {
+  return Math.round(values.reduce((total, value) => total + value, 0) * 100) / 100
+}
+
+// This week's progress for an active building goal with a target this week; null otherwise.
+function weekProgressOf(goal: StoredGoal): WeekProgress | null {
+  return currentWeekGoals().find((weekGoal) => weekGoal.id === goal.id)?.progress ?? null
 }
 
 // Tasks a day holds at each intensity, as the API counts them: open or done, on the day.
@@ -293,15 +311,14 @@ export async function getGoal(goalId: string): Promise<GoalDetail> {
     aspiration: aspiration ? { id: aspiration.id, name: aspiration.name } : null,
     milestones: milestonesOf(goalId).map(milestoneOut),
     progress: progressOf(goal),
-    // Not counted by the mock: no screen reads it.
-    weekProgress: null,
+    weekProgress: weekProgressOf(goal),
     steps: stepsOf(goal).map(taskOut),
     latest: latestResult(goalId),
     quitRecord: quitRecordOf(goal),
   })
 }
 
-// A count target, from this week. A second change in the same week updates
+// A target, from this week. A second change in the same week updates
 // that week's row, so earlier weeks keep the target they had.
 export async function setWeeklyTarget(goalId: string, target: WeeklyTargetInput): Promise<Goal> {
   if (realApi) return realGoals.setWeeklyTarget(goalId, target)
@@ -1065,7 +1082,7 @@ function goalOut(goal: StoredGoal): Goal {
 // As listGoals sends it: "2 of 6" is milestones hit plus the goal itself. A
 // reached goal counts complete: milestones never checked in were passed on the way.
 function listedGoal(goal: StoredGoal): ListedGoal {
-  return { ...goalOut(goal), progress: progressOf(goal), weekProgress: null }
+  return { ...goalOut(goal), progress: progressOf(goal), weekProgress: weekProgressOf(goal) }
 }
 
 // A one-off goal's steps: its tasks in the order added, dropped ones left out.
@@ -1171,7 +1188,12 @@ function checkedTarget(type: Goal['type'], target: WeeklyTargetInput): Omit<Week
     throw new Error(`A weekly target is a whole number from 1 to ${MOST_SESSIONS}`)
   }
   if (!unit) throw new Error('A weekly target needs a unit')
-  return { kind: target.kind, sessions: target.sessions, amount: target.amount ?? null, unit }
+  const amount = target.amount ?? null
+  if (target.kind === 'amount' && (amount === null || amount <= 0 || amount > MOST_AMOUNT)) {
+    throw new Error('An amount target needs an amount above 0 and at most 1,000,000')
+  }
+  if (target.kind === 'count' && amount !== null) throw new Error('Only an amount target has an amount')
+  return { kind: target.kind, sessions: target.sessions, amount, unit }
 }
 
 // As the API: each change is allowed from its own statuses, and sent again

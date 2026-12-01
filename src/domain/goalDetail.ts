@@ -213,8 +213,9 @@ export function targetDraft({ goal: { weeklyTarget } }: GoalDetail): TargetDraft
   return weeklyTarget ? { sessions: String(weeklyTarget.sessions), unit: weeklyTarget.unit } : { sessions: '', unit: '' }
 }
 
-// The most sessions a week the API takes.
+// The most sessions a week, and the largest amount, the API takes.
 export const MOST_SESSIONS = 14
+export const MOST_AMOUNT = 1_000_000
 
 // A count target: a whole number from 1 to 14 and a unit, or nothing to save.
 export function parsedTarget(draft: TargetDraft): WeeklyTargetInput | undefined {

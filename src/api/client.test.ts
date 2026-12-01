@@ -86,6 +86,9 @@ function countRow(goalId: string, sessions: number, unit: string, effectiveFrom:
   return { goalId, kind: 'count', sessions, amount: null, unit, effectiveFrom }
 }
 
+// An amount target: 10 miles over 2 sessions.
+const TEN_MILES: WeeklyTargetInput = { kind: 'amount', sessions: 2, amount: 10, unit: 'miles' }
+
 // A count target as the Add sheet sends one.
 function countOf(sessions: number, unit: string): WeeklyTargetInput {
   return { kind: 'count', sessions, unit }
@@ -160,6 +163,15 @@ describe('checkOffTask', () => {
     const task = await checkOffTask('task-lift-today', { ...TAPPED, valueLogged: 155 })
 
     expect(task.valueLogged).toBe(155)
+  })
+
+  it('replaces the value when a done task is checked off again, as the API does', async () => {
+    await checkOffTask('task-lift-today', TAPPED)
+
+    const task = await checkOffTask('task-lift-today', { ...TAPPED, valueLogged: 3.5 })
+
+    expect(task.valueLogged).toBe(3.5)
+    expect(task.completedAt).toBe(WEDNESDAY.toISOString())
   })
 
   it('is reflected in the next week read', async () => {
@@ -476,6 +488,27 @@ describe('getWeek', () => {
       ['goal-strong', { done: 1, of: 3 }],
       ['goal-endurance', { done: 1, of: 2 }],
     ])
+  })
+
+  it("counts an amount goal's progress as the values logged out of its amount", async () => {
+    await setWeeklyTarget('goal-endurance', TEN_MILES)
+    await checkOffTask('task-run-mon', { ...TAPPED, valueLogged: 3.1 })
+    await checkOffTask('task-run-bank', { ...TAPPED, valueLogged: 4.5 })
+
+    const { goals } = await getWeek()
+
+    expect(goals.find((goal) => goal.id === 'goal-endurance')?.progress).toEqual({ done: 7.6, of: 10 })
+  })
+
+  it('reads an earlier week against the target it had', async () => {
+    await setWeeklyTarget('goal-endurance', TEN_MILES)
+
+    const { goals } = await getWeek('2026-11-02')
+
+    expect(goals.find((goal) => goal.id === 'goal-endurance')).toMatchObject({
+      weeklyTarget: { kind: 'count', sessions: 2, unit: 'runs' },
+      progress: { done: 1, of: 2 },
+    })
   })
 
   it("marks each day's cap and whether it's full, as the API does", async () => {
@@ -903,7 +936,43 @@ describe('getGoal', () => {
   })
 })
 
+describe("getGoal's weekProgress", () => {
+  it("is this week's sessions done out of the target for a count goal", async () => {
+    expect((await getGoal('goal-strong')).weekProgress).toEqual({ done: 1, of: 3 })
+  })
+
+  it('is the values logged out of the amount for an amount goal', async () => {
+    await setWeeklyTarget('goal-endurance', TEN_MILES)
+    await checkOffTask('task-run-mon', { ...TAPPED, valueLogged: 3.1 })
+
+    expect((await getGoal('goal-endurance')).weekProgress).toEqual({ done: 3.1, of: 10 })
+  })
+
+  it('is empty without a target this week, or on a goal that is not active and building', async () => {
+    await pauseGoal('goal-strong')
+
+    expect((await getGoal('goal-strong')).weekProgress).toBeNull()
+    expect((await getGoal('goal-look-good')).weekProgress).toBeNull()
+    expect((await getGoal('goal-garage')).weekProgress).toBeNull()
+  })
+})
+
 describe('setWeeklyTarget', () => {
+  it('keeps an amount target with its amount', async () => {
+    const goal = await setWeeklyTarget('goal-strong', { kind: 'amount', sessions: 4, amount: 25, unit: 'miles' })
+
+    expect(goal.weeklyTarget).toEqual({ kind: 'amount', sessions: 4, amount: 25, unit: 'miles', effectiveFrom: '2026-11-09' })
+    expect((await getGoal('goal-strong')).weekProgress).toEqual({ done: 0, of: 25 })
+  })
+
+  it('takes an amount above 0 and up to 1,000,000 on an amount target only', async () => {
+    for (const amount of [0, -1, 1_000_001, null]) {
+      await expect(setWeeklyTarget('goal-strong', { kind: 'amount', sessions: 4, amount, unit: 'miles' })).rejects.toThrow()
+    }
+    await expect(setWeeklyTarget('goal-strong', { kind: 'count', sessions: 4, amount: 25, unit: 'miles' })).rejects.toThrow()
+    await expect(setWeeklyTarget('goal-strong', { kind: 'amount', sessions: 4, amount: 12.5, unit: 'miles' })).resolves.toBeDefined()
+  })
+
   it('adds a target from this Monday, keeps the earlier one, and returns the goal', async () => {
     const goal = await setWeeklyTarget('goal-strong', countOf(4, 'lifting sessions'))
 

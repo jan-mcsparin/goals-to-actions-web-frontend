@@ -38,10 +38,12 @@ export type ListedGoal = Schemas['ListedGoal']
 export type Milestone = Schemas['Milestone']
 export type MilestoneStatus = Milestone['status']
 
-// A count ("3 lifting sessions") or an amount ("25 miles over 4 runs"). The
-// screens make count targets only for now (#32).
+// A count ("3 lifting sessions") or an amount over a number of sessions ("25
+// miles over 4 sessions"). Progress is tasks done, or the values logged on them,
+// out of the sessions or the amount.
 export type WeeklyTarget = Schemas['WeeklyTarget']
 export type WeeklyTargetInput = Schemas['WeeklyTargetInput']
+export type WeekProgress = Schemas['WeekProgress']
 
 // Weekly on a weekday, monthly on a day from the 1st to the 28th, or flexible:
 // 1 to 6 times a week, or once every two weeks or once a month.
