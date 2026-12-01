@@ -605,10 +605,10 @@ type SlippedSectionProps = {
 // End it for now ends the goal as End goal does; Go again is on the ended page.
 function SlippedSection({ card, onPushBack, onEnd }: SlippedSectionProps) {
   return (
-    <section className="goal-not-yet" aria-labelledby="goal-slipped">
+    <section className="goal-card" aria-labelledby="goal-slipped">
       <h2 id="goal-slipped">This one slipped</h2>
-      <p className="goal-not-yet-progress">{card.line}</p>
-      <div className="goal-not-yet-choices">
+      <p className="goal-card-line">{card.line}</p>
+      <div className="goal-card-choices">
         <button type="button" className="goal-action" onClick={onPushBack}>
           Push it back
         </button>
@@ -631,11 +631,11 @@ type NotYetSectionProps = {
 // until one is picked, and shows nowhere but here.
 function NotYetSection({ card, onKeepDate, onMoveDate, onAdjust }: NotYetSectionProps) {
   return (
-    <section className="goal-not-yet" aria-labelledby="goal-not-yet">
+    <section className="goal-card" aria-labelledby="goal-not-yet">
       <h2 id="goal-not-yet">Not yet</h2>
       <p className="goal-value">{card.measurableLine}</p>
-      {card.progress && <p className="goal-not-yet-progress">{card.progress}</p>}
-      <div className="goal-not-yet-choices">
+      {card.progress && <p className="goal-card-line">{card.progress}</p>}
+      <div className="goal-card-choices">
         <button type="button" className="goal-action" onClick={() => onKeepDate(card.milestoneId)}>
           Keep the date
         </button>

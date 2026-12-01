@@ -274,8 +274,8 @@
   overflow-wrap: anywhere;
 }
 
-/* Calm, not an alert: a quiet card in the page's own colours. Not yet and This one slipped share it. */
-.goal-not-yet {
+/* Calm, not an alert: a quiet card in the page's own colours, for Not yet and This one slipped. */
+.goal-card {
   display: flex;
   flex-direction: column;
   gap: 0.375rem;
@@ -284,19 +284,19 @@
   border-radius: 0.75rem;
 }
 
-.goal-not-yet h2 {
+.goal-card h2 {
   margin: 0;
   font-size: 0.9375rem;
   font-weight: 600;
   color: var(--muted);
 }
 
-.goal-not-yet-progress {
+.goal-card-line {
   margin: 0;
   overflow-wrap: anywhere;
 }
 
-.goal-not-yet-choices {
+.goal-card-choices {
   display: flex;
   flex-wrap: wrap;
   gap: 0 1.5rem;

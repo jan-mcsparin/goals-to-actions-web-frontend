@@ -101,7 +101,7 @@ None.
 - **`updateGoal(goalId, edit)`** in `client.ts` and `realGoals.ts` (`PATCH /goals/{id}`), with `GoalEdit` named in `types.ts`. The mock refuses a deadline before the start or a milestone's date, and sets the other fields as sent.
 - **The page model:** `CurrentPage.slipped` (`SlippedCard`, its `line`) only when the API's `goal.slipped` is true; the phone compares no dates. The day reads with its weekday ("Fri, Nov 6").
 - **`useGoal.pushBack(deadline)`** sends the goal whole (label, line, baseline, aspiration, the new deadline) through `saveThenReload`, as End goal does; End it for now is `end('ended')`.
-- **The card** (`SlippedSection` in `GoalDetail.tsx`) renders first, before Started and the timeline or steps, with the Not yet card's styles. **`PushBackSheet`**: New deadline (empty, from today on), Cancel / Save, Save disabled until there's a date. Its behavior is tested through `GoalDetail.test.tsx`, as `StepSheet`'s is, rather than in a file of its own.
+- **The card** (`SlippedSection` in `GoalDetail.tsx`) renders first, before Started and the timeline or steps, sharing the Not yet card's look (`.goal-card`, `.goal-card-line`, `.goal-card-choices`, renamed from `goal-not-yet*` now that both use them). **`PushBackSheet`**: New deadline (empty, from today on), Cancel / Save, Save disabled until there's a date. Its behavior is tested through `GoalDetail.test.tsx`, as `StepSheet`'s is, rather than in a file of its own.
 - **Mock:** `goal-look-good` has a deadline of the Friday before this week, so the click-through shows the card. No other test moved.
 
 
