@@ -152,6 +152,9 @@ function App() {
               onBack={() => goTo(current.from)}
               onOpenAspiration={(aspirationId) => goTo({ screen: 'aspiration', aspirationId })}
               onNotFound={backToAspirations}
+              onKeepGoing={({ name, fromGoalId, aspirationId }) =>
+                openAdd({ tab: 'recurring', aspirationId, recurring: { name, fromGoalId } })
+              }
             />
           )}
         </ErrorBoundary>
