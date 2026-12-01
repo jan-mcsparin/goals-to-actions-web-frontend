@@ -1,5 +1,6 @@
 import { useId } from 'react'
 import type { TargetDraft, TargetKind } from '../domain/goalDetail.ts'
+import { MOST_UNIT_LENGTH } from '../domain/targets.ts'
 import './AddSheet.css'
 
 type TargetFieldsProps = {
@@ -37,7 +38,7 @@ export function TargetFields({ draft, onChange }: TargetFieldsProps) {
       value={draft.unit}
       placeholder={isAmount ? 'miles, minutes, pages…' : 'sessions, runs, pages…'}
       autoComplete="off"
-      maxLength={100}
+      maxLength={MOST_UNIT_LENGTH}
       onChange={(event) => onChange({ unit: event.target.value })}
     />
   )

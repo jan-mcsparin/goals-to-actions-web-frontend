@@ -5,7 +5,7 @@
 import { addDays, fromLocalDay, mondayOf, mondayOfDay, toLocalDay, weekAfter } from './dates.ts'
 import { checkedOff, inTheBank, isDone, isInBank, isPlanned, placedOnDay, uncheckedOff } from '../domain/tasks.ts'
 import { isWithinGoal, MOST_SESSIONS, nextMilestone, pushedDates } from '../domain/goalDetail.ts'
-import { MOST_AMOUNT } from '../domain/targets.ts'
+import { MOST_AMOUNT, MOST_UNIT_LENGTH } from '../domain/targets.ts'
 import { isFixedDay } from '../domain/recurring.ts'
 import { isIntensity } from '../domain/settings.ts'
 import { NotFoundError, RefusedError, SignedOutError } from './errors.ts'
@@ -1188,10 +1188,10 @@ function checkedTarget(type: Goal['type'], target: WeeklyTargetInput): Omit<Week
   if (!Number.isInteger(target.sessions) || target.sessions < 1 || target.sessions > MOST_SESSIONS) {
     throw new Error(`A weekly target is a whole number from 1 to ${MOST_SESSIONS}`)
   }
-  if (!unit) throw new Error('A weekly target needs a unit')
+  if (!unit || unit.length > MOST_UNIT_LENGTH) throw new Error(`A weekly target needs a unit of at most ${MOST_UNIT_LENGTH} characters`)
   const amount = target.amount ?? null
   if (target.kind === 'amount' && (amount === null || amount <= 0 || amount > MOST_AMOUNT)) {
-    throw new Error('An amount target needs an amount above 0 and at most 1,000,000')
+    throw new Error(`An amount target needs an amount above 0 and at most ${MOST_AMOUNT.toLocaleString('en-US')}`)
   }
   if (target.kind === 'count' && amount !== null) throw new Error('Only an amount target has an amount')
   return { kind: target.kind, sessions: target.sessions, amount, unit }

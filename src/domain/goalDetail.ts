@@ -9,7 +9,7 @@ import { addDays, fromLocalDay, mondayOfDay, toLocalDay } from '../api/dates.ts'
 import type { AspirationRef, Goal, GoalDetail, GoalType, Milestone, MilestoneStatus, WeeklyTarget, WeeklyTargetInput, WeekProgress } from '../api/types.ts'
 import { recordDays, runLine, type RecordDay } from './quitting.ts'
 import { stepCount, stepRows, type StepRow } from './steps.ts'
-import { parsedDecimal, progressLine, targetLine } from './targets.ts'
+import { MOST_UNIT_LENGTH, parsedDecimal, progressLine, targetLine } from './targets.ts'
 import { isDone } from './tasks.ts'
 
 export type Header = {
@@ -222,8 +222,6 @@ export function targetDraft({ goal: { weeklyTarget } }: GoalDetail): TargetDraft
 
 // The most sessions a week the API takes.
 export const MOST_SESSIONS = 14
-
-const MOST_UNIT_LENGTH = 100
 
 // Sessions a whole number from 1 to 14 and a unit; an amount target also a total above 0, up
 // to 1,000,000, decimals allowed. Or nothing to save.

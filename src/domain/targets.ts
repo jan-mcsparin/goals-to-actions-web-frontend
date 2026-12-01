@@ -7,10 +7,13 @@ type Target = Pick<WeeklyTarget, 'kind' | 'sessions' | 'amount' | 'unit'>
 // The largest amount, or value logged, the API takes.
 export const MOST_AMOUNT = 1_000_000
 
-// "3 lifting sessions", or "25 miles over 4 sessions".
+// The longest unit the API takes.
+export const MOST_UNIT_LENGTH = 100
+
+// "3 lifting sessions", or "25 miles over 4 sessions". An amount target always has its amount.
 export function targetLine({ kind, sessions, amount, unit }: Target): string {
-  if (kind !== 'amount' || amount === null) return `${sessions} ${unit}`
-  return `${formatNumber(amount)} ${unit} over ${sessions} ${sessions === 1 ? 'session' : 'sessions'}`
+  if (kind === 'count') return `${sessions} ${unit}`
+  return `${formatNumber(amount!)} ${unit} over ${sessions} ${sessions === 1 ? 'session' : 'sessions'}`
 }
 
 // "2 of 3 lifting sessions", "14 of 25 miles", or "2 of 3" with no target to name the unit.

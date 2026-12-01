@@ -973,6 +973,11 @@ describe('setWeeklyTarget', () => {
     await expect(setWeeklyTarget('goal-strong', { kind: 'amount', sessions: 4, amount: 12.5, unit: 'miles' })).resolves.toBeDefined()
   })
 
+  it('takes a unit of at most 100 characters', async () => {
+    await expect(setWeeklyTarget('goal-strong', countOf(4, 'x'.repeat(101)))).rejects.toThrow()
+    await expect(setWeeklyTarget('goal-strong', countOf(4, 'x'.repeat(100)))).resolves.toBeDefined()
+  })
+
   it('adds a target from this Monday, keeps the earlier one, and returns the goal', async () => {
     const goal = await setWeeklyTarget('goal-strong', countOf(4, 'lifting sessions'))
 
