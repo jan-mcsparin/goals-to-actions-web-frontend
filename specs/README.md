@@ -1,6 +1,16 @@
 # Specs
 
-One spec per issue, numbered like the issue. This file is the index and the map for the screens still to build. Each spec is planned (`tasks/plan.md`, `tasks/todo.md`) just before it's built, not before. A spec stays a draft until then: it's approved, and its open questions settled, when its plan is written.
+A spec is numbered like its issue. This file is the index and the map for the screens still to build.
+
+**When to write one.** Write a spec when it would help:
+
+1. **Decisions to make:** about how it's built, or several product questions that hang together. A question or two is settled in an issue comment. Product answers go in `../docs/` either way.
+2. **Large scope:** more than one PR, or both repos.
+3. **It changes something existing code relies on:** the API contract, stored data, the offline queue, sign-in. The spec lists what must keep working. A choice that's costly to reverse also gets an ADR (`../docs/adr/README.md`): the ADR says why, the spec says how.
+
+Otherwise the issue's acceptance criteria are the spec.
+
+Each spec is planned (`tasks/plan.md`, `tasks/todo.md`) just before it's built, not before. A spec stays a draft until then: it's approved, and its open questions settled, when its plan is written.
 
 ## Done
 
