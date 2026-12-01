@@ -358,14 +358,16 @@ function Outcome({ page, onGoAgain, onKeepGoing }: OutcomeProps) {
       <div className="goal-outcome">
         <p className="goal-outcome-line">{page.reachedLine}</p>
         {page.whatsNext && <p className="goal-note">{page.whatsNext}</p>}
-        {page.keepGoing && (
-          <button type="button" className="goal-action" onClick={() => page.keepGoing && onKeepGoing(page.keepGoing)}>
-            Keep it going
+        <div className="goal-actions">
+          {page.keepGoing && (
+            <button type="button" className="goal-action" onClick={() => page.keepGoing && onKeepGoing(page.keepGoing)}>
+              Keep it going
+            </button>
+          )}
+          <button type="button" className="goal-action goal-action-quiet" onClick={onGoAgain}>
+            Reopen
           </button>
-        )}
-        <button type="button" className="goal-action goal-action-quiet" onClick={onGoAgain}>
-          Reopen
-        </button>
+        </div>
       </div>
     )
   }
