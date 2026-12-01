@@ -271,6 +271,13 @@ export function emptyRecurringDraft(aspirationId = ''): RecurringDraft {
   return { name: '', fixedDay: true, fixed: WEEKDAY_OPTIONS[0].value, flexible: FLEXIBLE_OPTIONS[0].value, aspirationId }
 }
 
+// An aspiration the picker doesn't offer, such as a reached goal's that has since been
+// retired, can't take a new item, so the form selects none.
+export function withOfferedAspiration(draft: RecurringDraft, offered: Choice[]): RecurringDraft {
+  const isOffered = draft.aspirationId === '' || offered.some((choice) => choice.id === draft.aspirationId)
+  return isOffered ? draft : { ...draft, aspirationId: '' }
+}
+
 // It can be due from today: the plan places it on its first day from here.
 export function recurringInput(draft: RecurringDraft, today: string): NewRecurringItem {
   return {

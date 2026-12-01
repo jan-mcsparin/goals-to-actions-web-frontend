@@ -354,13 +354,14 @@ type OutcomeProps = { page: GoalPage; onGoAgain: () => void; onKeepGoing: (keepG
 
 function Outcome({ page, onGoAgain, onKeepGoing }: OutcomeProps) {
   if (page.kind === 'reached') {
+    const { keepGoing } = page
     return (
       <div className="goal-outcome">
         <p className="goal-outcome-line">{page.reachedLine}</p>
         {page.whatsNext && <p className="goal-note">{page.whatsNext}</p>}
         <div className="goal-actions">
-          {page.keepGoing && (
-            <button type="button" className="goal-action" onClick={() => page.keepGoing && onKeepGoing(page.keepGoing)}>
+          {keepGoing && (
+            <button type="button" className="goal-action" onClick={() => onKeepGoing(keepGoing)}>
               Keep it going
             </button>
           )}

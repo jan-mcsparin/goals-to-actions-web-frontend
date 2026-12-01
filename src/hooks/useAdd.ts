@@ -29,6 +29,7 @@ import {
   taskConfirmation,
   taskInput,
   taskReady,
+  withOfferedAspiration,
   type AspirationDraft,
   type Choice,
   type GoalDraft,
@@ -122,8 +123,7 @@ export function useAdd(origin: AddOrigin, today: string, { onSaved, onChanged }:
         setGoals(goalChoices(choices.goals))
         const offered = aspirationChoices(choices.aspirations)
         setAspirations(offered)
-        // A reached goal's aspiration may since be retired; a new item can't go under it.
-        setRecurring((draft) => (aspirationOffered(draft, offered) ? draft : { ...draft, aspirationId: '' }))
+        setRecurring((draft) => withOfferedAspiration(draft, offered))
       })
       .catch(() => current && setChoicesFailed(true))
     return () => {
@@ -237,8 +237,4 @@ export function useAdd(origin: AddOrigin, today: string, { onSaved, onChanged }:
 async function currentWeek(): Promise<Week | undefined> {
   const [stored] = await storedCurrentAndNext().catch(() => [])
   return stored ?? getWeek().catch(() => undefined)
-}
-
-function aspirationOffered(draft: RecurringDraft, offered: Choice[]): boolean {
-  return draft.aspirationId === '' || offered.some((choice) => choice.id === draft.aspirationId)
 }

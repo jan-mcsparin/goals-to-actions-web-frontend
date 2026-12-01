@@ -6,6 +6,7 @@ import {
   aspirationReady,
   emptyGoalDraft,
   emptyRecurringDraft,
+  withOfferedAspiration,
   FLEXIBLE_OPTIONS,
   emptyTaskDraft,
   goalChoices,
@@ -499,6 +500,24 @@ describe('recurringInput', () => {
     const draft = { ...emptyRecurringDraft('asp-fit'), name: 'Be strong', fromGoalId: 'goal-strong' }
 
     expect(recurringInput(draft, WEDNESDAY)).toMatchObject({ name: 'Be strong', aspirationId: 'asp-fit', fromGoalId: 'goal-strong' })
+  })
+})
+
+describe('withOfferedAspiration', () => {
+  const offered = [{ id: 'asp-fit', label: 'Be fit' }]
+
+  it('keeps an aspiration the picker offers, or none', () => {
+    const underFit = { ...emptyRecurringDraft('asp-fit'), name: 'Be strong' }
+    const none = emptyRecurringDraft()
+
+    expect(withOfferedAspiration(underFit, offered)).toBe(underFit)
+    expect(withOfferedAspiration(none, offered)).toBe(none)
+  })
+
+  it('selects none for an aspiration the picker doesn’t offer, such as a retired one, and keeps the rest', () => {
+    const underRetired = { ...emptyRecurringDraft('asp-calm'), name: 'Be strong', fromGoalId: 'goal-strong' }
+
+    expect(withOfferedAspiration(underRetired, offered)).toEqual({ ...underRetired, aspirationId: '' })
   })
 })
 
