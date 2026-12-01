@@ -2,7 +2,7 @@
 
 - [x] 1. The draft remembers its goal
 - [x] 2. Keep it going on the page
-- [ ] Checkpoint: tests, lint, build
-- [ ] 3. Docs
-- [ ] 4. The check
-- [ ] Review, then the PR
+- [x] Checkpoint: tests, lint, build
+- [x] 3. Docs
+- [x] 4. The check
+- [x] Review, then the PR
