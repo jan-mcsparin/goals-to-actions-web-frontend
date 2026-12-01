@@ -76,7 +76,7 @@ export function TaskRow({ row, onToggle, onSendToBank, onSwap, onMove, onRemove,
         <button
           type="button"
           className={value.logged === null ? 'task-value is-empty' : 'task-value'}
-          aria-label={value.logged === null ? `${value.label} to ${task.title}` : `${value.label} for ${task.title}`}
+          aria-label={value.logged === null ? `${value.label} to ${task.title}` : `Change ${value.label} for ${task.title}`}
           onClick={onLogValue}
         >
           {value.label}

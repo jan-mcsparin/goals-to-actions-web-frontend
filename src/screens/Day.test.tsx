@@ -87,7 +87,7 @@ describe('Day, a value logged on a done task (#32)', () => {
     await user.click(within(sheet).getByRole('button', { name: 'Save' }))
 
     expect(screen.queryByRole('dialog')).toBeNull()
-    expect(screen.getByRole('button', { name: '5.5 miles for Lift: bench day' })).toBeDefined()
+    expect(screen.getByRole('button', { name: 'Change 5.5 miles for Lift: bench day' })).toBeDefined()
     await waitFor(() => expect(store.tasks.find((task) => task.id === 'task-lift-today')?.valueLogged).toBe(5.5))
   })
 
@@ -99,7 +99,7 @@ describe('Day, a value logged on a done task (#32)', () => {
     await user.type(screen.getByRole('textbox', { name: 'Miles' }), '5')
     await user.click(screen.getByRole('button', { name: 'Save' }))
 
-    await user.click(screen.getByRole('button', { name: '5 miles for Lift: bench day' }))
+    await user.click(screen.getByRole('button', { name: 'Change 5 miles for Lift: bench day' }))
     const field = screen.getByRole('textbox', { name: 'Miles' })
     expect(field).toHaveProperty('value', '5')
     await user.clear(field)
