@@ -46,6 +46,7 @@ import {
   swapTasks,
   uncheckTask,
   updateAspiration,
+  updateGoal,
   updateMilestone,
 } from './client.ts'
 import type { StoredTask, StoredWeeklyTarget } from './mockData.ts'
@@ -1069,6 +1070,40 @@ describe('checkIn', () => {
     goalById('goal-strong').status = 'reached'
     await expect(checkIn('goal-strong', 'ms-strong-2', 'hit')).rejects.toThrow()
     expect(store.checkIns).toHaveLength(before)
+  })
+})
+
+describe('updateGoal', () => {
+  const LOOK_GOOD = { label: 'Look good', measurableLine: 'Body fat at 15%', baseline: 'Body fat at 21%', aspirationId: 'asp-fit' }
+
+  it('pushes a slipped deadline back, and the goal has slipped no longer', async () => {
+    expect((await getGoal('goal-look-good')).goal).toMatchObject({ deadline: '2026-11-06', slipped: true })
+
+    const goal = await updateGoal('goal-look-good', { ...LOOK_GOOD, deadline: '2026-11-20' })
+
+    expect(goal).toMatchObject({ deadline: '2026-11-20', slipped: false })
+    expect((await getGoal('goal-look-good')).goal).toMatchObject({ deadline: '2026-11-20', slipped: false })
+  })
+
+  it('counts a deadline of today as not slipped', async () => {
+    expect(await updateGoal('goal-look-good', { ...LOOK_GOOD, deadline: WEDNESDAY_DAY })).toMatchObject({ slipped: false })
+  })
+
+  it('saves the goal whole, its other fields as sent', async () => {
+    const goal = await updateGoal('goal-look-good', { ...LOOK_GOOD, label: 'Look sharp', baseline: null, deadline: null })
+
+    expect(goal).toMatchObject({ label: 'Look sharp', measurableLine: 'Body fat at 15%', baseline: null, deadline: null, slipped: false })
+  })
+
+  it('refuses a deadline before the start or before a milestone’s date, as the API does', async () => {
+    await expect(updateGoal('goal-look-good', { ...LOOK_GOOD, deadline: '2026-10-11' })).rejects.toThrow(RefusedError)
+    const strong = { label: 'Be strong', measurableLine: 'Bench 175, squat 350, deadlift 400', baseline: null, aspirationId: 'asp-fit' }
+    await expect(updateGoal('goal-strong', { ...strong, deadline: '2026-11-20' })).rejects.toThrow(RefusedError)
+    expect((await getGoal('goal-strong')).goal.deadline).toBeNull()
+  })
+
+  it('says when there’s no such goal', async () => {
+    await expect(updateGoal('no-such-goal', { ...LOOK_GOOD, deadline: null })).rejects.toThrow(NotFoundError)
   })
 })
 

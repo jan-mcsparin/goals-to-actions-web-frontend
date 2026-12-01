@@ -5,7 +5,7 @@
 import { newDeviceId } from './ids.ts'
 import type { components } from './openapi.ts'
 import { request } from './request.ts'
-import type { Goal, GoalDetail, ListedGoal, MilestoneEdit, NewGoal, QuitDay, UrgeLevel, WeeklyTargetInput } from './types.ts'
+import type { Goal, GoalDetail, GoalEdit, ListedGoal, MilestoneEdit, NewGoal, QuitDay, UrgeLevel, WeeklyTargetInput } from './types.ts'
 
 type GoalList = components['schemas']['GoalList']
 
@@ -22,6 +22,10 @@ export async function getGoal(goalId: string): Promise<GoalDetail> {
 
 export async function createGoal(goal: NewGoal): Promise<Goal> {
   return request('PUT', `/goals/${newDeviceId()}`, goal)
+}
+
+export async function updateGoal(goalId: string, edit: GoalEdit): Promise<Goal> {
+  return request('PATCH', `/goals/${goalId}`, edit)
 }
 
 export async function setWeeklyTarget(goalId: string, target: WeeklyTargetInput): Promise<Goal> {

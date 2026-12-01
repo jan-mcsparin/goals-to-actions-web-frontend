@@ -26,6 +26,7 @@ import type {
   ComingUpRead,
   Goal,
   GoalDetail,
+  GoalEdit,
   GoalStatus,
   Intensity,
   ListedGoal,
@@ -427,6 +428,29 @@ export async function reopenGoal(goalId: string): Promise<Goal> {
 export async function goAgain(goalId: string): Promise<Goal> {
   if (realApi) return realGoals.goAgain(goalId)
   return changeStatus(goalId, ['ended'], 'active', comeBack)
+}
+
+// The goal whole, as typed, with its deadline: a slipped one pushed back no longer slips. A
+// deadline can't come before the start or a milestone's date, as the API says.
+export async function updateGoal(goalId: string, edit: GoalEdit): Promise<Goal> {
+  if (realApi) return realGoals.updateGoal(goalId, edit)
+  const goal = findGoal(goalId)
+  const { deadline } = edit
+  if (deadline !== null && deadline !== undefined) {
+    if (deadline < goal.startDate) throw new RefusedError("A deadline can't be before the start date.")
+    const milestones = store.milestones.filter((milestone) => milestone.goalId === goalId)
+    if (milestones.some((milestone) => milestone.targetDate !== null && milestone.targetDate > deadline)) {
+      throw new RefusedError("A deadline can't be before a milestone's date.")
+    }
+  }
+  Object.assign(goal, {
+    label: edit.label,
+    measurableLine: edit.measurableLine,
+    baseline: edit.baseline ?? null,
+    aspirationId: edit.aspirationId ?? null,
+    deadline: deadline ?? null,
+  })
+  return goalOut(goal)
 }
 
 // Ended for now, today. Its tasks stay as they are.

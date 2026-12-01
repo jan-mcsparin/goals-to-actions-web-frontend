@@ -11,6 +11,7 @@ import { CheckInSheet } from '../components/CheckInSheet.tsx'
 import { DeleteSheet } from '../components/DeleteSheet.tsx'
 import { EndGoalSheet } from '../components/EndGoalSheet.tsx'
 import { MilestoneSheet } from '../components/MilestoneSheet.tsx'
+import { PushBackSheet } from '../components/PushBackSheet.tsx'
 import { QuitDaySheet } from '../components/QuitDaySheet.tsx'
 import { ReopenSheet } from '../components/ReopenSheet.tsx'
 import { ScreenMessage } from '../components/ScreenMessage.tsx'
@@ -24,6 +25,7 @@ import {
   type NotYetCard,
   type RecordSection,
   type ShownRow,
+  type SlippedCard,
   type StepsSection as StepsSectionModel,
   type Timeline,
 } from '../domain/goalDetail.ts'
@@ -46,7 +48,7 @@ type GoalDetailProps = {
 }
 
 // One sheet at a time, and only from a tap.
-type OpenSheet = 'target' | 'milestone' | 'milestoneActions' | 'checkIn' | 'move' | 'adjust' | 'end' | 'step' | 'addStep'
+type OpenSheet = 'target' | 'milestone' | 'milestoneActions' | 'checkIn' | 'move' | 'adjust' | 'end' | 'step' | 'addStep' | 'pushBack'
 
 // What a check-in is for: a milestone, or the goal itself (no milestoneId).
 type CheckInTarget = { milestoneId?: string; measurableLine: string }
@@ -127,6 +129,9 @@ export function GoalDetail({ goalId, from, today, onBack, onOpenAspiration, onNo
 
       {page && (
         <>
+          {page.kind === 'current' && page.slipped && (
+            <SlippedSection card={page.slipped} onPushBack={() => setSheet('pushBack')} onEnd={() => void goal.end('ended')} />
+          )}
           <Outcome page={page} onGoAgain={goal.resume} />
           {page.started && (
             <div className="goal-started">
@@ -265,6 +270,15 @@ export function GoalDetail({ goalId, from, today, onBack, onOpenAspiration, onNo
         onCheckIn={(outcome, result) => {
           goal.checkIn(checkingIn?.milestoneId, outcome, result)
           closeSheet()
+        }}
+        onClose={closeSheet}
+      />
+      <PushBackSheet
+        open={sheet === 'pushBack'}
+        today={today}
+        onSave={(deadline) => {
+          closeSheet()
+          void goal.pushBack(deadline)
         }}
         onClose={closeSheet}
       />
@@ -581,6 +595,31 @@ function CurrentSections({ page, justHit, onEditTarget, onCheckIn, onKeepDate, o
   )
 }
 
+type SlippedSectionProps = {
+  card: SlippedCard
+  onPushBack: () => void
+  onEnd: () => void
+}
+
+// An active goal past its deadline asks one thing, first on its page, with two answers (spec 036).
+// End it for now ends the goal as End goal does; Go again is on the ended page.
+function SlippedSection({ card, onPushBack, onEnd }: SlippedSectionProps) {
+  return (
+    <section className="goal-card" aria-labelledby="goal-slipped">
+      <h2 id="goal-slipped">This one slipped</h2>
+      <p className="goal-card-line">{card.line}</p>
+      <div className="goal-card-choices">
+        <button type="button" className="goal-action" onClick={onPushBack}>
+          Push it back
+        </button>
+        <button type="button" className="goal-action" onClick={onEnd}>
+          End it for now
+        </button>
+      </div>
+    </section>
+  )
+}
+
 type NotYetSectionProps = {
   card: NotYetCard
   onKeepDate: (milestoneId: string) => void
@@ -592,11 +631,11 @@ type NotYetSectionProps = {
 // until one is picked, and shows nowhere but here.
 function NotYetSection({ card, onKeepDate, onMoveDate, onAdjust }: NotYetSectionProps) {
   return (
-    <section className="goal-not-yet" aria-labelledby="goal-not-yet">
+    <section className="goal-card" aria-labelledby="goal-not-yet">
       <h2 id="goal-not-yet">Not yet</h2>
       <p className="goal-value">{card.measurableLine}</p>
-      {card.progress && <p className="goal-not-yet-progress">{card.progress}</p>}
-      <div className="goal-not-yet-choices">
+      {card.progress && <p className="goal-card-line">{card.progress}</p>}
+      <div className="goal-card-choices">
         <button type="button" className="goal-action" onClick={() => onKeepDate(card.milestoneId)}>
           Keep the date
         </button>

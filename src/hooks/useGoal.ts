@@ -18,12 +18,13 @@ import {
   reopenGoal,
   resumeGoal,
   setWeeklyTarget,
+  updateGoal,
   updateMilestone,
 } from '../api/client.ts'
 import { mondayOfDay } from '../api/dates.ts'
 import { newDeviceId } from '../api/ids.ts'
 import { enqueue, onEmptied } from '../api/queue.ts'
-import type { Goal, GoalDetail, UrgeLevel } from '../api/types.ts'
+import type { Goal, GoalDetail, GoalEdit, UrgeLevel } from '../api/types.ts'
 import {
   backLabel,
   canCondense,
@@ -98,6 +99,8 @@ export type UseGoal = {
   // From paused, from ended (Go again), or from reached (Reopen).
   resume: () => Promise<void>
   end: (outcome: 'reached' | 'ended') => Promise<void>
+  // A slipped deadline moved to a new day from today on: the goal goes whole, then is read again.
+  pushBack: (deadline: string) => Promise<void>
   // A quitting goal's day, through the queue (ADR-010): shown on its day at once; the run
   // is the server's, read again once the queue has sent them.
   answerQuitDay: (day: string, held: boolean) => void
@@ -327,6 +330,7 @@ export function useGoal(goalId: string, from: GoalOrigin, today: string): UseGoa
     pause: () => saveThenReload(() => pauseGoal(goalId)),
     resume: () => saveThenReload(comeBack),
     end: (outcome) => saveThenReload(() => (outcome === 'reached' ? markGoalReached(goalId) : endGoal(goalId))),
+    pushBack: (deadline) => saveThenReload(() => (detail ? updateGoal(goalId, { ...goalEdit(detail.goal), deadline }) : Promise.resolve())),
     answerQuitDay,
     clearQuitDay,
     rateUrge,
@@ -343,6 +347,11 @@ export function useGoal(goalId: string, from: GoalOrigin, today: string): UseGoa
 function withQueued(loaded: GoalDetail, goalId: string, changes: Change[]): GoalDetail {
   const detail = { ...loaded, steps: replaySteps(loaded.steps ?? [], changes, goalId) }
   return loaded.quitRecord ? { ...detail, quitRecord: withQueuedQuitDays(loaded.quitRecord, goalId, changes) } : detail
+}
+
+// The goal as the person typed it, sent whole on an edit (the API's GoalEdit).
+function goalEdit({ label, measurableLine, baseline, aspirationId, deadline }: Goal): GoalEdit {
+  return { label, measurableLine, baseline, aspirationId, deadline }
 }
 
 // A milestone or check-in write returns the whole page.

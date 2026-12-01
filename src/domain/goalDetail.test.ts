@@ -391,6 +391,28 @@ describe('goalPage not-yet card', () => {
   })
 })
 
+describe('goalPage slipped card (spec 036)', () => {
+  it('asks on an active goal whose deadline has passed, of any type, saying when it was', () => {
+    for (const type of ['building', 'quitting', 'oneOff'] as const) {
+      const page = current(detail({ goal: goal({ type, deadline: '2026-11-06', slipped: true }) }))
+
+      expect(page.slipped).toEqual({ line: 'The deadline was Fri, Nov 6.' })
+    }
+  })
+
+  it('is absent when the API says the goal hasn’t slipped: due today or later, no deadline, or paused', () => {
+    expect(current(detail({ goal: goal({ deadline: '2026-11-11', slipped: false }) })).slipped).toBeUndefined()
+    expect(current(detail({ goal: goal({ deadline: null, slipped: false }) })).slipped).toBeUndefined()
+    expect(current(detail({ goal: goal({ status: 'paused', deadline: '2026-11-06', slipped: false }) })).slipped).toBeUndefined()
+  })
+
+  it('is never on a reached or ended page', () => {
+    const ended = goalPage(detail({ goal: goal({ status: 'ended', endedOn: '2026-11-10', deadline: '2026-11-06' }) }), '2026-11-11')
+
+    expect(ended).not.toHaveProperty('slipped')
+  })
+})
+
 describe('goalPage reached and ended', () => {
   it('reads Reached with the date and what’s next for its aspiration', () => {
     const page = goalPage(detail({ goal: goal({ status: 'reached', endedOn: '2026-11-10' }) }), TODAY)
