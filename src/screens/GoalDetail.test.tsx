@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { answerQuitDay, checkOffTask, createGoal, deleteGoal, deleteMilestone, getGoal, getWeek, NotFoundError, pauseGoal, setWeeklyTarget, updateGoal } from '../api/client.ts'
-import { resetStore } from '../api/mockStore.ts'
+import { resetStore, store } from '../api/mockStore.ts'
 import { queued, resetQueue } from '../api/queue.ts'
 import { planStore } from '../storage/planStore.ts'
 import type { GoalOrigin } from '../hooks/useNavigation.ts'
@@ -228,7 +228,7 @@ describe('GoalDetail, weekly target sheet', () => {
     await user.click(within(target).getByRole('button', { name: 'Edit weekly target' }))
 
     const sheet = screen.getByRole('dialog', { name: 'Weekly target' })
-    const amount = within(sheet).getByRole('textbox', { name: 'Amount' })
+    const amount = within(sheet).getByRole('textbox', { name: 'How many' })
     expect(amount).toHaveProperty('value', '3')
     expect(within(sheet).getByRole('textbox', { name: 'Unit' })).toHaveProperty('value', 'lifting sessions')
     await user.clear(amount)
@@ -248,15 +248,51 @@ describe('GoalDetail, weekly target sheet', () => {
     const save = within(sheet).getByRole('button', { name: 'Save' })
     expect(save).toHaveProperty('disabled', true)
 
-    await user.type(within(sheet).getByRole('textbox', { name: 'Amount' }), '2.5')
+    await user.type(within(sheet).getByRole('textbox', { name: 'How many' }), '2.5')
     await user.type(within(sheet).getByRole('textbox', { name: 'Unit' }), 'clean meals')
     expect(save).toHaveProperty('disabled', true)
 
-    await user.clear(within(sheet).getByRole('textbox', { name: 'Amount' }))
-    await user.type(within(sheet).getByRole('textbox', { name: 'Amount' }), '2')
+    await user.clear(within(sheet).getByRole('textbox', { name: 'How many' }))
+    await user.type(within(sheet).getByRole('textbox', { name: 'How many' }), '2')
     await user.click(save)
 
     expect(await screen.findByText('2 clean meals')).toBeDefined()
+  })
+
+  it('sets an amount target: a total, a unit and sessions', async () => {
+    const user = userEvent.setup()
+    renderGoal()
+
+    await user.click(await screen.findByRole('button', { name: 'Edit weekly target' }))
+    const sheet = screen.getByRole('dialog', { name: 'Weekly target' })
+    expect(within(sheet).getByRole('radio', { name: 'Count' })).toHaveProperty('checked', true)
+    await user.click(within(sheet).getByRole('radio', { name: 'Amount' }))
+    expect(within(sheet).queryByRole('textbox', { name: 'How many' })).toBeNull()
+    const save = within(sheet).getByRole('button', { name: 'Save' })
+    expect(save).toHaveProperty('disabled', true)
+
+    await user.type(within(sheet).getByRole('textbox', { name: 'Total' }), '25')
+    await user.clear(within(sheet).getByRole('textbox', { name: 'Unit' }))
+    await user.type(within(sheet).getByRole('textbox', { name: 'Unit' }), 'miles')
+    await user.clear(within(sheet).getByRole('textbox', { name: 'Sessions' }))
+    await user.type(within(sheet).getByRole('textbox', { name: 'Sessions' }), '4')
+    await user.click(save)
+
+    const target = screen.getByRole('region', { name: 'Weekly target' })
+    expect(within(target).getByText('25 miles over 4 sessions')).toBeDefined()
+    expect(store.weeklyTargets.at(-1)).toMatchObject({ goalId: 'goal-strong', kind: 'amount', amount: 25, sessions: 4, unit: 'miles' })
+  })
+
+  it('opens an amount target as it is', async () => {
+    const user = userEvent.setup()
+    await setWeeklyTarget('goal-strong', { kind: 'amount', sessions: 4, amount: 12.5, unit: 'miles' })
+    renderGoal()
+
+    await user.click(await screen.findByRole('button', { name: 'Edit weekly target' }))
+    const sheet = screen.getByRole('dialog', { name: 'Weekly target' })
+    expect(within(sheet).getByRole('radio', { name: 'Amount' })).toHaveProperty('checked', true)
+    expect(within(sheet).getByRole('textbox', { name: 'Total' })).toHaveProperty('value', '12.5')
+    expect(within(sheet).getByRole('textbox', { name: 'Sessions' })).toHaveProperty('value', '4')
   })
 
   it('keeps the target as it was on Cancel', async () => {
@@ -265,7 +301,7 @@ describe('GoalDetail, weekly target sheet', () => {
 
     await user.click(await screen.findByRole('button', { name: 'Edit weekly target' }))
     const sheet = screen.getByRole('dialog', { name: 'Weekly target' })
-    await user.type(within(sheet).getByRole('textbox', { name: 'Amount' }), '0')
+    await user.type(within(sheet).getByRole('textbox', { name: 'How many' }), '0')
     await user.click(within(sheet).getByRole('button', { name: 'Cancel' }))
 
     expect(screen.queryByRole('dialog')).toBeNull()
@@ -634,8 +670,8 @@ describe('GoalDetail, a failed load or save', () => {
     const target = await screen.findByRole('region', { name: 'Weekly target' })
     await user.click(within(target).getByRole('button', { name: 'Edit weekly target' }))
     const sheet = screen.getByRole('dialog', { name: 'Weekly target' })
-    await user.clear(within(sheet).getByRole('textbox', { name: 'Amount' }))
-    await user.type(within(sheet).getByRole('textbox', { name: 'Amount' }), '4')
+    await user.clear(within(sheet).getByRole('textbox', { name: 'How many' }))
+    await user.type(within(sheet).getByRole('textbox', { name: 'How many' }), '4')
     await user.click(within(sheet).getByRole('button', { name: 'Save' }))
 
     const message = await screen.findByRole('status')

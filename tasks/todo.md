@@ -2,8 +2,8 @@
 
 - [x] 1. The mock reads amounts
 - [x] 2. Target wording and the goal page
-- [ ] 3. Choosing count or amount
-- [ ] Checkpoint: tests, lint, build
+- [x] 3. Choosing count or amount
+- [x] Checkpoint: tests, lint, build
 - [ ] 4. Logging a value
 - [ ] 5. Week reads amounts
 - [ ] 6. The This week bars

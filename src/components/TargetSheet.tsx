@@ -1,6 +1,7 @@
 import { useId, useState } from 'react'
 import { parsedTarget, type TargetDraft } from '../domain/goalDetail.ts'
 import './editForm.css'
+import { TargetFields } from './TargetFields.tsx'
 import './sheet.css'
 import { useBackdropClose } from './useBackdropClose.ts'
 import { useModalDialog } from './useModalDialog.ts'
@@ -36,39 +37,18 @@ type TargetFormProps = {
 }
 
 function TargetForm({ initial, onSave, onCancel }: TargetFormProps) {
-  const [sessions, setSessions] = useState(initial.sessions)
-  const [unit, setUnit] = useState(initial.unit)
-  const sessionsId = useId()
-  const unitId = useId()
-  const canSave = parsedTarget({ sessions, unit }) !== undefined
+  const [draft, setDraft] = useState(initial)
+  const canSave = parsedTarget(draft) !== undefined
 
   return (
     <form
       className="edit-form"
       onSubmit={(event) => {
         event.preventDefault()
-        if (canSave) onSave({ sessions, unit })
+        if (canSave) onSave(draft)
       }}
     >
-      <label htmlFor={sessionsId}>Amount</label>
-      <input
-        id={sessionsId}
-        value={sessions}
-        inputMode="numeric"
-        autoComplete="off"
-        required
-        onChange={(event) => setSessions(event.target.value)}
-      />
-
-      <label htmlFor={unitId}>Unit</label>
-      <input
-        id={unitId}
-        value={unit}
-        placeholder="sessions, runs, pages…"
-        autoComplete="off"
-        required
-        onChange={(event) => setUnit(event.target.value)}
-      />
+      <TargetFields draft={draft} onChange={(changes) => setDraft({ ...draft, ...changes })} />
 
       <p className="edit-form-note">A week, starting this week.</p>
 

@@ -466,8 +466,8 @@ it("changes Week's count when a goal's weekly target changes", async () => {
 
   await user.click(await screen.findByRole('button', { name: 'Edit weekly target' }))
   const sheet = screen.getByRole('dialog', { name: 'Weekly target' })
-  await user.clear(within(sheet).getByRole('textbox', { name: 'Amount' }))
-  await user.type(within(sheet).getByRole('textbox', { name: 'Amount' }), '4')
+  await user.clear(within(sheet).getByRole('textbox', { name: 'How many' }))
+  await user.type(within(sheet).getByRole('textbox', { name: 'How many' }), '4')
   await user.click(within(sheet).getByRole('button', { name: 'Save' }))
   await user.click(screen.getByRole('button', { name: 'Week' }))
 
@@ -644,7 +644,7 @@ describe('the Add sheet', () => {
       const user = await addGoal(async (user) => {
         await user.click(screen.getByRole('button', { name: 'Building' }))
         await user.type(screen.getByRole('textbox', { name: 'Goal' }), 'Be strong 2: bench 185')
-        await user.type(screen.getByRole('textbox', { name: 'Weekly target (optional)' }), '3')
+        await user.type(screen.getByRole('textbox', { name: 'How many' }), '3')
         await user.type(screen.getByRole('textbox', { name: 'Unit' }), 'lifting sessions')
       })
 

@@ -136,13 +136,13 @@ describe('useGoal, saving', () => {
   it('starts the target sheet from the target in force', async () => {
     const { result } = await loaded()
 
-    expect(result.current.targetDraft).toEqual({ sessions: '3', unit: 'lifting sessions' })
+    expect(result.current.targetDraft).toEqual({ kind: 'count', sessions: '3', amount: '', unit: 'lifting sessions' })
   })
 
   it('shows a new target at once and saves it', async () => {
     const { result } = await loaded()
 
-    act(() => result.current.setTarget({ sessions: '4', unit: 'lifting sessions' }))
+    act(() => result.current.setTarget({ kind: 'count', amount: '', sessions: '4', unit: 'lifting sessions' }))
 
     expect(targetLine(result.current.page)).toBe('4 lifting sessions')
     await waitFor(() =>
@@ -156,7 +156,7 @@ describe('useGoal, saving', () => {
     const asSaved = { ...goal.weeklyTarget!, sessions: 6, effectiveFrom: '2026-11-16' }
     vi.mocked(setWeeklyTarget).mockResolvedValueOnce({ ...goal, weeklyTarget: asSaved })
 
-    act(() => result.current.setTarget({ sessions: '4', unit: 'lifting sessions' }))
+    act(() => result.current.setTarget({ kind: 'count', amount: '', sessions: '4', unit: 'lifting sessions' }))
 
     expect(targetLine(result.current.page)).toBe('4 lifting sessions')
     await waitFor(() => expect(targetLine(result.current.page)).toBe('6 lifting sessions'))
@@ -167,8 +167,8 @@ describe('useGoal, saving', () => {
     let firstDone: (goal: Goal) => void = () => {}
     vi.mocked(setWeeklyTarget).mockImplementationOnce(() => new Promise((resolve) => (firstDone = resolve)))
 
-    act(() => result.current.setTarget({ sessions: '4', unit: 'lifting sessions' }))
-    act(() => result.current.setTarget({ sessions: '5', unit: 'lifting sessions' }))
+    act(() => result.current.setTarget({ kind: 'count', amount: '', sessions: '4', unit: 'lifting sessions' }))
+    act(() => result.current.setTarget({ kind: 'count', amount: '', sessions: '5', unit: 'lifting sessions' }))
     await waitFor(() => expect(setWeeklyTarget).toHaveBeenCalledTimes(2))
     const { goal } = await getGoal('goal-strong')
     await act(async () => firstDone({ ...goal, weeklyTarget: { ...goal.weeklyTarget!, sessions: 4 } }))
@@ -179,7 +179,7 @@ describe('useGoal, saving', () => {
   it('ignores a target above 14', async () => {
     const { result } = await loaded()
 
-    act(() => result.current.setTarget({ sessions: '15', unit: 'lifting sessions' }))
+    act(() => result.current.setTarget({ kind: 'count', amount: '', sessions: '15', unit: 'lifting sessions' }))
 
     expect(targetLine(result.current.page)).toBe('3 lifting sessions')
     expect(setWeeklyTarget).not.toHaveBeenCalled()
@@ -188,7 +188,7 @@ describe('useGoal, saving', () => {
   it('ignores a target that can’t be saved', async () => {
     const { result } = await loaded()
 
-    act(() => result.current.setTarget({ sessions: '0', unit: 'lifting sessions' }))
+    act(() => result.current.setTarget({ kind: 'count', amount: '', sessions: '0', unit: 'lifting sessions' }))
 
     expect(targetLine(result.current.page)).toBe('3 lifting sessions')
     expect(setWeeklyTarget).not.toHaveBeenCalled()
@@ -213,7 +213,7 @@ describe('useGoal, saving', () => {
     vi.mocked(addMilestone).mockRejectedValueOnce(new Error('offline'))
     const { result } = await loaded()
 
-    act(() => result.current.setTarget({ sessions: '4', unit: 'lifting sessions' }))
+    act(() => result.current.setTarget({ kind: 'count', amount: '', sessions: '4', unit: 'lifting sessions' }))
     act(() => result.current.addMilestone({ measurableLine: 'Bench 172', targetDate: '' }))
 
     await waitFor(() => expect(result.current.message).toBe("Couldn't save that. Try again."))
@@ -236,7 +236,7 @@ describe('useGoal, saving', () => {
     const loads = vi.mocked(getGoal).mock.calls.length
 
     act(() => result.current.addMilestone({ measurableLine: 'Bench 172', targetDate: '' }))
-    await act(async () => result.current.setTarget({ sessions: '4', unit: 'lifting sessions' }))
+    await act(async () => result.current.setTarget({ kind: 'count', amount: '', sessions: '4', unit: 'lifting sessions' }))
 
     expect(result.current.message).toBe("Couldn't save that. Try again.")
     expect(result.current.page?.timeline?.count).toBe('1 of 7 hit')

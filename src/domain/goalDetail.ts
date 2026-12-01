@@ -208,23 +208,43 @@ type MilestoneDates = Pick<Milestone, 'id' | 'status'> & { targetDate?: string |
 export type GoalSpan = { startDate: string; deadline?: string | null }
 
 // What the target and add-milestone sheets hold: text as typed.
-export type TargetDraft = { sessions: string; unit: string }
+export type TargetDraft = { kind: TargetKind; sessions: string; amount: string; unit: string }
+export type TargetKind = WeeklyTarget['kind']
 export type MilestoneDraft = { measurableLine: string; targetDate: string } // '' for no date
 
+export const EMPTY_TARGET: TargetDraft = { kind: 'count', sessions: '', amount: '', unit: '' }
+
 export function targetDraft({ goal: { weeklyTarget } }: GoalDetail): TargetDraft {
-  return weeklyTarget ? { sessions: String(weeklyTarget.sessions), unit: weeklyTarget.unit } : { sessions: '', unit: '' }
+  if (!weeklyTarget) return EMPTY_TARGET
+  const { kind, sessions, amount, unit } = weeklyTarget
+  return { kind, sessions: String(sessions), amount: amount === null ? '' : String(amount), unit }
 }
 
 // The most sessions a week, and the largest amount, the API takes.
 export const MOST_SESSIONS = 14
 export const MOST_AMOUNT = 1_000_000
 
-// A count target: a whole number from 1 to 14 and a unit, or nothing to save.
+const MOST_UNIT_LENGTH = 100
+
+// Sessions a whole number from 1 to 14 and a unit; an amount target also a total above 0, up
+// to 1,000,000, decimals allowed. Or nothing to save.
 export function parsedTarget(draft: TargetDraft): WeeklyTargetInput | undefined {
   const sessions = draft.sessions.trim()
   const unit = draft.unit.trim()
-  if (!/^\d+$/.test(sessions) || Number(sessions) < 1 || Number(sessions) > MOST_SESSIONS || !unit) return undefined
-  return { kind: 'count', sessions: Number(sessions), amount: null, unit }
+  if (!/^\d+$/.test(sessions) || Number(sessions) < 1 || Number(sessions) > MOST_SESSIONS) return undefined
+  if (!unit || unit.length > MOST_UNIT_LENGTH) return undefined
+  if (draft.kind === 'count') return { kind: 'count', sessions: Number(sessions), amount: null, unit }
+
+  const amount = parsedAmount(draft.amount)
+  return amount === undefined ? undefined : { kind: 'amount', sessions: Number(sessions), amount, unit }
+}
+
+// A number above 0 and at most 1,000,000: "25", "12.5", ".5".
+function parsedAmount(text: string): number | undefined {
+  const trimmed = text.trim()
+  if (!/^(\d+\.?\d*|\.\d+)$/.test(trimmed)) return undefined
+  const amount = Number(trimmed)
+  return amount > 0 && amount <= MOST_AMOUNT ? amount : undefined
 }
 
 // The goal with its new target, from this week's Monday, as the API saves it.

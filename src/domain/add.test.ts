@@ -245,7 +245,7 @@ describe('emptyGoalDraft', () => {
       aspirationId: '',
       newAspirationName: '',
       baseline: '',
-      target: { sessions: '', unit: '' },
+      target: { kind: 'count' as const, amount: '', sessions: '', unit: '' },
       startDate: '',
       deadline: '',
     })
@@ -279,21 +279,29 @@ describe('goalReady', () => {
   })
 
   it('is ready with a whole weekly target and a unit', () => {
-    expect(goalReady(draftWith({ target: { sessions: '3', unit: 'lifting sessions' } }), TODAY)).toBe(true)
+    expect(goalReady(draftWith({ target: { kind: 'count' as const, amount: '', sessions: '3', unit: 'lifting sessions' } }), TODAY)).toBe(true)
   })
 
   it.each([
-    ['a number without a unit', { sessions: '3', unit: '' }],
-    ['a unit without a number', { sessions: '', unit: 'lifting sessions' }],
-    ['zero', { sessions: '0', unit: 'lifting sessions' }],
-    ['a fraction', { sessions: '2.5', unit: 'lifting sessions' }],
-    ['more than 14', { sessions: '15', unit: 'lifting sessions' }],
+    ['a number without a unit', { kind: 'count' as const, amount: '', sessions: '3', unit: '' }],
+    ['a unit without a number', { kind: 'count' as const, amount: '', sessions: '', unit: 'lifting sessions' }],
+    ['zero', { kind: 'count' as const, amount: '', sessions: '0', unit: 'lifting sessions' }],
+    ['a fraction', { kind: 'count' as const, amount: '', sessions: '2.5', unit: 'lifting sessions' }],
+    ['more than 14', { kind: 'count' as const, amount: '', sessions: '15', unit: 'lifting sessions' }],
   ])('is not ready with a weekly target of %s', (_, target) => {
     expect(goalReady(draftWith({ target }), TODAY)).toBe(false)
   })
 
+  it('is ready with a whole amount target: a total, a unit and sessions', () => {
+    expect(goalReady(draftWith({ target: { kind: 'amount', amount: '25', unit: 'miles', sessions: '4' } }), TODAY)).toBe(true)
+  })
+
+  it('is not ready with an amount target missing its total', () => {
+    expect(goalReady(draftWith({ target: { kind: 'amount', amount: '', unit: 'miles', sessions: '4' } }), TODAY)).toBe(false)
+  })
+
   it("ignores a half-typed target on a goal that isn't building, since it isn't shown", () => {
-    expect(goalReady(draftWith({ type: 'oneOff', target: { sessions: '3', unit: '' } }), TODAY)).toBe(true)
+    expect(goalReady(draftWith({ type: 'oneOff', target: { kind: 'count' as const, amount: '', sessions: '3', unit: '' } }), TODAY)).toBe(true)
   })
 
   it('is ready with a deadline on or after today', () => {
@@ -367,7 +375,7 @@ describe('goalInput', () => {
       aspirationId: 'asp-fit',
       baseline: ' bench 155 ',
       deadline: '2027-06-01',
-      target: { sessions: ' 3 ', unit: ' lifting sessions ' },
+      target: { kind: 'count' as const, amount: '', sessions: ' 3 ', unit: ' lifting sessions ' },
     }
 
     expect(goalInput(draft, TODAY)).toEqual({
@@ -381,12 +389,18 @@ describe('goalInput', () => {
     })
   })
 
+  it('sends an amount target with its total', () => {
+    const draft = { ...building, target: { kind: 'amount' as const, amount: '25', unit: 'miles', sessions: '4' } }
+
+    expect(goalInput(draft, TODAY).weeklyTarget).toEqual({ kind: 'amount', sessions: 4, amount: 25, unit: 'miles' })
+  })
+
   it('leaves out a new aspiration, which is saved first', () => {
     expect(goalInput({ ...building, aspirationId: NEW_ASPIRATION, newAspirationName: 'Be fit' }, TODAY).aspirationId).toBeUndefined()
   })
 
   it("leaves out a target and start date a goal's type doesn't show", () => {
-    const draft = { ...building, type: 'oneOff' as const, target: { sessions: '3', unit: 'sessions' }, startDate: '2026-11-20' }
+    const draft = { ...building, type: 'oneOff' as const, target: { kind: 'count' as const, amount: '', sessions: '3', unit: 'sessions' }, startDate: '2026-11-20' }
 
     expect(goalInput(draft, TODAY)).toEqual({ label: 'Be strong', measurableLine: 'bench 175', type: 'oneOff' })
   })

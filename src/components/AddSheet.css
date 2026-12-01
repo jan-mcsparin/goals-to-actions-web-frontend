@@ -132,3 +132,9 @@
 .goal-form-parts span {
   font-weight: 600;
 }
+
+/* A weekly target's kind: Count or Amount, two segments. */
+.target-kind {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin-bottom: 0.75rem;
+}

@@ -298,17 +298,31 @@ describe('AddSheet on the Goal tab', () => {
     const { user } = await openGoalTab()
 
     await user.click(screen.getByRole('button', { name: 'Building' }))
-    expect(screen.getByRole('textbox', { name: 'Weekly target (optional)' })).toBeDefined()
+    expect(screen.getByRole('group', { name: 'Weekly target (optional)' })).toBeDefined()
     expect(screen.queryByLabelText('Start date')).toBeNull()
 
     await user.click(screen.getByRole('button', { name: 'Quitting' }))
     expect(screen.getByRole('button', { name: 'Quitting' }).getAttribute('aria-pressed')).toBe('true')
-    expect(screen.queryByRole('textbox', { name: 'Weekly target (optional)' })).toBeNull()
+    expect(screen.queryByRole('group', { name: 'Weekly target (optional)' })).toBeNull()
     expect(screen.getByLabelText('Start date')).toHaveProperty('value', TODAY)
 
     await user.click(screen.getByRole('button', { name: 'One-off' }))
     expect(screen.queryByLabelText('Start date')).toBeNull()
     expect(screen.getByLabelText('Deadline (optional)')).toBeDefined()
+  })
+
+  it('saves a building goal with an amount target', async () => {
+    const { user } = await openGoalTab()
+    await user.click(screen.getByRole('button', { name: 'Building' }))
+    await user.type(screen.getByRole('textbox', { name: 'Goal' }), 'Run far: a half marathon')
+    await user.click(screen.getByRole('radio', { name: 'Amount' }))
+    await user.type(screen.getByRole('textbox', { name: 'Total' }), '25')
+    await user.type(screen.getByRole('textbox', { name: 'Unit' }), 'miles')
+    await user.type(screen.getByRole('textbox', { name: 'Sessions' }), '4')
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+
+    const goal = store.goals.find((row) => row.label === 'Run far')!
+    expect(store.weeklyTargets.find((target) => target.goalId === goal.id)).toMatchObject({ kind: 'amount', amount: 25, sessions: 4, unit: 'miles' })
   })
 
   it('saves a building goal with its aspiration, baseline, target and deadline, and opens it', async () => {
@@ -319,7 +333,7 @@ describe('AddSheet on the Goal tab', () => {
 
     await user.selectOptions(screen.getByRole('combobox', { name: "What's this for?" }), 'Be fit')
     await user.type(screen.getByRole('textbox', { name: 'Where are you now? (optional)' }), 'bench 165')
-    await user.type(screen.getByRole('textbox', { name: 'Weekly target (optional)' }), '3')
+    await user.type(screen.getByRole('textbox', { name: 'How many' }), '3')
     await user.type(screen.getByRole('textbox', { name: 'Unit' }), 'lifting sessions')
     await user.type(screen.getByLabelText('Deadline (optional)'), '2027-06-01')
     await user.click(screen.getByRole('button', { name: 'Save' }))

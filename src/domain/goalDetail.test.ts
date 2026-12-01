@@ -651,17 +651,37 @@ describe('showAllLabel', () => {
 
 describe('the target form', () => {
   it('starts from the target in force, or empty', () => {
-    expect(targetDraft(detail())).toEqual({ sessions: '3', unit: 'lifting sessions' })
-    expect(targetDraft(detail({ weeklyTarget: null }))).toEqual({ sessions: '', unit: '' })
+    expect(targetDraft(detail())).toEqual({ kind: 'count', sessions: '3', amount: '', unit: 'lifting sessions' })
+    expect(targetDraft(detail({ weeklyTarget: null }))).toEqual({ kind: 'count', sessions: '', amount: '', unit: '' })
+    expect(targetDraft(detail({ weeklyTarget: { ...TARGET, kind: 'amount', sessions: 4, amount: 12.5, unit: 'miles' } }))).toEqual({
+      kind: 'amount',
+      sessions: '4',
+      amount: '12.5',
+      unit: 'miles',
+    })
   })
 
   it('takes a whole number from 1 to 14 and a unit, trimmed', () => {
-    expect(parsedTarget({ sessions: ' 4 ', unit: ' gym visits ' })).toEqual({ kind: 'count', sessions: 4, amount: null, unit: 'gym visits' })
-    expect(parsedTarget({ sessions: '14', unit: 'runs' })?.sessions).toBe(14)
+    expect(parsedTarget({ kind: 'count', amount: '', sessions: ' 4 ', unit: ' gym visits ' })).toEqual({ kind: 'count', sessions: 4, amount: null, unit: 'gym visits' })
+    expect(parsedTarget({ kind: 'count', amount: '', sessions: '14', unit: 'runs' })?.sessions).toBe(14)
     for (const sessions of ['0', '-1', '2.5', 'three', '', '15']) {
-      expect(parsedTarget({ sessions, unit: 'runs' })).toBeUndefined()
+      expect(parsedTarget({ kind: 'count', amount: '', sessions, unit: 'runs' })).toBeUndefined()
     }
-    expect(parsedTarget({ sessions: '3', unit: '  ' })).toBeUndefined()
+    expect(parsedTarget({ kind: 'count', amount: '', sessions: '3', unit: '  ' })).toBeUndefined()
+    expect(parsedTarget({ kind: 'count', amount: '', sessions: '3', unit: 'x'.repeat(101) })).toBeUndefined()
+  })
+
+  it('takes an amount target: a total above 0 up to 1,000,000, decimals allowed, over 1 to 14 sessions', () => {
+    const miles = { kind: 'amount' as const, sessions: '4', unit: ' miles ' }
+
+    expect(parsedTarget({ ...miles, amount: ' 25 ' })).toEqual({ kind: 'amount', sessions: 4, amount: 25, unit: 'miles' })
+    expect(parsedTarget({ ...miles, amount: '12.5' })?.amount).toBe(12.5)
+    expect(parsedTarget({ ...miles, amount: '1000000' })?.amount).toBe(1_000_000)
+    for (const amount of ['', '0', '-3', 'ten', '1000001', '1.2.3']) {
+      expect(parsedTarget({ ...miles, amount })).toBeUndefined()
+    }
+    expect(parsedTarget({ ...miles, amount: '25', sessions: '15' })).toBeUndefined()
+    expect(parsedTarget({ ...miles, amount: '25', unit: '' })).toBeUndefined()
   })
 
   it('shows a new target at once, from this week', () => {
