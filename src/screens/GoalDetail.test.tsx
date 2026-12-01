@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { answerQuitDay, checkOffTask, createGoal, deleteGoal, deleteMilestone, getGoal, getWeek, NotFoundError, pauseGoal, setWeeklyTarget } from '../api/client.ts'
+import { answerQuitDay, checkOffTask, createGoal, deleteGoal, deleteMilestone, getGoal, getWeek, NotFoundError, pauseGoal, setWeeklyTarget, updateGoal } from '../api/client.ts'
 import { resetStore } from '../api/mockStore.ts'
 import { queued, resetQueue } from '../api/queue.ts'
 import { planStore } from '../storage/planStore.ts'
@@ -17,6 +17,7 @@ vi.mock('../api/client.ts', async (importOriginal) => {
     answerQuitDay: vi.fn(actual.answerQuitDay),
     deleteMilestone: vi.fn(actual.deleteMilestone),
     deleteGoal: vi.fn(actual.deleteGoal),
+    updateGoal: vi.fn(actual.updateGoal),
   }
 })
 
@@ -689,6 +690,87 @@ describe("GoalDetail, a quitting goal's record", () => {
     await screen.findByRole('heading', { level: 1, name: 'Be strong' })
 
     expect(screen.queryByRole('region', { name: 'Recent days' })).toBeNull()
+  })
+})
+
+describe('GoalDetail, a slipped deadline (spec 036)', () => {
+  beforeEach(() => {
+    vi.mocked(updateGoal).mockClear()
+  })
+
+  async function card() {
+    renderGoal('goal-look-good')
+    return screen.findByRole('region', { name: 'This one slipped' })
+  }
+
+  it('asks first, under the header, saying when the deadline was, with two answers', async () => {
+    const slipped = await card()
+
+    expect(within(slipped).getByText('The deadline was Fri, Nov 6.')).toBeDefined()
+    expect(within(slipped).getAllByRole('button').map((button) => button.textContent)).toEqual(['Push it back', 'End it for now'])
+    const sections = [...document.querySelectorAll('main > section, main > div')]
+    expect(sections[0]).toBe(slipped)
+    expect(document.body.textContent).not.toMatch(/missed/i)
+  })
+
+  it('pushes it back to a day from today on, and the card goes', async () => {
+    const user = userEvent.setup()
+    const slipped = await card()
+
+    await user.click(within(slipped).getByRole('button', { name: 'Push it back' }))
+    const sheet = screen.getByRole('dialog', { name: 'Push it back' })
+    const day = within(sheet).getByLabelText('New deadline')
+    expect(day).toHaveProperty('value', '')
+    expect(day).toHaveProperty('min', TODAY)
+    expect(within(sheet).getByRole('button', { name: 'Save' })).toHaveProperty('disabled', true)
+    fireEvent.change(day, { target: { value: '2026-11-20' } })
+    await user.click(within(sheet).getByRole('button', { name: 'Save' }))
+
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'This one slipped' })).toBeNull())
+    expect(vi.mocked(updateGoal).mock.calls[0]).toMatchObject(['goal-look-good', { deadline: '2026-11-20' }])
+  })
+
+  it('cancels a push back with nothing sent', async () => {
+    const user = userEvent.setup()
+    const slipped = await card()
+
+    await user.click(within(slipped).getByRole('button', { name: 'Push it back' }))
+    await user.click(within(screen.getByRole('dialog', { name: 'Push it back' })).getByRole('button', { name: 'Cancel' }))
+
+    expect(updateGoal).not.toHaveBeenCalled()
+    expect(screen.getByRole('region', { name: 'This one slipped' })).toBeDefined()
+  })
+
+  it('ends the goal for now, with Go again there', async () => {
+    const user = userEvent.setup()
+    const slipped = await card()
+
+    await user.click(within(slipped).getByRole('button', { name: 'End it for now' }))
+
+    expect(await screen.findByRole('button', { name: 'Go again' })).toBeDefined()
+    expect(screen.queryByRole('region', { name: 'This one slipped' })).toBeNull()
+  })
+
+  it('keeps the card, with the message, when the push back fails', async () => {
+    vi.mocked(updateGoal).mockRejectedValueOnce(new Error('offline'))
+    const user = userEvent.setup()
+    const slipped = await card()
+
+    await user.click(within(slipped).getByRole('button', { name: 'Push it back' }))
+    const sheet = screen.getByRole('dialog', { name: 'Push it back' })
+    fireEvent.change(within(sheet).getByLabelText('New deadline'), { target: { value: '2026-11-20' } })
+    await user.click(within(sheet).getByRole('button', { name: 'Save' }))
+
+    expect((await screen.findByRole('status')).textContent).toBe("Couldn't save that. Try again.")
+    expect(screen.getByRole('region', { name: 'This one slipped' })).toBeDefined()
+  })
+
+  it('shows no card on a paused goal past its deadline', async () => {
+    await pauseGoal('goal-look-good')
+    renderGoal('goal-look-good')
+
+    expect(await screen.findByRole('button', { name: 'Resume' })).toBeDefined()
+    expect(screen.queryByRole('region', { name: 'This one slipped' })).toBeNull()
   })
 })
 

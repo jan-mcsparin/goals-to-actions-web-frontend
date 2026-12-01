@@ -274,7 +274,7 @@
   overflow-wrap: anywhere;
 }
 
-/* Calm, not an alert: a quiet card in the page's own colours. */
+/* Calm, not an alert: a quiet card in the page's own colours. Not yet and This one slipped share it. */
 .goal-not-yet {
   display: flex;
   flex-direction: column;
