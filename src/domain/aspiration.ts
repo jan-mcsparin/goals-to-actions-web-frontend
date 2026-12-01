@@ -5,6 +5,7 @@
 import { fromLocalDay, mondayOfDay } from '../api/dates.ts'
 import type { Aspiration, AspirationDetail, Goal, ListedGoal, RecurringItem } from '../api/types.ts'
 import { goalProgress, weekCount } from './aspirations.ts'
+import { progressLine, targetLine } from './targets.ts'
 import { dayLabel } from './goalDetail.ts'
 import { daysLeft, daysLeftLabel } from './week.ts'
 import { repeatText } from './recurring.ts'
@@ -167,9 +168,9 @@ function goalCard(goal: ListedGoal, detail: AspirationDetail): GoalCard {
 function weekLineFor(goal: Goal, detail: AspirationDetail): string | undefined {
   if (goal.type !== 'building' || goal.status !== 'active') return undefined
   const week = detail.weekGoals.find((candidate) => candidate.id === goal.id)
-  if (!week && goal.weeklyTarget) return `From next week: ${goal.weeklyTarget.sessions} ${goal.weeklyTarget.unit}`
+  if (!week && goal.weeklyTarget) return `From next week: ${targetLine(goal.weeklyTarget)}`
   if (!week) return 'No weekly target yet'
-  return `This week: ${week.progress.done} of ${week.weeklyTarget.sessions} ${week.weeklyTarget.unit}`
+  return `This week: ${progressLine(week.progress, week.weeklyTarget)}`
 }
 
 function recurringRow(item: RecurringItem, paused: boolean): RecurringRow {

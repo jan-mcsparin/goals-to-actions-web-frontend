@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { countTarget, GOAL_DEFAULTS, listed, type MilestoneFor, type TargetFor, weekGoal, withTargets } from '../test/goals.ts'
+import { amountTarget, amountWeekGoal, countTarget, GOAL_DEFAULTS, listed, type MilestoneFor, type TargetFor, weekGoal, withTargets } from '../test/goals.ts'
 import type {
   Aspiration,
   AspirationDetail,
@@ -154,6 +154,18 @@ describe('aspirationPage, active', () => {
     })
 
     expect(page.goals[0].weekLine).toBe('This week: 1 of 3 lifting sessions')
+  })
+
+  it("reads an amount goal's week as the total logged, and its next-week target over its sessions (#32)", () => {
+    const onWeek = activePage({
+      goals: [goal('run')],
+      weeklyTargets: [amountTarget('run', 25, 4)],
+      weekGoals: [amountWeekGoal('run', 'fit', 14, 25, 4)],
+    })
+    const nextWeek = activePage({ goals: [goal('run')], weeklyTargets: [amountTarget('run', 25, 4)] })
+
+    expect(onWeek.goals[0].weekLine).toBe('This week: 14 of 25 miles')
+    expect(nextWeek.goals[0].weekLine).toBe('From next week: 25 miles over 4 sessions')
   })
 
   // A goal made once next week is open gets a target that starts next week, so this week's

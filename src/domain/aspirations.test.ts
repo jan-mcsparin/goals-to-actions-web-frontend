@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { countTarget, GOAL_DEFAULTS, listed, type MilestoneFor, type TargetFor, weekGoal, withTargets } from '../test/goals.ts'
+import { amountWeekGoal, countTarget, GOAL_DEFAULTS, listed, type MilestoneFor, type TargetFor, weekGoal, withTargets } from '../test/goals.ts'
 import type {
   Aspiration,
   AspirationsOverview,
@@ -181,6 +181,18 @@ describe('weekCount', () => {
     const count = weekCount('fit', { weekGoals: [weekGoal('strong', 'fit', 0, 3), weekGoal('endurance', 'fit', 4, 2)] })
 
     expect(count?.label).toBe('2 of 5 this week')
+  })
+
+  it("counts an amount goal as its sessions times the share logged, rounded down (#32)", () => {
+    const count = weekCount('fit', { weekGoals: [weekGoal('strong', 'fit', 1, 3), amountWeekGoal('run', 'fit', 14, 25, 4)] })
+
+    expect(count).toEqual({ done: 3, total: 7, label: '3 of 7 this week' })
+  })
+
+  it('caps an amount goal at its sessions', () => {
+    const count = weekCount('fit', { weekGoals: [amountWeekGoal('run', 'fit', 40, 25, 4)] })
+
+    expect(count?.label).toBe('4 of 4 this week')
   })
 
   it("leaves out other aspirations' goals and goals under none", () => {

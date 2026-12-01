@@ -18,6 +18,10 @@ export function countTarget(goalId: string, sessions: number, unit = 'sessions')
   return { goalId, kind: 'count', sessions, amount: null, unit, effectiveFrom: '2026-10-05' }
 }
 
+export function amountTarget(goalId: string, amount: number, sessions: number, unit = 'miles'): TargetFor {
+  return { goalId, kind: 'amount', sessions, amount, unit, effectiveFrom: '2026-10-05' }
+}
+
 // Each goal with the target given for it, if any.
 export function withTargets(goals: Goal[], targets: TargetFor[] = []): Goal[] {
   return goals.map((goal) => {
@@ -48,4 +52,10 @@ export function weekGoal(goalId: string, aspirationId: string | null, done: numb
   const { goalId: _goalId, ...weeklyTarget } = countTarget(goalId, sessions, unit)
   const aspiration = aspirationId === null ? null : { id: aspirationId, name: aspirationId, position: 1 }
   return { id: goalId, label: goalId, aspiration, weeklyTarget, progress: { done, of: sessions } }
+}
+
+// An amount goal on the week read: the total logged out of its amount, over its sessions.
+export function amountWeekGoal(goalId: string, aspirationId: string | null, logged: number, amount: number, sessions: number): WeekGoal {
+  const { goalId: _goalId, ...weeklyTarget } = amountTarget(goalId, amount, sessions)
+  return { ...weekGoal(goalId, aspirationId, 0, sessions), weeklyTarget, progress: { done: logged, of: amount } }
 }
