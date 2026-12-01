@@ -494,6 +494,12 @@ describe('recurringInput', () => {
       startsOn: WEDNESDAY,
     })
   })
+
+  it('sends the goal it came from, when kept going from a reached goal', () => {
+    const draft = { ...emptyRecurringDraft('asp-fit'), name: 'Be strong', fromGoalId: 'goal-strong' }
+
+    expect(recurringInput(draft, WEDNESDAY)).toMatchObject({ name: 'Be strong', aspirationId: 'asp-fit', fromGoalId: 'goal-strong' })
+  })
 })
 
 describe('editing a recurring item', () => {

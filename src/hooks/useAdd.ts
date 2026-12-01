@@ -46,8 +46,15 @@ const ASPIRATIONS_FAILED = "Couldn't load your aspirations. Try again in a momen
 export type AddTab = 'task' | 'goal' | 'aspiration' | 'recurring'
 
 // What the screen the sheet was opened over decides, and, from an
-// aspiration's page, the tab to open on with that aspiration selected.
-export type AddOrigin = { placement: Placement; tab?: AddTab; aspirationId?: string }
+// aspiration's page, the tab to open on with that aspiration selected. A
+// reached goal kept going starts the Recurring form with its label as the name
+// and remembers the goal.
+export type AddOrigin = {
+  placement: Placement
+  tab?: AddTab
+  aspirationId?: string
+  recurring?: { name: string; fromGoalId: string }
+}
 
 // Only the Today screen starts a task on today; an opened day doesn't, even
 // when it's today.
@@ -97,7 +104,7 @@ export function useAdd(origin: AddOrigin, today: string, { onSaved, onChanged }:
   const [goal, setGoal] = useState(() => ({ ...emptyGoalDraft(), aspirationId: origin.aspirationId ?? '' }))
   const [aspiration, setAspiration] = useState<AspirationDraft>(EMPTY_ASPIRATION)
   const [savedAspiration, setSavedAspiration] = useState<Choice>()
-  const [recurring, setRecurring] = useState(() => emptyRecurringDraft(origin.aspirationId))
+  const [recurring, setRecurring] = useState(() => ({ ...emptyRecurringDraft(origin.aspirationId), ...origin.recurring }))
   const [goals, setGoals] = useState<Choice[]>([])
   const [aspirations, setAspirations] = useState<Choice[]>([])
   const [choicesFailed, setChoicesFailed] = useState(false)
