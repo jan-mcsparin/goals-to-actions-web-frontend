@@ -71,7 +71,7 @@ describe('Week', () => {
     expect(within(progress).getByText('1 of 3')).toBeDefined()
     expect(within(progress).getByRole('progressbar', { name: 'Be strong · Be fit' })).toBeDefined()
     expect(within(progress).getByText('Have endurance · Be fit')).toBeDefined()
-    expect(within(progress).getByText('1 of 2')).toBeDefined()
+    expect(within(progress).getByText('3.1 of 10 miles')).toBeDefined()
     expect(within(progress).getAllByText('5 days left · 1 more to plan')).toHaveLength(2)
   })
 

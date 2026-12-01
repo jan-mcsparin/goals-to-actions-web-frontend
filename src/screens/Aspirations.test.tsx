@@ -87,9 +87,9 @@ describe('Aspirations', () => {
     expect(
       within(card).getByText('So I can keep skiing, biking and playing hockey at a high level for decades.'),
     ).toBeDefined()
-    expect(within(card).getByText('2 of 5 this week')).toBeDefined()
+    expect(within(card).getByText('1 of 5 this week')).toBeDefined()
     const bar = within(card).getByRole('progressbar', { name: 'Be fit, this week' }) as HTMLProgressElement
-    expect([bar.value, bar.max]).toEqual([2, 5])
+    expect([bar.value, bar.max]).toEqual([1, 5])
     expect(goalRows(card)).toEqual([
       ['Be strong', 'Milestone 1 of 6'],
       ['Have endurance', 'Milestone 2 of 4'],

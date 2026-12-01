@@ -7,7 +7,7 @@
 - [x] 4. Logging a value
 - [x] 5. Week reads amounts
 - [x] 6. The This week bars
-- [ ] 6b. The endurance seed
+- [x] 6b. The endurance seed
 - [ ] Checkpoint: tests, lint, build
 - [ ] 7. Docs
 - [ ] 8. The check

@@ -486,7 +486,7 @@ describe('getWeek', () => {
 
     expect(goals.map(({ id, progress }) => [id, progress])).toEqual([
       ['goal-strong', { done: 1, of: 3 }],
-      ['goal-endurance', { done: 1, of: 2 }],
+      ['goal-endurance', { done: 3.1, of: 10 }],
     ])
   })
 
@@ -574,7 +574,7 @@ describe('getWeek', () => {
       unit: 'lifting sessions',
       effectiveFrom: '2026-10-05',
     })
-    expect(goals.find((goal) => goal.id === 'goal-endurance')?.weeklyTarget).toMatchObject({ sessions: 2, unit: 'runs' })
+    expect(goals.find((goal) => goal.id === 'goal-endurance')?.weeklyTarget).toMatchObject({ kind: 'amount', sessions: 2, amount: 10, unit: 'miles' })
   })
 
   it('reflects changes made through the other functions', async () => {
