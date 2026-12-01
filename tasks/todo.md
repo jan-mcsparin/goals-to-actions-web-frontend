@@ -5,7 +5,7 @@
 - [x] 3. Choosing count or amount
 - [x] Checkpoint: tests, lint, build
 - [x] 4. Logging a value
-- [ ] 5. Week reads amounts
+- [x] 5. Week reads amounts
 - [ ] 6. The This week bars
 - [ ] 6b. The endurance seed
 - [ ] Checkpoint: tests, lint, build

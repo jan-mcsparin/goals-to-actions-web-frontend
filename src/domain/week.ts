@@ -2,6 +2,7 @@
 // per goal, a line per day, and which days a bank task can go on.
 import { addDays, fromLocalDay, toLocalDay, weekAfter } from '../api/dates.ts'
 import type { DayCounts, Task, Week, WeekCounts, WeekGoal } from '../api/types.ts'
+import { progressLine } from './targets.ts'
 import { inDayOrder, timeLabel } from './today.ts'
 import { isDone, isOnDay, isPlanned } from './tasks'
 
@@ -17,6 +18,8 @@ export type ProgressRow = {
   title: string
   done: number
   target: number
+  // "1 of 3", or for an amount target "14 of 25 miles".
+  count: string
   pacing: string
 }
 
@@ -39,8 +42,18 @@ export type PickableDay = { date: string; label: string }
 // Never a warning: behind is only ever "N more to plan".
 export function pacingLine({ done, plannedAhead, target, daysLeft }: Pacing): string {
   if (done >= target) return 'Done for the week'
+  return aheadLine(daysLeft, target - done - plannedAhead)
+}
+
+// An amount target is done by its total, but what's left to plan is sessions: those are what
+// go on days (#32). Every session done with the total short reads as on pace, never as behind.
+function amountPacingLine(reached: boolean, sessions: Pacing): string {
+  if (reached) return 'Done for the week'
+  return aheadLine(sessions.daysLeft, sessions.target - sessions.done - sessions.plannedAhead)
+}
+
+function aheadLine(daysLeft: number, toPlan: number): string {
   const days = daysLeftLabel(daysLeft)
-  const toPlan = target - done - plannedAhead
   return toPlan <= 0 ? `${days} · on pace` : `${days} · ${toPlan} more to plan`
 }
 
@@ -57,14 +70,18 @@ export function daysLeftLabel(count: number): string {
 export function weekProgress(plan: Week, today: string): ProgressRow[] {
   const left = daysLeft(plan.week, today)
   return byPriority(plan.goals).map((goal) => {
-    const plannedAhead = plan.tasks.filter((task) => task.goalId === goal.id && isPlannedOnOrAfter(task, today)).length
-    const pacing = { done: goal.progress.done, plannedAhead, target: goal.progress.of, daysLeft: left }
+    const goalTasks = plan.tasks.filter((task) => task.goalId === goal.id)
+    const plannedAhead = goalTasks.filter((task) => isPlannedOnOrAfter(task, today)).length
+    const { done, of } = goal.progress
+    const isAmount = goal.weeklyTarget.kind === 'amount'
+    const sessions = { done: goalTasks.filter(isDone).length, plannedAhead, target: goal.weeklyTarget.sessions, daysLeft: left }
     return {
       goalId: goal.id,
       title: goal.aspiration ? `${goal.label} · ${goal.aspiration.name}` : goal.label,
-      done: pacing.done,
-      target: pacing.target,
-      pacing: pacingLine(pacing),
+      done,
+      target: of,
+      count: progressLine(goal.progress, isAmount ? goal.weeklyTarget : undefined),
+      pacing: isAmount ? amountPacingLine(done >= of, sessions) : pacingLine({ done, plannedAhead, target: of, daysLeft: left }),
     }
   })
 }

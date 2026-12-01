@@ -66,13 +66,39 @@ describe('weekProgress', () => {
     )
 
     expect(weekProgress(plan, WEDNESDAY)).toEqual([
-      { goalId: 'goal-strong', title: 'Be strong · Be fit', done: 1, target: 3, pacing: '5 days left · 1 more to plan' },
+      { goalId: 'goal-strong', title: 'Be strong · Be fit', done: 1, target: 3, count: '1 of 3', pacing: '5 days left · 1 more to plan' },
     ])
+  })
+
+  describe('an amount goal (#32)', () => {
+    const miles = { kind: 'amount', sessions: 4, amount: 25, unit: 'miles', effectiveFrom: MONDAY } as const
+    const running = (done: number): WeekGoal => ({ ...weekGoal('goal-run', 'Run far', fit), weeklyTarget: miles, progress: { done, of: 25 } })
+    const run = (title: string, day: string | undefined, fields: Partial<Task> = {}) => task(title, day, { goalId: 'goal-run', ...fields })
+
+    it('reads the total logged with its unit, and paces by sessions', () => {
+      const plan = week([run('Mon', MONDAY, { state: 'done' }), run('Thu', '2026-11-12'), run('Bank', undefined)], [running(14)])
+
+      expect(weekProgress(plan, WEDNESDAY)).toEqual([
+        { goalId: 'goal-run', title: 'Run far · Be fit', done: 14, target: 25, count: '14 of 25 miles', pacing: '5 days left · 2 more to plan' },
+      ])
+    })
+
+    it('is done for the week once the total is reached, with sessions left', () => {
+      const plan = week([run('Mon', MONDAY, { state: 'done' }), run('Thu', '2026-11-12')], [running(26)])
+
+      expect(weekProgress(plan, WEDNESDAY)[0].pacing).toBe('Done for the week')
+    })
+
+    it('is not done when every session is but the total isn’t', () => {
+      const plan = week(['a', 'b', 'c', 'd'].map((id) => run(id, MONDAY, { state: 'done' })), [running(20)])
+
+      expect(weekProgress(plan, WEDNESDAY)[0].pacing).toBe('5 days left · on pace')
+    })
   })
 
   it('shows a goal with a target even when it has no tasks this week', () => {
     expect(weekProgress(week([]), WEDNESDAY)).toEqual([
-      { goalId: 'goal-strong', title: 'Be strong · Be fit', done: 0, target: 3, pacing: '5 days left · 3 more to plan' },
+      { goalId: 'goal-strong', title: 'Be strong · Be fit', done: 0, target: 3, count: '0 of 3', pacing: '5 days left · 3 more to plan' },
     ])
   })
 
