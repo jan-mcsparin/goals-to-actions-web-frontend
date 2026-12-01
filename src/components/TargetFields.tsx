@@ -1,7 +1,8 @@
 import { useId } from 'react'
 import type { TargetDraft, TargetKind } from '../domain/goalDetail.ts'
 import { MOST_UNIT_LENGTH } from '../domain/targets.ts'
-import './AddSheet.css'
+import './segments.css'
+import './TargetFields.css'
 
 type TargetFieldsProps = {
   draft: TargetDraft
