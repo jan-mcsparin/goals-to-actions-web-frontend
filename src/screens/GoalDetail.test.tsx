@@ -730,6 +730,19 @@ describe('GoalDetail, a slipped deadline (spec 036)', () => {
     expect(vi.mocked(updateGoal).mock.calls[0]).toMatchObject(['goal-look-good', { deadline: '2026-11-20' }])
   })
 
+  it('won’t save a deadline typed in the past, which would leave the goal slipped', async () => {
+    const user = userEvent.setup()
+    const slipped = await card()
+
+    await user.click(within(slipped).getByRole('button', { name: 'Push it back' }))
+    const sheet = screen.getByRole('dialog', { name: 'Push it back' })
+    fireEvent.change(within(sheet).getByLabelText('New deadline'), { target: { value: '2026-11-10' } })
+
+    expect(within(sheet).getByRole('button', { name: 'Save' })).toHaveProperty('disabled', true)
+    fireEvent.submit(within(sheet).getByLabelText('New deadline').closest('form')!)
+    expect(updateGoal).not.toHaveBeenCalled()
+  })
+
   it('cancels a push back with nothing sent', async () => {
     const user = userEvent.setup()
     const slipped = await card()
