@@ -450,6 +450,21 @@ describe('goalPage reached and ended', () => {
     expect(lastYear).not.toHaveProperty('whatsNext')
   })
 
+  it('offers to keep a building goal’s practice going, under its aspiration if it has one', () => {
+    const page = goalPage(detail({ goal: goal({ status: 'reached', endedOn: '2026-11-10' }) }), TODAY)
+
+    expect(page).toMatchObject({ keepGoing: { name: 'Be strong', fromGoalId: 'strong', aspirationId: 'fit' } })
+    const noAspiration = goalPage(detail({ goal: goal({ status: 'reached', endedOn: '2026-11-10' }), aspiration: undefined }), TODAY)
+    expect(noAspiration).toMatchObject({ keepGoing: { name: 'Be strong', fromGoalId: 'strong' } })
+    expect((noAspiration as ReachedPage).keepGoing).not.toHaveProperty('aspirationId')
+  })
+
+  it.each(['quitting', 'oneOff'] as const)('offers no recurring item for a reached %s goal', (type) => {
+    const page = goalPage(detail({ goal: goal({ type, status: 'reached', endedOn: '2026-11-10' }) }), TODAY)
+
+    expect(page).not.toHaveProperty('keepGoing')
+  })
+
   it('reads Not yet with what was achieved when ended', () => {
     const page = goalPage(detail({ goal: goal({ status: 'ended', endedOn: '2026-11-10' }) }), TODAY)
 

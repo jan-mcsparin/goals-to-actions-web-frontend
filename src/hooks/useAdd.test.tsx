@@ -429,3 +429,34 @@ describe('useAdd on the Aspiration tab', () => {
     expect(result.current.aspiration.name).toBe('Be generous')
   })
 })
+
+describe('useAdd opened to keep a reached goal going', () => {
+  const opening = { tab: 'recurring', aspirationId: 'asp-fit', recurring: { name: 'Be strong', fromGoalId: 'goal-strong' } } as const
+
+  it("starts on the Recurring tab with the goal's label and aspiration, both editable", () => {
+    const { result } = renderAdd('inBank', opening)
+
+    expect(result.current.tab).toBe('recurring')
+    expect(result.current.recurring).toMatchObject({ name: 'Be strong', aspirationId: 'asp-fit' })
+    act(() => result.current.editRecurring({ name: 'Lift', aspirationId: '' }))
+    expect(result.current.recurring).toMatchObject({ name: 'Lift', aspirationId: '' })
+  })
+
+  it('selects no aspiration once the goal’s aspiration is retired, since a new item can’t go under it', async () => {
+    const fit = store.aspirations.find((row) => row.id === 'asp-fit')!
+    Object.assign(fit, { status: 'retired', retiredOn: '2026-11-10' })
+    const { result } = renderAdd('inBank', opening)
+
+    await waitFor(() => expect(result.current.aspirations.length).toBeGreaterThan(0))
+    expect(result.current.recurring).toMatchObject({ name: 'Be strong', aspirationId: '' })
+  })
+
+  it('saves an item that remembers the goal it came from', async () => {
+    const { result, onSaved } = renderAdd('inBank', opening)
+
+    await act(async () => result.current.save())
+
+    expect(onSaved).toHaveBeenCalled()
+    expect(store.recurringItems.find((item) => item.name === 'Be strong')?.fromGoalId).toBe('goal-strong')
+  })
+})

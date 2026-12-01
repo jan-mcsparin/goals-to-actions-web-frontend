@@ -256,11 +256,26 @@ export function recurringReady(draft: { name: string }): boolean {
 }
 
 // Both pickers keep their choice, so switching between Fixed day and Flexible
-// loses nothing. An empty aspirationId means Keep life running.
-export type RecurringDraft = { name: string; fixedDay: boolean; fixed: string; flexible: string; aspirationId: string }
+// loses nothing. An empty aspirationId means Keep life running. fromGoalId is set
+// when a reached goal's practice is kept going, and isn't shown.
+export type RecurringDraft = {
+  name: string
+  fixedDay: boolean
+  fixed: string
+  flexible: string
+  aspirationId: string
+  fromGoalId?: string
+}
 
 export function emptyRecurringDraft(aspirationId = ''): RecurringDraft {
   return { name: '', fixedDay: true, fixed: WEEKDAY_OPTIONS[0].value, flexible: FLEXIBLE_OPTIONS[0].value, aspirationId }
+}
+
+// An aspiration the picker doesn't offer, such as a reached goal's that has since been
+// retired, can't take a new item, so the form selects none.
+export function withOfferedAspiration(draft: RecurringDraft, offered: Choice[]): RecurringDraft {
+  const isOffered = draft.aspirationId === '' || offered.some((choice) => choice.id === draft.aspirationId)
+  return isOffered ? draft : { ...draft, aspirationId: '' }
 }
 
 // It can be due from today: the plan places it on its first day from here.
@@ -270,6 +285,7 @@ export function recurringInput(draft: RecurringDraft, today: string): NewRecurri
     aspirationId: draft.aspirationId || null,
     schedule: scheduleOf(draft.fixedDay ? draft.fixed : draft.flexible),
     startsOn: today,
+    ...(draft.fromGoalId && { fromGoalId: draft.fromGoalId }),
   }
 }
 

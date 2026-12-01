@@ -46,6 +46,7 @@ function renderGoal(goalId = 'goal-strong', from: GoalOrigin = { screen: 'aspira
   const onBack = vi.fn()
   const onOpenAspiration = vi.fn()
   const onNotFound = vi.fn()
+  const onKeepGoing = vi.fn()
   const view = render(
     <GoalDetail
       goalId={goalId}
@@ -54,9 +55,10 @@ function renderGoal(goalId = 'goal-strong', from: GoalOrigin = { screen: 'aspira
       onBack={onBack}
       onOpenAspiration={onOpenAspiration}
       onNotFound={onNotFound}
+      onKeepGoing={onKeepGoing}
     />,
   )
-  return { ...view, onBack, onOpenAspiration, onNotFound }
+  return { ...view, onBack, onOpenAspiration, onNotFound, onKeepGoing }
 }
 
 async function timeline() {
@@ -215,6 +217,22 @@ describe('GoalDetail, reached', () => {
     expect(screen.getByText('What’s next for Be fit?')).toBeDefined()
     expect(screen.queryByRole('region', { name: 'Next check-in' })).toBeNull()
     expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  it('offers to keep it going as a recurring item, named for the goal under its aspiration', async () => {
+    const user = userEvent.setup()
+    const { onKeepGoing } = renderGoal('goal-5k')
+
+    await user.click(await screen.findByRole('button', { name: 'Keep it going' }))
+
+    expect(onKeepGoing).toHaveBeenCalledWith({ name: 'Run a 5k', fromGoalId: 'goal-5k', aspirationId: 'asp-fit' })
+  })
+
+  it('offers nothing to keep going while the goal is current', async () => {
+    renderGoal()
+
+    await screen.findByRole('region', { name: 'Weekly target' })
+    expect(screen.queryByRole('button', { name: 'Keep it going' })).toBeNull()
   })
 })
 

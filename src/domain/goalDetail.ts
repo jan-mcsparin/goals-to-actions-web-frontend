@@ -115,10 +115,15 @@ export type CurrentPage = PageBase & {
   achievement: string
 }
 
+// A reached building goal's practice can be kept going as a recurring item: named for the goal,
+// under its aspiration, remembering the goal. Quitting and one-off goals have no practice to repeat.
+export type KeepGoing = { name: string; fromGoalId: string; aspirationId?: string }
+
 export type ReachedPage = PageBase & {
   kind: 'reached'
   reachedLine: string
   whatsNext?: string
+  keepGoing?: KeepGoing
 }
 
 export type EndedPage = PageBase & {
@@ -144,6 +149,9 @@ export function goalPage(detail: GoalDetail, today: string): GoalPage {
       ...base,
       reachedLine: `Reached ${dayLabel(goal.endedOn, today)}`,
       ...(detail.aspiration && { whatsNext: `What’s next for ${detail.aspiration.name}?` }),
+      ...(goal.type === 'building' && {
+        keepGoing: { name: goal.label, fromGoalId: goal.id, ...(detail.aspiration && { aspirationId: detail.aspiration.id }) },
+      }),
     }
   }
 

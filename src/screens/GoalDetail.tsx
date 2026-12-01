@@ -21,6 +21,7 @@ import {
   shownRowKey,
   type CurrentPage,
   type GoalPage,
+  type KeepGoing,
   type MilestoneRow,
   type NotYetCard,
   type RecordSection,
@@ -45,6 +46,8 @@ type GoalDetailProps = {
   onBack: () => void
   onOpenAspiration: (aspirationId: string) => void
   onNotFound: () => void
+  // A reached goal's practice kept going: the Add sheet's Recurring form, filled in.
+  onKeepGoing: (keepGoing: KeepGoing) => void
 }
 
 // One sheet at a time, and only from a tap.
@@ -53,7 +56,7 @@ type OpenSheet = 'target' | 'milestone' | 'milestoneActions' | 'checkIn' | 'move
 // What a check-in is for: a milestone, or the goal itself (no milestoneId).
 type CheckInTarget = { milestoneId?: string; measurableLine: string }
 
-export function GoalDetail({ goalId, from, today, onBack, onOpenAspiration, onNotFound }: GoalDetailProps) {
+export function GoalDetail({ goalId, from, today, onBack, onOpenAspiration, onNotFound, onKeepGoing }: GoalDetailProps) {
   const goal = useGoal(goalId, from, today)
   const { page, backTo, timeline, message, clearMessage, notFound, expand, collapse } = goal
   // With nothing loaded, the message is all there is, so it stays.
@@ -132,7 +135,7 @@ export function GoalDetail({ goalId, from, today, onBack, onOpenAspiration, onNo
           {page.kind === 'current' && page.slipped && (
             <SlippedSection card={page.slipped} onPushBack={() => setSheet('pushBack')} onEnd={() => void goal.end('ended')} />
           )}
-          <Outcome page={page} onGoAgain={goal.resume} />
+          <Outcome page={page} onGoAgain={goal.resume} onKeepGoing={onKeepGoing} />
           {page.started && (
             <div className="goal-started">
               <p>{page.started.startedAt}</p>
@@ -345,16 +348,27 @@ function QuitRecordSection({ record, onOpenDay }: { record: RecordSection; onOpe
 }
 
 // Both outcomes can be undone: Go again after ending for now, and Reopen
-// after reaching a goal by mistake. Each makes it active as it was.
-function Outcome({ page, onGoAgain }: { page: GoalPage; onGoAgain: () => void }) {
+// after reaching a goal by mistake. Each makes it active as it was. A reached
+// building goal also offers to keep its practice going as a recurring item.
+type OutcomeProps = { page: GoalPage; onGoAgain: () => void; onKeepGoing: (keepGoing: KeepGoing) => void }
+
+function Outcome({ page, onGoAgain, onKeepGoing }: OutcomeProps) {
   if (page.kind === 'reached') {
+    const { keepGoing } = page
     return (
       <div className="goal-outcome">
         <p className="goal-outcome-line">{page.reachedLine}</p>
         {page.whatsNext && <p className="goal-note">{page.whatsNext}</p>}
-        <button type="button" className="goal-action goal-action-quiet" onClick={onGoAgain}>
-          Reopen
-        </button>
+        <div className="goal-actions">
+          {keepGoing && (
+            <button type="button" className="goal-action" onClick={() => onKeepGoing(keepGoing)}>
+              Keep it going
+            </button>
+          )}
+          <button type="button" className="goal-action goal-action-quiet" onClick={onGoAgain}>
+            Reopen
+          </button>
+        </div>
       </div>
     )
   }

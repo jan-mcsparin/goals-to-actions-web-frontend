@@ -690,6 +690,23 @@ describe('the Add sheet', () => {
     expect(await screen.findByText(/recurring: .*Foam roll/)).toBeDefined()
   })
 
+  it("keeps a reached goal's practice going as a recurring item that remembers the goal", async () => {
+    localStorage.setItem('gta.screen', JSON.stringify({ screen: 'goal', goalId: 'goal-5k', from: { screen: 'aspiration', aspirationId: 'asp-fit' } }))
+    const user = userEvent.setup()
+    render(<App />)
+
+    await user.click(await screen.findByRole('button', { name: 'Keep it going' }))
+    expect(screen.getByRole('button', { name: 'Recurring' }).getAttribute('aria-pressed')).toBe('true')
+    expect(screen.getByRole('textbox', { name: 'Name' })).toHaveProperty('value', 'Run a 5k')
+    await screen.findByRole('option', { name: 'Be fit' })
+    expect(screen.getByRole('combobox', { name: 'Under an aspiration (optional)' })).toHaveProperty('value', 'asp-fit')
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+
+    expect(await screen.findByText("Added. It will show up in the plan when it's next due.")).toBeDefined()
+    expect(screen.getByText('Reached Oct 10')).toBeDefined()
+    expect(store.recurringItems.find((item) => item.name === 'Run a 5k')?.fromGoalId).toBe('goal-5k')
+  })
+
   it('adds a recurring item with no aspiration to Keep life running', async () => {
     localStorage.setItem('gta.screen', JSON.stringify({ screen: 'upkeep' }))
     const user = userEvent.setup()
