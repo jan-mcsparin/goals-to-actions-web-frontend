@@ -6,6 +6,6 @@
 - [x] 3. The hook
 - [x] 4. The sheet and the card
 - [x] Checkpoint: tests, lint, build
-- [ ] 5. Docs
+- [x] 5. Docs
 - [ ] 6. The check
 - [ ] Review, then the PR

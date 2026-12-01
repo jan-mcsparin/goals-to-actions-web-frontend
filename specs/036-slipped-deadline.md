@@ -1,6 +1,6 @@
 # Spec: "This one slipped" when a deadline passes
 
-Status: approved 2026-11-30, decisions 1 to 4 agreed with Jan as recommended. Plan in `tasks/plan.md`. Issue: [#36](https://github.com/jan-mcsparin/goals-to-actions-web-frontend/issues/36). Front end only: the API already sends `Goal.slipped` and takes a new deadline through `PATCH /api/goals/{id}` (`GoalEdit`).
+Status: built 2026-11-30, decisions 1 to 4 agreed with Jan as recommended. Plan in `tasks/plan.md`. Issue: [#36](https://github.com/jan-mcsparin/goals-to-actions-web-frontend/issues/36). Front end only: the API already sends `Goal.slipped` and takes a new deadline through `PATCH /api/goals/{id}` (`GoalEdit`).
 
 ## Objective
 
@@ -85,13 +85,22 @@ function slippedCard({ goal }: GoalDetail): SlippedCard | undefined {
 
 ## Success criteria
 
-- [ ] An active goal whose deadline is in the past shows **This one slipped** first on its page, with the deadline's date, **Push it back** and **End it for now**.
-- [ ] Push it back sets a new deadline from today on, and the card goes.
-- [ ] End it for now ends the goal exactly as End goal → End it for now does, with Go again on the ended page.
-- [ ] No card on a paused, reached or ended goal, or one whose deadline is today, later or unset.
-- [ ] No "missed" wording and no other choice anywhere.
-- [ ] Mock, tests and `../docs/screens/README.md` updated; tests, lint and build pass.
+- [x] An active goal whose deadline is in the past shows **This one slipped** first on its page, with the deadline's date, **Push it back** and **End it for now**.
+- [x] Push it back sets a new deadline from today on, and the card goes.
+- [x] End it for now ends the goal exactly as End goal → End it for now does, with Go again on the ended page.
+- [x] No card on a paused, reached or ended goal, or one whose deadline is today, later or unset.
+- [x] No "missed" wording and no other choice anywhere.
+- [x] Mock, tests and `../docs/screens/README.md` updated; tests, lint and build pass.
 
 ## Open questions
 
 None.
+
+## As built
+
+- **`updateGoal(goalId, edit)`** in `client.ts` and `realGoals.ts` (`PATCH /goals/{id}`), with `GoalEdit` named in `types.ts`. The mock refuses a deadline before the start or a milestone's date, and sets the other fields as sent.
+- **The page model:** `CurrentPage.slipped` (`SlippedCard`, its `line`) only when the API's `goal.slipped` is true; the phone compares no dates. The day reads with its weekday ("Fri, Nov 6").
+- **`useGoal.pushBack(deadline)`** sends the goal whole (label, line, baseline, aspiration, the new deadline) through `saveThenReload`, as End goal does; End it for now is `end('ended')`.
+- **The card** (`SlippedSection` in `GoalDetail.tsx`) renders first, before Started and the timeline or steps, with the Not yet card's styles. **`PushBackSheet`**: New deadline (empty, from today on), Cancel / Save, Save disabled until there's a date. Its behavior is tested through `GoalDetail.test.tsx`, as `StepSheet`'s is, rather than in a file of its own.
+- **Mock:** `goal-look-good` has a deadline of the Friday before this week, so the click-through shows the card. No other test moved.
+

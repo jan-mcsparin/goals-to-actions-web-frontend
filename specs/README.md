@@ -89,6 +89,12 @@ Order: 079 → 080 and 082 → 081 → 083.
 |---|---|---|---|---|
 | `one-off-steps` | [031](031-one-off-steps.md) | #31 | A one-off goal's page lists its steps (its tasks): ticked there or on Today, added with an optional due date, a waiting one put on a day (done) | #30; API #60 |
 
+### This one slipped (drafted 2026-11-30)
+
+| Module id | Spec | Issue | Responsibility | Depends on |
+|---|---|---|---|---|
+| `slipped-deadline` | [036](036-slipped-deadline.md) | #36 | An active goal past its deadline asks first on its page: push it back to a day from today on, or end it for now (done) | API's `Goal.slipped` and goal edit |
+
 ## Decisions shared by these specs
 
 Settled with Jan on 2026-11-10:
