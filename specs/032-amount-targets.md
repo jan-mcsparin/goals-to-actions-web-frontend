@@ -1,6 +1,6 @@
 # Spec: Amount targets alongside count targets
 
-Status: approved 2026-12-01, decisions 1 to 4 agreed with Jan as recommended, 5 to 8 as assumed. Plan in `tasks/plan.md`. Issue: [#32](https://github.com/jan-mcsparin/goals-to-actions-web-frontend/issues/32). Front end only: the API already takes and sends amount targets (`WeeklyTargetInput.kind`, `amount`, `unit`, `sessions`), takes a value with a check-off (`CheckOff.valueLogged`), and counts an amount goal's `progress` / `weekProgress` as the values logged out of the amount ([`api/specs/goals-targets.md`](../../api/specs/goals-targets.md), [`api/specs/tasks-week.md`](../../api/specs/tasks-week.md)).
+Status: built 2026-12-01, decisions 1 to 4 agreed with Jan as recommended, 5 to 8 as assumed. Plan in `tasks/plan.md`. Issue: [#32](https://github.com/jan-mcsparin/goals-to-actions-web-frontend/issues/32). Front end only: the API already takes and sends amount targets (`WeeklyTargetInput.kind`, `amount`, `unit`, `sessions`), takes a value with a check-off (`CheckOff.valueLogged`), and counts an amount goal's `progress` / `weekProgress` as the values logged out of the amount ([`api/specs/goals-targets.md`](../../api/specs/goals-targets.md), [`api/specs/tasks-week.md`](../../api/specs/tasks-week.md)).
 
 ## Objective
 
@@ -119,3 +119,13 @@ export function sessionsWorth({ done, of }: WeekProgress, sessions: number): num
 ## Open questions
 
 None beyond assumptions 5 to 8.
+
+## As built
+
+- **`domain/targets.ts`** holds the shared wording and numbers: `targetLine` ("25 miles over 4 sessions", "over 1 session"), `progressLine` ("14 of 25 miles"), `formatNumber` (two places at most, no trailing zeros), `sessionsWorth`, `parsedDecimal` / `parsedValue`, `unitLabel` ("Miles"), and `MOST_AMOUNT`.
+- **The draft:** `TargetDraft` is `{ kind, sessions, amount, unit }`; `parsedTarget` checks either kind, and a unit of at most 100 characters. **`TargetFields`** (new) renders Count · Amount as two native radios in the segmented row the task form's When uses, then How many and Unit, or Total, Unit and Sessions. The target sheet and the Goal form share it; on the form it sits in a fieldset named "Weekly target (optional)". The count's first field, labelled "Amount" before, is now "How many".
+- **The goal page:** the target line by kind, and "This week: …" under it from `GoalPage.weekProgress`. While the latest target waits for next week, the line goes without a unit ("This week: 2 of 3"), since this week's target may be another.
+- **Logging a value:** `dayOf` gives the day `amountUnits` from the week's `goals`; a done row under one of them carries `value` (`unit`, `logged`, `label`). The value button sits at the right of the row, where an open task's ⋯ menu is, rather than under the title, since the whole row is the checkbox. **`ValueSheet`** (new) has one decimal field, 0 to 1,000,000, empty for none. `useDay.logValue(taskId, value)` queues a `checkOff` with the task's own `completedAt` and `completedOn`; replay's `checkedOff` already writes `valueLogged`. On every day a task can be ticked, a past one included.
+- **Week:** `ProgressRow.count` is the line shown ("1 of 3", "14 of 25 miles"). An amount goal's pacing is done by the total, otherwise sessions to plan: the target's sessions less those done and planned ahead.
+- **The bars:** `weekCount` counts an amount goal with `sessionsWorth`. The aspiration card's week line uses `progressLine` for both kinds, so a count goal reads the week's `progress.of` (as Week does) rather than the target's sessions; they differ only in a short first week.
+- **Mock:** `progress` and `weekProgress` (goal page and list) by kind, filled for every active building goal with a target this week; an amount target's limits as the API's; `goal-endurance` gets 10 miles over 2 sessions from this week, and Monday's run 3.1 miles. The seed moved to after the screens read amounts (task 6b), so each commit stays green.
