@@ -316,6 +316,33 @@ describe('goalPage target', () => {
     expect(current(detail({ weeklyTarget: null })).target).toEqual({ kind: 'weekly', line: 'No weekly target yet', action: 'Set' })
   })
 
+  it('reads an amount target over its sessions', () => {
+    const miles = { kind: 'amount', sessions: 4, amount: 25, unit: 'miles', effectiveFrom: '2026-10-05' } as const
+
+    expect(current(detail({ weeklyTarget: miles })).target).toEqual({ kind: 'weekly', line: '25 miles over 4 sessions', action: 'Edit' })
+  })
+
+  it("adds this week's progress, by count or by amount", () => {
+    const miles = { kind: 'amount', sessions: 4, amount: 25, unit: 'miles', effectiveFrom: '2026-10-05' } as const
+
+    expect(current(detail({ weekProgress: { done: 2, of: 3 } })).target).toMatchObject({ week: 'This week: 2 of 3 lifting sessions' })
+    expect(current(detail({ weeklyTarget: miles, weekProgress: { done: 14, of: 25 } })).target).toMatchObject({
+      week: 'This week: 14 of 25 miles',
+    })
+  })
+
+  it('has no week line without progress this week', () => {
+    expect(current(detail()).target).not.toHaveProperty('week')
+  })
+
+  it("leaves the unit off while the latest target waits for next week: this week's is another", () => {
+    const fromNextWeek = { ...TARGET, unit: 'gym visits', effectiveFrom: '2026-11-16' }
+
+    expect(current(detail({ weeklyTarget: fromNextWeek, weekProgress: { done: 2, of: 3 } })).target).toMatchObject({
+      week: 'This week: 2 of 3',
+    })
+  })
+
   it('shows a one-off goal’s deadline, if any, and when a quitting goal started', () => {
     expect(current(detail({ goal: goal({ type: 'oneOff', deadline: '2026-12-04' }) })).target).toEqual({ kind: 'note', line: 'Deadline: Dec 4' })
     expect(current(detail({ goal: goal({ type: 'oneOff' }) })).target).toBeUndefined()
@@ -624,17 +651,50 @@ describe('showAllLabel', () => {
 
 describe('the target form', () => {
   it('starts from the target in force, or empty', () => {
-    expect(targetDraft(detail())).toEqual({ sessions: '3', unit: 'lifting sessions' })
-    expect(targetDraft(detail({ weeklyTarget: null }))).toEqual({ sessions: '', unit: '' })
+    expect(targetDraft(detail())).toEqual({ kind: 'count', sessions: '3', amount: '', unit: 'lifting sessions' })
+    expect(targetDraft(detail({ weeklyTarget: null }))).toEqual({ kind: 'count', sessions: '', amount: '', unit: '' })
+    expect(targetDraft(detail({ weeklyTarget: { ...TARGET, kind: 'amount', sessions: 4, amount: 12.5, unit: 'miles' } }))).toEqual({
+      kind: 'amount',
+      sessions: '4',
+      amount: '12.5',
+      unit: 'miles',
+    })
   })
 
   it('takes a whole number from 1 to 14 and a unit, trimmed', () => {
-    expect(parsedTarget({ sessions: ' 4 ', unit: ' gym visits ' })).toEqual({ kind: 'count', sessions: 4, amount: null, unit: 'gym visits' })
-    expect(parsedTarget({ sessions: '14', unit: 'runs' })?.sessions).toBe(14)
+    expect(parsedTarget({ kind: 'count', amount: '', sessions: ' 4 ', unit: ' gym visits ' })).toEqual({ kind: 'count', sessions: 4, amount: null, unit: 'gym visits' })
+    expect(parsedTarget({ kind: 'count', amount: '', sessions: '14', unit: 'runs' })?.sessions).toBe(14)
     for (const sessions of ['0', '-1', '2.5', 'three', '', '15']) {
-      expect(parsedTarget({ sessions, unit: 'runs' })).toBeUndefined()
+      expect(parsedTarget({ kind: 'count', amount: '', sessions, unit: 'runs' })).toBeUndefined()
     }
-    expect(parsedTarget({ sessions: '3', unit: '  ' })).toBeUndefined()
+    expect(parsedTarget({ kind: 'count', amount: '', sessions: '3', unit: '  ' })).toBeUndefined()
+    expect(parsedTarget({ kind: 'count', amount: '', sessions: '3', unit: 'x'.repeat(101) })).toBeUndefined()
+  })
+
+  it('takes an amount target: a total above 0 up to 1,000,000, decimals allowed, over 1 to 14 sessions', () => {
+    const miles = { kind: 'amount' as const, sessions: '4', unit: ' miles ' }
+
+    expect(parsedTarget({ ...miles, amount: ' 25 ' })).toEqual({ kind: 'amount', sessions: 4, amount: 25, unit: 'miles' })
+    expect(parsedTarget({ ...miles, amount: '12.5' })?.amount).toBe(12.5)
+    expect(parsedTarget({ ...miles, amount: '1000000' })?.amount).toBe(1_000_000)
+    for (const amount of ['', '0', '-3', 'ten', '1000001', '1.2.3']) {
+      expect(parsedTarget({ ...miles, amount })).toBeUndefined()
+    }
+    expect(parsedTarget({ ...miles, amount: '25', sessions: '15' })).toBeUndefined()
+    expect(parsedTarget({ ...miles, amount: '25', unit: '' })).toBeUndefined()
+  })
+
+  it("keeps this week's progress against the new target of the same kind, and drops it when the kind changes", () => {
+    const counting = detail({ weekProgress: { done: 2, of: 3 } })
+    const miles = { kind: 'amount', sessions: 4, amount: 25, unit: 'miles' } as const
+    const running = withTarget(counting, miles, TODAY)
+
+    expect(withTarget(counting, { kind: 'count', sessions: 4, unit: 'lifting sessions' }, TODAY).weekProgress).toEqual({ done: 2, of: 4 })
+    expect(running.weekProgress).toBeNull()
+    expect(withTarget({ ...running, weekProgress: { done: 6.5, of: 25 } }, { ...miles, amount: 30 }, TODAY).weekProgress).toEqual({
+      done: 6.5,
+      of: 30,
+    })
   })
 
   it('shows a new target at once, from this week', () => {

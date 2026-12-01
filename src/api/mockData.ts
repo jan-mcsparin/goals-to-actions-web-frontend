@@ -234,6 +234,8 @@ export function buildMockData(today: Date): MockData {
   const weeklyTargets: StoredWeeklyTarget[] = [
     countTarget('goal-strong', 3, 'lifting sessions', '2026-10-05'),
     countTarget('goal-endurance', 2, 'runs', '2026-10-12'),
+    // From this week an amount (#32); earlier weeks keep their count.
+    { goalId: 'goal-endurance', kind: 'amount', sessions: 2, amount: 10, unit: 'miles', effectiveFrom: weekOf },
   ]
 
   const recurringItems: RecurringItem[] = [
@@ -307,6 +309,7 @@ export function buildMockData(today: Date): MockData {
       plannedDay: day(0),
       goalId: 'goal-endurance',
       completedAt: atTime(monday, 7, 10),
+      valueLogged: 3.1,
     },
     {
       id: 'task-trash',

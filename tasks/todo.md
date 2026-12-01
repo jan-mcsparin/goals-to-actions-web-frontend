@@ -1,11 +1,14 @@
-# 036: "This one slipped" when a deadline passes
+# 032: Amount targets alongside count targets
 
-- [x] 1. updateGoal and the slipped seed
-- [x] 2. The page model
+- [x] 1. The mock reads amounts
+- [x] 2. Target wording and the goal page
+- [x] 3. Choosing count or amount
 - [x] Checkpoint: tests, lint, build
-- [x] 3. The hook
-- [x] 4. The sheet and the card
+- [x] 4. Logging a value
+- [x] 5. Week reads amounts
+- [x] 6. The This week bars
+- [x] 6b. The endurance seed
 - [x] Checkpoint: tests, lint, build
-- [x] 5. Docs
-- [x] 6. The check
+- [x] 7. Docs
+- [x] 8. The check
 - [x] Review, then the PR

@@ -233,6 +233,12 @@
   flex: none;
 }
 
+.goal-target-week {
+  margin: 0.25rem 0 0;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
 /* A row that can be checked in is one big button over the row's content. */
 .timeline-check-in {
   display: flex;

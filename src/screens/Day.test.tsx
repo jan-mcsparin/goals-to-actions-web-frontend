@@ -13,6 +13,7 @@ import {
   getWeek,
   placeTask,
   rateUrge,
+  setWeeklyTarget,
   wrapUpWeek,
 } from '../api/client.ts'
 import { resetStore, store } from '../api/mockStore.ts'
@@ -65,6 +66,62 @@ function rowTitles(group: HTMLElement) {
     .getAllByRole('listitem')
     .map((item) => item.querySelector('.task-title')?.textContent)
 }
+
+describe('Day, a value logged on a done task (#32)', () => {
+  beforeEach(async () => {
+    await setWeeklyTarget('goal-strong', { kind: 'amount', sessions: 3, amount: 25, unit: 'miles' })
+  })
+
+  it('offers Add miles once a task under an amount goal is done, and logs it', async () => {
+    const user = userEvent.setup()
+    render(<Day date={WEDNESDAY_DAY} today={WEDNESDAY_DAY} />)
+    const lift = await screen.findByRole('checkbox', { name: 'Lift: bench day' })
+    expect(screen.queryByRole('button', { name: /Add miles/ })).toBeNull()
+
+    await user.click(lift)
+    await user.click(screen.getByRole('button', { name: 'Add miles to Lift: bench day' }))
+
+    const sheet = screen.getByRole('dialog', { name: 'Lift: bench day' })
+    const field = within(sheet).getByRole('textbox', { name: 'Miles' })
+    await user.type(field, '5.5')
+    await user.click(within(sheet).getByRole('button', { name: 'Save' }))
+
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Change 5.5 miles for Lift: bench day' })).toBeDefined()
+    await waitFor(() => expect(store.tasks.find((task) => task.id === 'task-lift-today')?.valueLogged).toBe(5.5))
+  })
+
+  it('opens with what was logged, refuses what isn’t a number, and clears it when emptied', async () => {
+    const user = userEvent.setup()
+    render(<Day date={WEDNESDAY_DAY} today={WEDNESDAY_DAY} />)
+    await user.click(await screen.findByRole('checkbox', { name: 'Lift: bench day' }))
+    await user.click(screen.getByRole('button', { name: 'Add miles to Lift: bench day' }))
+    await user.type(screen.getByRole('textbox', { name: 'Miles' }), '5')
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+
+    await user.click(screen.getByRole('button', { name: 'Change 5 miles for Lift: bench day' }))
+    const field = screen.getByRole('textbox', { name: 'Miles' })
+    expect(field).toHaveProperty('value', '5')
+    await user.clear(field)
+    await user.type(field, 'five')
+    expect(screen.getByRole('button', { name: 'Save' })).toHaveProperty('disabled', true)
+    await user.clear(field)
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+
+    expect(screen.getByRole('button', { name: 'Add miles to Lift: bench day' })).toBeDefined()
+  })
+
+  it('takes the offer away when the task is unchecked, and never shows it on a count goal’s task', async () => {
+    const user = userEvent.setup()
+    render(<Day date={WEDNESDAY_DAY} today={WEDNESDAY_DAY} />)
+    const lift = await screen.findByRole('checkbox', { name: 'Lift: bench day' })
+    await user.click(lift)
+    await user.click(lift)
+    await user.click(screen.getByRole('checkbox', { name: 'Laundry' }))
+
+    expect(screen.queryByRole('button', { name: /miles/ })).toBeNull()
+  })
+})
 
 describe('Day', () => {
   it("shows today's plan as one list in day order, with progress", async () => {

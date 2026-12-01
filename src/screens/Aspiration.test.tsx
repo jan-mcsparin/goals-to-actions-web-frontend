@@ -75,8 +75,8 @@ describe('Aspiration, active', () => {
     renderPage()
 
     const week = await screen.findByRole('region', { name: 'This week' })
-    expect(within(week).getByText('2 of 5 · 5 days left')).toBeDefined()
-    expect(within(week).getByRole('progressbar')).toHaveProperty('value', 2)
+    expect(within(week).getByText('1 of 5 · 5 days left')).toBeDefined()
+    expect(within(week).getByRole('progressbar')).toHaveProperty('value', 1)
   })
 
   it('shows a card per active goal with its progress, line and week', async () => {
@@ -93,6 +93,7 @@ describe('Aspiration, active', () => {
     expect(cards[0].textContent).toContain('Milestone 1 of 6')
     expect(cards[0].textContent).toContain('Bench 175, squat 350, deadlift 400')
     expect(cards[0].textContent).toContain('This week: 1 of 3 lifting sessions')
+    expect(cards[1].textContent).toContain('This week: 3.1 of 10 miles')
     expect(cards[2].textContent).toContain('No weekly target yet')
   })
 

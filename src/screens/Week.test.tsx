@@ -2,7 +2,7 @@ import { act, render, screen, waitFor, within } from '@testing-library/react'
 import { useState } from 'react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { addTask, deleteTask, getWeek, placeTask, wrapUpWeek } from '../api/client.ts'
+import { addTask, checkOffTask, deleteTask, getWeek, placeTask, setWeeklyTarget, wrapUpWeek } from '../api/client.ts'
 import { resetStore } from '../api/mockStore.ts'
 import { Week } from './Week.tsx'
 import { isInBank } from '../domain/tasks.ts'
@@ -71,8 +71,19 @@ describe('Week', () => {
     expect(within(progress).getByText('1 of 3')).toBeDefined()
     expect(within(progress).getByRole('progressbar', { name: 'Be strong · Be fit' })).toBeDefined()
     expect(within(progress).getByText('Have endurance · Be fit')).toBeDefined()
-    expect(within(progress).getByText('1 of 2')).toBeDefined()
+    expect(within(progress).getByText('3.1 of 10 miles')).toBeDefined()
     expect(within(progress).getAllByText('5 days left · 1 more to plan')).toHaveLength(2)
+  })
+
+  it("reads an amount goal's total with its unit (#32)", async () => {
+    await setWeeklyTarget('goal-endurance', { kind: 'amount', sessions: 2, amount: 10, unit: 'miles' })
+    await checkOffTask('task-run-mon', { completedAt: '2026-11-09T15:10:00.000Z', completedOn: '2026-11-09', valueLogged: 3.1 })
+    render(<Week today={WEDNESDAY_DAY} onShowWeek={() => {}} onOpenDay={() => {}} onOpenComingUp={() => {}} />)
+
+    const progress = await screen.findByRole('region', { name: 'Progress' })
+    expect(within(progress).getByText('3.1 of 10 miles')).toBeDefined()
+    const bar = within(progress).getByRole('progressbar', { name: 'Have endurance · Be fit' }) as HTMLProgressElement
+    expect([bar.value, bar.max]).toEqual([3.1, 10])
   })
 
   it('lists Monday to Sunday, marking today and dimming past days', async () => {

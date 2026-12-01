@@ -3,7 +3,8 @@
 // aspiration, the Keep life running count and the retired aspirations.
 // Nothing here paces or warns.
 import { fromLocalDay } from '../api/dates.ts'
-import type { Aspiration, AspirationsOverview, Goal, GoalType, ListedGoal } from '../api/types.ts'
+import type { Aspiration, AspirationsOverview, Goal, GoalType, ListedGoal, WeekGoal } from '../api/types.ts'
+import { sessionsWorth } from './targets.ts'
 
 export type GoalRow = {
   goalId: string
@@ -74,19 +75,25 @@ export function goalProgress(goal: ListedGoal): string {
   return goal.type === 'oneOff' && goal.deadline ? `${label} · by ${shortDate(goal.deadline)}` : label
 }
 
-// "2 of 5 this week" across the aspiration's goals: done and the target as the week read
-// counts them (active building goals with a target this week). Each goal is capped at its
-// own target, so one goal done twice over can't hide another. No unit: the goals count
-// different things.
+// "2 of 5 this week" across the aspiration's goals, in sessions: done and the target as the
+// week read counts them (active building goals with a target this week). Each goal is capped
+// at its own target, so one goal done twice over can't hide another. An amount goal counts the
+// share of its sessions it has logged. No unit: the goals count different things.
 export function weekCount(aspirationId: string, overview: Pick<AspirationsOverview, 'weekGoals'>): WeekCount | undefined {
   const counted = overview.weekGoals
     .filter((goal) => goal.aspiration?.id === aspirationId)
-    .map(({ progress }) => ({ done: Math.min(progress.done, progress.of), total: progress.of }))
+    .map(sessionsCounted)
   if (counted.length === 0) return undefined
 
   const done = sum(counted.map((goal) => goal.done))
   const total = sum(counted.map((goal) => goal.total))
   return { done, total, label: `${done} of ${total} this week` }
+}
+
+// A count goal's done, capped at its target; an amount goal's share of its sessions (#32).
+function sessionsCounted({ progress, weeklyTarget }: WeekGoal): { done: number; total: number } {
+  if (weeklyTarget.kind === 'amount') return { done: sessionsWorth(progress, weeklyTarget.sessions), total: weeklyTarget.sessions }
+  return { done: Math.min(progress.done, progress.of), total: progress.of }
 }
 
 // Goals with no aspiration; their reached and ended goals are kept apart.

@@ -3,6 +3,7 @@ import type { GoalType } from '../api/types.ts'
 import { goalParts, needsLineField, NEW_ASPIRATION, type Choice, type GoalDraft } from '../domain/add.ts'
 import './AddSheet.css'
 import './editForm.css'
+import { TargetFields } from './TargetFields.tsx'
 
 const TYPES: { type: GoalType; label: string }[] = [
   { type: 'building', label: 'Building' },
@@ -87,7 +88,6 @@ function GoalFields({ draft, today, aspirations, aspirationsMessage, onChange }:
   const aspirationsNoteId = useId()
   const newAspirationId = useId()
   const baselineId = useId()
-  const targetId = useId()
   const startId = useId()
   const deadlineId = useId()
   const { label, measurableLine } = goalParts(draft)
@@ -175,26 +175,10 @@ function GoalFields({ draft, today, aspirations, aspirationsMessage, onChange }:
       />
 
       {draft.type === 'building' && (
-        <>
-          <label htmlFor={targetId}>Weekly target (optional)</label>
-          <div className="add-form-row">
-            <input
-              id={targetId}
-              value={draft.target.sessions}
-              inputMode="numeric"
-              placeholder="3"
-              autoComplete="off"
-              onChange={(event) => onChange({ target: { ...draft.target, sessions: event.target.value } })}
-            />
-            <input
-              aria-label="Unit"
-              value={draft.target.unit}
-              placeholder="sessions, runs, pages…"
-              autoComplete="off"
-              onChange={(event) => onChange({ target: { ...draft.target, unit: event.target.value } })}
-            />
-          </div>
-        </>
+        <fieldset className="task-form-placement target-fieldset">
+          <legend>Weekly target (optional)</legend>
+          <TargetFields draft={draft.target} onChange={(changes) => onChange({ target: { ...draft.target, ...changes } })} />
+        </fieldset>
       )}
 
       {draft.type === 'quitting' && (

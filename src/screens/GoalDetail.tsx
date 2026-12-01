@@ -559,6 +559,7 @@ function CurrentSections({ page, justHit, onEditTarget, onCheckIn, onKeepDate, o
               {page.target.action}
             </button>
           </div>
+          {page.target.week && <p className="goal-target-week">{page.target.week}</p>}
         </section>
       )}
       {page.target?.kind === 'note' && <p className="goal-value">{page.target.line}</p>}

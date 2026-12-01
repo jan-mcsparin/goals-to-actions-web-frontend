@@ -95,6 +95,12 @@ Order: 079 → 080 and 082 → 081 → 083.
 |---|---|---|---|---|
 | `slipped-deadline` | [036](036-slipped-deadline.md) | #36 | An active goal past its deadline asks first on its page: push it back to a day from today on, or end it for now (done) | API's `Goal.slipped` and goal edit |
 
+### Amount targets (drafted 2026-12-01)
+
+| Module id | Spec | Issue | Responsibility | Depends on |
+|---|---|---|---|---|
+| `amount-targets` | [032](032-amount-targets.md) | #32 | Count or amount targets; a value logged on a done task; amount progress on Week, the goal page and the This week bars (done) | API's amount targets and `valueLogged` (built) |
+
 ## Decisions shared by these specs
 
 Settled with Jan on 2026-11-10:
@@ -114,7 +120,7 @@ Settled with Jan on 2026-11-10:
 13. **#8 waits until every screen is built**, and hosting is chosen then. What's already in place (manifest, service worker, remembered screen) stays.
 14. **Pausing sets this week's tasks aside**, whether one goal is paused or an aspiration is retired with "Pause them". Tasks placed by hand go too. Recurring items paused by retiring stay off for now.
 15. **Keep life running is the special case beside the aspirations:** what has to happen but rolls up to no goal or aspiration (laundry, the trash, a library book, the insurance). It has a row on the Aspirations tab and a page of its own.
-16. **The week bar counts sessions only.** Hours and other amounts are left off for now.
+16. **The week bar counts sessions only.** An amount goal counts its sessions times the share logged, rounded down and capped (spec 032).
 17. **Recurring items can repeat "N times a week".** A time of day on a recurring item comes later.
 
 Assumed (say so if wrong):

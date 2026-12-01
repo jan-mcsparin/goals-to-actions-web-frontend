@@ -14,7 +14,7 @@ import type {
   Schedule,
   Task,
 } from '../api/types.ts'
-import { dayLabel, isWithinGoal, parsedTarget, type TargetDraft } from './goalDetail.ts'
+import { dayLabel, EMPTY_TARGET, isWithinGoal, parsedTarget, type TargetDraft } from './goalDetail.ts'
 import { ordinal, repeatText, weekdayName, type Weekday } from './recurring.ts'
 import { isPlanned, weekOf } from './tasks'
 
@@ -131,7 +131,7 @@ export function emptyGoalDraft(): GoalDraft {
     aspirationId: '',
     newAspirationName: '',
     baseline: '',
-    target: { sessions: '', unit: '' },
+    target: EMPTY_TARGET,
     startDate: '',
     deadline: '',
   }
@@ -180,7 +180,7 @@ export function goalConfirmation(type: GoalType): string {
 }
 
 function targetBlankOrWhole(target: TargetDraft): boolean {
-  const blank = !target.sessions.trim() && !target.unit.trim()
+  const blank = !target.sessions.trim() && !target.unit.trim() && !target.amount.trim()
   return blank || parsedTarget(target) !== undefined
 }
 

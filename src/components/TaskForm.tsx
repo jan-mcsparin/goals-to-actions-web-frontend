@@ -2,6 +2,7 @@ import { useId } from 'react'
 import type { Choice, Placement, TaskDraft } from '../domain/add.ts'
 import './AddSheet.css'
 import './editForm.css'
+import './segments.css'
 
 const PLACEMENTS: { value: Placement; label: string }[] = [
   { value: 'onToday', label: 'On today' },

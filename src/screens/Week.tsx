@@ -201,7 +201,7 @@ function GoalProgress({ row }: { row: ProgressRow }) {
     <div className="week-goal">
       <div className="week-goal-line">
         <span id={titleId}>{row.title}</span>
-        <span className="week-goal-count">{`${row.done} of ${row.target}`}</span>
+        <span className="week-goal-count">{row.count}</span>
       </div>
       <progress
         className="progress-bar"
