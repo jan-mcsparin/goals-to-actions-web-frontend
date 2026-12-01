@@ -98,8 +98,12 @@ type PageBase = {
 // The dates a milestone can have: from the goal's start to its deadline.
 export type DateRange = { min: string; max?: string }
 
+// "This one slipped": an active goal whose deadline has passed asks once, on its page (spec 036).
+export type SlippedCard = { line: string }
+
 export type CurrentPage = PageBase & {
   kind: 'current'
+  slipped?: SlippedCard
   dateRange: DateRange
   target?: TargetSection
   nextCheckIn?: NextCheckIn // none on a one-off goal
@@ -143,9 +147,11 @@ export function goalPage(detail: GoalDetail, today: string): GoalPage {
 
   const target = targetSection(detail)
   const notYet = notYetCard(detail)
+  const slipped = slippedCard(detail)
   return {
     kind: 'current',
     ...base,
+    ...(slipped && { slipped }),
     dateRange: { min: goal.startDate, ...(goal.deadline && { max: goal.deadline }) },
     ...(target && { target }),
     ...(!oneOff && { nextCheckIn: nextCheckIn(detail) }),
@@ -492,6 +498,14 @@ function timeline(detail: GoalDetail): Timeline {
 
 function stepsSection({ goal, steps }: GoalDetail, today: string): StepsSection {
   return { count: stepCount(steps), rows: stepRows(steps, today), canTick: goal.status === 'active' }
+}
+
+// "The deadline was Fri, Nov 20." The API says whether it slipped (active, deadline before
+// today); the phone doesn't compare dates (ADR-008).
+function slippedCard({ goal }: GoalDetail): SlippedCard | undefined {
+  if (!goal.slipped || !goal.deadline) return undefined
+  const day = fromLocalDay(goal.deadline).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })
+  return { line: `The deadline was ${day}.` }
 }
 
 // What a milestone row says under its line, if anything.
