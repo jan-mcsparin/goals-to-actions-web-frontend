@@ -684,6 +684,19 @@ describe('the target form', () => {
     expect(parsedTarget({ ...miles, amount: '25', unit: '' })).toBeUndefined()
   })
 
+  it("keeps this week's progress against the new target of the same kind, and drops it when the kind changes", () => {
+    const counting = detail({ weekProgress: { done: 2, of: 3 } })
+    const miles = { kind: 'amount', sessions: 4, amount: 25, unit: 'miles' } as const
+    const running = withTarget(counting, miles, TODAY)
+
+    expect(withTarget(counting, { kind: 'count', sessions: 4, unit: 'lifting sessions' }, TODAY).weekProgress).toEqual({ done: 2, of: 4 })
+    expect(running.weekProgress).toBeNull()
+    expect(withTarget({ ...running, weekProgress: { done: 6.5, of: 25 } }, { ...miles, amount: 30 }, TODAY).weekProgress).toEqual({
+      done: 6.5,
+      of: 30,
+    })
+  })
+
   it('shows a new target at once, from this week', () => {
     const changed = withTarget(detail(), { kind: 'count', sessions: 4, unit: 'lifting sessions' }, TODAY)
     const first = withTarget(detail({ weeklyTarget: null }), { kind: 'count', sessions: 2, unit: 'clean meals' }, TODAY)

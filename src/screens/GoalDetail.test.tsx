@@ -283,6 +283,26 @@ describe('GoalDetail, weekly target sheet', () => {
     expect(store.weeklyTargets.at(-1)).toMatchObject({ goalId: 'goal-strong', kind: 'amount', amount: 25, sessions: 4, unit: 'miles' })
   })
 
+  it("reads this week's progress again after a switch from an amount to a count", async () => {
+    const user = userEvent.setup()
+    await setWeeklyTarget('goal-strong', { kind: 'amount', sessions: 3, amount: 25, unit: 'miles' })
+    renderGoal()
+    const target = await screen.findByRole('region', { name: 'Weekly target' })
+    expect(within(target).getByText('This week: 0 of 25 miles')).toBeDefined()
+
+    await user.click(within(target).getByRole('button', { name: 'Edit weekly target' }))
+    const sheet = screen.getByRole('dialog', { name: 'Weekly target' })
+    await user.click(within(sheet).getByRole('radio', { name: 'Count' }))
+    await user.clear(within(sheet).getByRole('textbox', { name: 'How many' }))
+    await user.type(within(sheet).getByRole('textbox', { name: 'How many' }), '3')
+    await user.clear(within(sheet).getByRole('textbox', { name: 'Unit' }))
+    await user.type(within(sheet).getByRole('textbox', { name: 'Unit' }), 'runs')
+    await user.click(within(sheet).getByRole('button', { name: 'Save' }))
+
+    expect(within(target).queryByText(/of 25 runs/)).toBeNull()
+    expect(await within(target).findByText('This week: 1 of 3 runs')).toBeDefined()
+  })
+
   it('opens an amount target as it is', async () => {
     const user = userEvent.setup()
     await setWeeklyTarget('goal-strong', { kind: 'amount', sessions: 4, amount: 12.5, unit: 'miles' })

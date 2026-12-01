@@ -244,10 +244,17 @@ function parsedAmount(text: string): number | undefined {
   return amount !== undefined && amount > 0 ? amount : undefined
 }
 
-// The goal with its new target, from this week's Monday, as the API saves it.
+// The goal with its new target, from this week's Monday, as the API saves it. This week's
+// progress follows a target of the same kind; across kinds it's left out until the goal is read
+// again, rather than showing miles against runs.
 export function withTarget(detail: GoalDetail, target: WeeklyTargetInput, today: string): GoalDetail {
   const weeklyTarget = { ...target, amount: target.amount ?? null, effectiveFrom: mondayOfDay(today) }
-  return { ...detail, goal: { ...detail.goal, weeklyTarget } }
+  const before = detail.goal.weeklyTarget
+  const progress = detail.weekProgress
+  const sameKind = before?.kind === weeklyTarget.kind
+  const of = weeklyTarget.kind === 'amount' ? weeklyTarget.amount! : weeklyTarget.sessions
+  const weekProgress = progress && sameKind ? { ...progress, of } : null
+  return { ...detail, goal: { ...detail.goal, weeklyTarget }, weekProgress }
 }
 
 // A line and an optional date from the goal's start to its deadline, or

@@ -214,7 +214,7 @@ export function useGoal(goalId: string, from: GoalOrigin, today: string): UseGoa
     change: (before: GoalDetail) => GoalDetail,
     save: () => Promise<T>,
     settle: (shown: GoalDetail, saved: T) => GoalDetail,
-  ) {
+  ): Promise<T> {
     const thisSave = ++lastSave.current
     setDetail((before) => before && change(before))
     const saving = save()
@@ -223,18 +223,22 @@ export function useGoal(goalId: string, from: GoalOrigin, today: string): UseGoa
       (saved) => thisSave === lastSave.current && setDetail((shown) => shown && settle(shown, saved)),
       () => setJustHit(undefined),
     )
+    return saving
   }
 
   // The goal that comes back has the target as saved, so a change waiting
-  // for next week (ADR-009) shows its own week.
+  // for next week (ADR-009) shows its own week. A change of kind leaves this week's progress
+  // out until the goal is read again: the API counts it afresh (#32).
   function setTarget(draft: TargetDraft) {
     const target = parsedTarget(draft)
     if (!target) return
-    saveOptimistically(
+    const kindChanges = detail?.goal.weeklyTarget?.kind !== target.kind
+    const saving = saveOptimistically(
       (before) => withTarget(before, target, today),
       () => setWeeklyTarget(goalId, target),
       (shown, goal: Goal) => ({ ...shown, goal }),
     )
+    if (kindChanges) saving.then(() => void reload(), () => {})
   }
 
   function addMilestone(draft: MilestoneDraft) {
