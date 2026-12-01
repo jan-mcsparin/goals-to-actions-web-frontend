@@ -1,12 +1,11 @@
-# 031: A one-off goal's steps are tasks
+# 036: "This one slipped" when a deadline passes
 
-- [x] 1. Mock steps
-- [x] 2. Step wording and replay
-- [x] 3. The page model
-- [x] Checkpoint: tests, lint, build
-- [x] 4. The hook
-- [x] 5. The page and sheets
-- [x] Checkpoint: tests, lint, build
-- [x] 6. Docs
-- [x] 7. The check
-- [ ] Review, then the PR (after API #60 is merged)
+- [ ] 1. updateGoal and the slipped seed
+- [ ] 2. The page model
+- [ ] Checkpoint: tests, lint, build
+- [ ] 3. The hook
+- [ ] 4. The sheet and the card
+- [ ] Checkpoint: tests, lint, build
+- [ ] 5. Docs
+- [ ] 6. The check
+- [ ] Review, then the PR
