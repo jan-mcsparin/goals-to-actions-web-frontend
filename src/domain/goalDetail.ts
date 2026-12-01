@@ -6,9 +6,10 @@
 // a milestone's date.
 // Nothing here paces or warns: a passed date reads like any other.
 import { addDays, fromLocalDay, mondayOfDay, toLocalDay } from '../api/dates.ts'
-import type { AspirationRef, Goal, GoalDetail, GoalType, Milestone, MilestoneStatus, WeeklyTargetInput } from '../api/types.ts'
+import type { AspirationRef, Goal, GoalDetail, GoalType, Milestone, MilestoneStatus, WeeklyTarget, WeeklyTargetInput, WeekProgress } from '../api/types.ts'
 import { recordDays, runLine, type RecordDay } from './quitting.ts'
 import { stepCount, stepRows, type StepRow } from './steps.ts'
+import { progressLine, targetLine } from './targets.ts'
 import { isDone } from './tasks.ts'
 
 export type Header = {
@@ -64,7 +65,8 @@ export type Timeline = {
   rows: TimelineRow[]
 }
 
-export type TargetSection = { kind: 'weekly'; line: string; action: 'Edit' | 'Set' } | { kind: 'note'; line: string }
+// A building goal's target, and this week's progress against it when there's a target this week.
+export type TargetSection = { kind: 'weekly'; line: string; week?: string; action: 'Edit' | 'Set' } | { kind: 'note'; line: string }
 
 // Without a milestoneId, the next check-in is the goal itself.
 export type NextCheckIn = {
@@ -145,7 +147,7 @@ export function goalPage(detail: GoalDetail, today: string): GoalPage {
     }
   }
 
-  const target = targetSection(detail)
+  const target = targetSection(detail, today)
   const notYet = notYetCard(detail)
   const slipped = slippedCard(detail)
   return {
@@ -527,11 +529,19 @@ export function nextMilestone<M extends Pick<Milestone, 'status'>>(milestones: M
 }
 
 // A quitting goal's record takes the place of when it started.
-function targetSection({ goal, goal: { weeklyTarget }, quitRecord }: GoalDetail): TargetSection | undefined {
+function targetSection({ goal, goal: { weeklyTarget }, quitRecord, weekProgress }: GoalDetail, today: string): TargetSection | undefined {
   if (goal.type === 'quitting') return quitRecord ? undefined : { kind: 'note', line: `Since ${shortDate(goal.startDate)}` }
   if (goal.type === 'oneOff') return goal.deadline ? { kind: 'note', line: `Deadline: ${shortDate(goal.deadline)}` } : undefined
   if (!weeklyTarget) return { kind: 'weekly', line: 'No weekly target yet', action: 'Set' }
-  return { kind: 'weekly', line: `${weeklyTarget.sessions} ${weeklyTarget.unit}`, action: 'Edit' }
+  const week = weekProgress && weekLine(weekProgress, weeklyTarget, today)
+  return { kind: 'weekly', line: targetLine(weeklyTarget), ...(week && { week }), action: 'Edit' }
+}
+
+// "This week: 14 of 25 miles". A target waiting for next week isn't this week's, so its unit
+// would be wrong: the line goes without one.
+function weekLine(progress: WeekProgress, latest: WeeklyTarget, today: string): string {
+  const inForce = latest.effectiveFrom <= mondayOfDay(today)
+  return `This week: ${progressLine(progress, inForce ? latest : undefined)}`
 }
 
 function nextCheckIn({ goal, milestones }: GoalDetail): NextCheckIn {

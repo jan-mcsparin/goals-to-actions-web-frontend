@@ -184,6 +184,7 @@ describe('GoalDetail, target and next check-in', () => {
 
     const target = await screen.findByRole('region', { name: 'Weekly target' })
     expect(within(target).getByText('3 lifting sessions')).toBeDefined()
+    expect(within(target).getByText('This week: 1 of 3 lifting sessions')).toBeDefined()
     const checkIn = screen.getByRole('region', { name: 'Next check-in' })
     expect(within(checkIn).getByText('Bench 155, squat 300, deadlift 345')).toBeDefined()
     expect(within(checkIn).getByText('Wk 5 · Nov 6')).toBeDefined()

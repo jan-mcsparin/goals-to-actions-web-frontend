@@ -1,7 +1,7 @@
 # 032: Amount targets alongside count targets
 
 - [x] 1. The mock reads amounts
-- [ ] 2. Target wording and the goal page
+- [x] 2. Target wording and the goal page
 - [ ] 3. Choosing count or amount
 - [ ] Checkpoint: tests, lint, build
 - [ ] 4. Logging a value

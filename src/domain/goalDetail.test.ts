@@ -316,6 +316,33 @@ describe('goalPage target', () => {
     expect(current(detail({ weeklyTarget: null })).target).toEqual({ kind: 'weekly', line: 'No weekly target yet', action: 'Set' })
   })
 
+  it('reads an amount target over its sessions', () => {
+    const miles = { kind: 'amount', sessions: 4, amount: 25, unit: 'miles', effectiveFrom: '2026-10-05' } as const
+
+    expect(current(detail({ weeklyTarget: miles })).target).toEqual({ kind: 'weekly', line: '25 miles over 4 sessions', action: 'Edit' })
+  })
+
+  it("adds this week's progress, by count or by amount", () => {
+    const miles = { kind: 'amount', sessions: 4, amount: 25, unit: 'miles', effectiveFrom: '2026-10-05' } as const
+
+    expect(current(detail({ weekProgress: { done: 2, of: 3 } })).target).toMatchObject({ week: 'This week: 2 of 3 lifting sessions' })
+    expect(current(detail({ weeklyTarget: miles, weekProgress: { done: 14, of: 25 } })).target).toMatchObject({
+      week: 'This week: 14 of 25 miles',
+    })
+  })
+
+  it('has no week line without progress this week', () => {
+    expect(current(detail()).target).not.toHaveProperty('week')
+  })
+
+  it("leaves the unit off while the latest target waits for next week: this week's is another", () => {
+    const fromNextWeek = { ...TARGET, unit: 'gym visits', effectiveFrom: '2026-11-16' }
+
+    expect(current(detail({ weeklyTarget: fromNextWeek, weekProgress: { done: 2, of: 3 } })).target).toMatchObject({
+      week: 'This week: 2 of 3',
+    })
+  })
+
   it('shows a one-off goal’s deadline, if any, and when a quitting goal started', () => {
     expect(current(detail({ goal: goal({ type: 'oneOff', deadline: '2026-12-04' }) })).target).toEqual({ kind: 'note', line: 'Deadline: Dec 4' })
     expect(current(detail({ goal: goal({ type: 'oneOff' }) })).target).toBeUndefined()
