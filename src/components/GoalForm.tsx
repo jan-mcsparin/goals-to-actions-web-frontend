@@ -175,7 +175,7 @@ function GoalFields({ draft, today, aspirations, aspirationsMessage, onChange }:
       />
 
       {draft.type === 'building' && (
-        <fieldset className="task-form-placement">
+        <fieldset className="task-form-placement target-fieldset">
           <legend>Weekly target (optional)</legend>
           <TargetFields draft={draft.target} onChange={(changes) => onChange({ target: { ...draft.target, ...changes } })} />
         </fieldset>
