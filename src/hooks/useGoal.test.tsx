@@ -12,6 +12,7 @@ import {
   reopenGoal,
   resumeGoal,
   setWeeklyTarget,
+  updateGoal,
   updateMilestone,
 } from '../api/client.ts'
 import { resetStore, store } from '../api/mockStore.ts'
@@ -36,6 +37,7 @@ vi.mock('../api/client.ts', async (importOriginal) => {
     goAgain: vi.fn(actual.goAgain),
     endGoal: vi.fn(actual.endGoal),
     markGoalReached: vi.fn(actual.markGoalReached),
+    updateGoal: vi.fn(actual.updateGoal),
   }
 })
 
@@ -386,6 +388,40 @@ describe('useGoal, pause and end', () => {
     await act(() => result.current.pause())
 
     expect(result.current.page?.header.kindLine).toBe('Building')
+    expect(result.current.message).toBe("Couldn't save that. Try again.")
+  })
+})
+
+describe('useGoal, a slipped deadline (spec 036)', () => {
+  async function slipped() {
+    const hook = renderHook(() => useGoal('goal-look-good', FROM_TAB, TODAY))
+    await waitFor(() => expect((hook.result.current.page as CurrentPage | undefined)?.slipped).toBeDefined())
+    return hook
+  }
+
+  it('pushes the deadline back, sending the goal whole, and the card goes', async () => {
+    const { result } = await slipped()
+
+    await act(() => result.current.pushBack('2026-11-20'))
+
+    expect(updateGoal).toHaveBeenCalledWith('goal-look-good', {
+      label: 'Look good',
+      measurableLine: 'Body fat at 15%',
+      baseline: 'Body fat at 21%',
+      aspirationId: 'asp-fit',
+      deadline: '2026-11-20',
+    })
+    expect((result.current.page as CurrentPage).slipped).toBeUndefined()
+    expect((result.current.page as CurrentPage).dateRange.max).toBe('2026-11-20')
+  })
+
+  it('keeps the card, with the message, when the save fails', async () => {
+    vi.mocked(updateGoal).mockRejectedValueOnce(new Error('offline'))
+    const { result } = await slipped()
+
+    await act(() => result.current.pushBack('2026-11-20'))
+
+    expect((result.current.page as CurrentPage).slipped).toEqual({ line: 'The deadline was Fri, Nov 6.' })
     expect(result.current.message).toBe("Couldn't save that. Try again.")
   })
 })
