@@ -120,7 +120,10 @@ export function useAdd(origin: AddOrigin, today: string, { onSaved, onChanged }:
       .then((choices) => {
         if (!current) return
         setGoals(goalChoices(choices.goals))
-        setAspirations(aspirationChoices(choices.aspirations))
+        const offered = aspirationChoices(choices.aspirations)
+        setAspirations(offered)
+        // A reached goal's aspiration may since be retired; a new item can't go under it.
+        setRecurring((draft) => (aspirationOffered(draft, offered) ? draft : { ...draft, aspirationId: '' }))
       })
       .catch(() => current && setChoicesFailed(true))
     return () => {
@@ -234,4 +237,8 @@ export function useAdd(origin: AddOrigin, today: string, { onSaved, onChanged }:
 async function currentWeek(): Promise<Week | undefined> {
   const [stored] = await storedCurrentAndNext().catch(() => [])
   return stored ?? getWeek().catch(() => undefined)
+}
+
+function aspirationOffered(draft: RecurringDraft, offered: Choice[]): boolean {
+  return draft.aspirationId === '' || offered.some((choice) => choice.id === draft.aspirationId)
 }
