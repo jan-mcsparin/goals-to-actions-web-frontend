@@ -9,7 +9,7 @@ import { addDays, fromLocalDay, mondayOfDay, toLocalDay } from '../api/dates.ts'
 import type { AspirationRef, Goal, GoalDetail, GoalType, Milestone, MilestoneStatus, WeeklyTarget, WeeklyTargetInput, WeekProgress } from '../api/types.ts'
 import { recordDays, runLine, type RecordDay } from './quitting.ts'
 import { stepCount, stepRows, type StepRow } from './steps.ts'
-import { progressLine, targetLine } from './targets.ts'
+import { parsedDecimal, progressLine, targetLine } from './targets.ts'
 import { isDone } from './tasks.ts'
 
 export type Header = {
@@ -220,9 +220,8 @@ export function targetDraft({ goal: { weeklyTarget } }: GoalDetail): TargetDraft
   return { kind, sessions: String(sessions), amount: amount === null ? '' : String(amount), unit }
 }
 
-// The most sessions a week, and the largest amount, the API takes.
+// The most sessions a week the API takes.
 export const MOST_SESSIONS = 14
-export const MOST_AMOUNT = 1_000_000
 
 const MOST_UNIT_LENGTH = 100
 
@@ -239,12 +238,10 @@ export function parsedTarget(draft: TargetDraft): WeeklyTargetInput | undefined 
   return amount === undefined ? undefined : { kind: 'amount', sessions: Number(sessions), amount, unit }
 }
 
-// A number above 0 and at most 1,000,000: "25", "12.5", ".5".
+// A number above 0 and at most 1,000,000.
 function parsedAmount(text: string): number | undefined {
-  const trimmed = text.trim()
-  if (!/^(\d+\.?\d*|\.\d+)$/.test(trimmed)) return undefined
-  const amount = Number(trimmed)
-  return amount > 0 && amount <= MOST_AMOUNT ? amount : undefined
+  const amount = parsedDecimal(text)
+  return amount !== undefined && amount > 0 ? amount : undefined
 }
 
 // The goal with its new target, from this week's Monday, as the API saves it.

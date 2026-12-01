@@ -63,6 +63,55 @@ describe('dayOf', () => {
   })
 })
 
+describe('a value logged on a done task (#32)', () => {
+  const miles = { kind: 'amount', sessions: 4, amount: 25, unit: 'miles', effectiveFrom: '2026-11-09' } as const
+  const lifts = { kind: 'count', sessions: 3, amount: null, unit: 'lifting sessions', effectiveFrom: '2026-10-05' } as const
+  const weekGoal = (id: string, weeklyTarget: typeof miles | typeof lifts) => ({
+    id,
+    label: id,
+    aspiration: null,
+    weeklyTarget,
+    progress: { done: 0, of: 1 },
+  })
+
+  function rowsOf(tasks: Task[]) {
+    const week = aWeekRead({ week: '2026-11-09', tasks, goals: [weekGoal('goal-strong', miles), weekGoal('goal-proto', lifts)] })
+    return groupForList(dayOf(week, DAY))[0].rows
+  }
+
+  function valueOf(tasks: Task[], id: string) {
+    return rowsOf(tasks).find((row) => row.task.id === id)?.value
+  }
+
+  it('offers Add miles on a done task whose goal has an amount target this week', () => {
+    expect(valueOf([task('Run', { goalId: 'goal-strong', state: 'done' })], 'Run')).toEqual({ unit: 'miles', logged: null, label: 'Add miles' })
+  })
+
+  it('reads what was logged', () => {
+    expect(valueOf([task('Run', { goalId: 'goal-strong', state: 'done', valueLogged: 12.5 })], 'Run')).toEqual({
+      unit: 'miles',
+      logged: 12.5,
+      label: '12.5 miles',
+    })
+  })
+
+  it('offers nothing on an open task, a count goal’s task or one with no goal', () => {
+    const tasks = [
+      task('Open run', { goalId: 'goal-strong' }),
+      task('Lift', { goalId: 'goal-proto', state: 'done' }),
+      task('Laundry', { state: 'done' }),
+    ]
+
+    expect(rowsOf(tasks).map((row) => row.value)).toEqual([undefined, undefined, undefined])
+  })
+
+  it('offers it in By goal too', () => {
+    const week = aWeekRead({ week: '2026-11-09', tasks: [task('Run', { goalId: 'goal-strong', state: 'done' })], goals: [weekGoal('goal-strong', miles)] })
+
+    expect(groupByGoal(dayOf(week, DAY))[0].rows[0].value?.label).toBe('Add miles')
+  })
+})
+
 describe('bankOf', () => {
   it("gives the week's open tasks not on a day, in the week's order", () => {
     const week = weekOf([task('Lift'), task('Dentist', { plannedDay: null }), task('Done', { plannedDay: null, state: 'done' }), task('Garage', { plannedDay: null })])

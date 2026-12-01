@@ -3,6 +3,7 @@
 import { fromLocalDay } from '../api/dates.ts'
 import type { Task, TimeOfDay, Week } from '../api/types.ts'
 import { canTickLate, isDone, isInBank, isOnDay } from './tasks'
+import { formatNumber } from './targets.ts'
 
 export type TaskRow = {
   task: Task
@@ -12,7 +13,13 @@ export type TaskRow = {
   fixed?: true
   // How an unfinished task ended with its week, on a past day (spec 081).
   outcome?: string
+  // A done task under a goal with an amount target this week: what was logged, or the offer
+  // to log it (#32).
+  value?: LoggedValue
 }
+
+// "Add miles", or "12.5 miles" once logged.
+export type LoggedValue = { unit: string; logged: number | null; label: string }
 
 export type Progress = { done: number; total: number }
 
@@ -43,6 +50,8 @@ export type Day = {
   date: string
   tasks: Task[]
   stillMatters: Task[]
+  // Goal id to unit, for the week's goals with an amount target: their done tasks can log a value.
+  amountUnits?: Record<string, string>
 }
 
 const KEEP_LIFE_RUNNING = 'Keep life running'
@@ -52,6 +61,9 @@ export function dayOf(week: Week, date: string): Day {
     date,
     tasks: week.tasks.filter((task) => task.plannedDay === date),
     stillMatters: week.tasks.filter((task) => task.stillMatters),
+    amountUnits: Object.fromEntries(
+      week.goals.filter((goal) => goal.weeklyTarget.kind === 'amount').map((goal) => [goal.id, goal.weeklyTarget.unit]),
+    ),
   }
 }
 
@@ -95,7 +107,7 @@ export function goalSubline(task: Pick<Task, 'goalLabel' | 'aspiration'>): strin
 export function groupForList(plan: Day): Section[] {
   const tasks = doneLast(inDayOrder(visibleTasks(plan)))
   if (tasks.length === 0) return []
-  return [{ id: 'day', label: 'Tasks', rows: tasks.map((task) => rowFor(task, goalSubline(task))) }]
+  return [{ id: 'day', label: 'Tasks', rows: tasks.map((task) => rowFor(task, goalSubline(task), plan.amountUnits)) }]
 }
 
 export function groupByGoal(plan: Day): Section[] {
@@ -103,12 +115,12 @@ export function groupByGoal(plan: Day): Section[] {
   const maintenance: Group = {
     id: 'keep-life-running',
     title: KEEP_LIFE_RUNNING,
-    rows: doneLast(tasks.filter(isMaintenance)).map((task) => rowFor(task)),
+    rows: doneLast(tasks.filter(isMaintenance)).map((task) => rowFor(task, undefined, plan.amountUnits)),
   }
   const goalCards = cardsByPriority(tasks).map((cardTask) => ({
     id: cardOf(cardTask)!,
     title: goalSubline(cardTask)!,
-    rows: doneLast(tasks.filter((task) => cardOf(task) === cardOf(cardTask))).map((task) => rowFor(task)),
+    rows: doneLast(tasks.filter((task) => cardOf(task) === cardOf(cardTask))).map((task) => rowFor(task, undefined, plan.amountUnits)),
   }))
   return [maintenance, ...goalCards]
     .filter((section) => section.rows.length > 0)
@@ -159,15 +171,24 @@ function doneLast(tasks: Task[]): Task[] {
   return [...tasks.filter((task) => !isDone(task)), ...tasks.filter(isDone)]
 }
 
-function rowFor(task: Task, subline?: string): TaskRow {
+function rowFor(task: Task, subline?: string, amountUnits: Record<string, string> = {}): TaskRow {
   const outcome = outcomeLine(task)
+  const value = loggedValue(task, amountUnits)
   return {
     task,
     ...(task.timeOfDay && { timeLabel: timeLabel(task.timeOfDay) }),
     ...(subline && { subline }),
     ...(task.fixedDay && { fixed: true as const }),
     ...(outcome && { outcome }),
+    ...(value && { value }),
   }
+}
+
+function loggedValue(task: Task, amountUnits: Record<string, string>): LoggedValue | undefined {
+  const unit = task.goalId ? amountUnits[task.goalId] : undefined
+  if (!unit || !isDone(task)) return undefined
+  const logged = task.valueLogged
+  return { unit, logged, label: logged === null ? `Add ${unit}` : `${formatNumber(logged)} ${unit}` }
 }
 
 // One task per card, in its aspiration's priority order, an aspiration's goals before its own

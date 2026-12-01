@@ -7,13 +7,14 @@ import { QuitDayRow } from '../components/QuitDayRow.tsx'
 import { StillMattersCard } from '../components/StillMattersCard.tsx'
 import { ScreenMessage } from '../components/ScreenMessage.tsx'
 import { TaskRow } from '../components/TaskRow.tsx'
+import { ValueSheet } from '../components/ValueSheet.tsx'
 import { ViewToggle, type ViewOption } from '../components/ViewToggle.tsx'
 import type { TodayViewMode } from '../storage/viewPreference.ts'
 import '../components/progressBar.css'
 import type { Task } from '../api/types.ts'
 import { deleteTaskLine, removeTaskLine } from '../domain/deleting.ts'
 import type { NotOpenDay } from '../domain/notOpenDay.ts'
-import type { Section } from '../domain/today.ts'
+import type { Section, TaskRow as TaskRowData } from '../domain/today.ts'
 import { useDay, type MoveOffer, type StillMattersAsk } from '../hooks/useDay.ts'
 import { useFleetingMessage } from '../hooks/useFleetingMessage.ts'
 import './Day.css'
@@ -41,6 +42,7 @@ export function Day({ date, today, onBack, backLabel, onOpenComingUp }: DayProps
     view,
     setView,
     toggleDone,
+    logValue,
     bankRows,
     pull,
     sendToBank,
@@ -57,6 +59,7 @@ export function Day({ date, today, onBack, backLabel, onOpenComingUp }: DayProps
   // With nothing loaded, the message is all there is, so it stays.
   const shownMessage = useFleetingMessage(message, { sticky: !day, onGone: clearMessage })
   const [sheet, setSheet] = useState<Sheet>()
+  const [logging, setLogging] = useState<TaskRowData>()
   const [rescheduling, setRescheduling] = useState<StillMattersAsk>()
   const [moving, setMoving] = useState<{ task: Task; offer: MoveOffer }>()
   const focusAfterSwap = useRef<string>(undefined)
@@ -149,6 +152,7 @@ export function Day({ date, today, onBack, backLabel, onOpenComingUp }: DayProps
             doneLabel={isToday ? 'done today' : 'done this day'}
             canCheck={canCheckOff}
             onToggle={toggleDone}
+            onLogValue={setLogging}
             {...(offersMenu && {
               onSendToBank: sendToBank,
               onSwap: swapTask,
@@ -195,6 +199,18 @@ export function Day({ date, today, onBack, backLabel, onOpenComingUp }: DayProps
           {`${comingUp} ›`}
         </button>
       )}
+
+      <ValueSheet
+        open={logging !== undefined}
+        taskTitle={logging?.task.title}
+        unit={logging?.value?.unit}
+        initial={logging?.value?.logged}
+        onSave={(value) => {
+          if (logging) logValue(logging.task.id, value)
+          setLogging(undefined)
+        }}
+        onClose={() => setLogging(undefined)}
+      />
 
       <BankSheet
         open={sheet !== undefined}
@@ -338,6 +354,7 @@ type TaskGroupProps = {
   doneLabel: string
   canCheck: boolean
   onToggle: (taskId: string) => void
+  onLogValue: (row: TaskRowData) => void
   // All left out on a closed week's day: it offers only ticking (spec 081).
   onSendToBank?: (taskId: string) => void
   onSwap?: (task: Task) => void
@@ -347,7 +364,7 @@ type TaskGroupProps = {
   onDelete?: (task: Task) => void
 }
 
-function TaskGroup({ section, doneLabel, canCheck, onToggle, onSendToBank, onSwap, onMove, onRemove, onDelete }: TaskGroupProps) {
+function TaskGroup({ section, doneLabel, canCheck, onToggle, onLogValue, onSendToBank, onSwap, onMove, onRemove, onDelete }: TaskGroupProps) {
   const headingId = `group-${section.id}`
   const name = section.title ? { 'aria-labelledby': headingId } : { 'aria-label': section.label }
   return (
@@ -368,6 +385,7 @@ function TaskGroup({ section, doneLabel, canCheck, onToggle, onSendToBank, onSwa
             row={row}
             canCheck={canCheck}
             onToggle={() => onToggle(row.task.id)}
+            onLogValue={() => onLogValue(row)}
             onSendToBank={onSendToBank && (() => onSendToBank(row.task.id))}
             onSwap={onSwap && (() => onSwap(row.task))}
             onMove={onMove?.(row.task)}

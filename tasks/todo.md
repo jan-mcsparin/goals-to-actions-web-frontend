@@ -4,7 +4,7 @@
 - [x] 2. Target wording and the goal page
 - [x] 3. Choosing count or amount
 - [x] Checkpoint: tests, lint, build
-- [ ] 4. Logging a value
+- [x] 4. Logging a value
 - [ ] 5. Week reads amounts
 - [ ] 6. The This week bars
 - [ ] 6b. The endurance seed

@@ -4,7 +4,8 @@
 // signatures.
 import { addDays, fromLocalDay, mondayOf, mondayOfDay, toLocalDay, weekAfter } from './dates.ts'
 import { checkedOff, inTheBank, isDone, isInBank, isPlanned, placedOnDay, uncheckedOff } from '../domain/tasks.ts'
-import { isWithinGoal, MOST_AMOUNT, MOST_SESSIONS, nextMilestone, pushedDates } from '../domain/goalDetail.ts'
+import { isWithinGoal, MOST_SESSIONS, nextMilestone, pushedDates } from '../domain/goalDetail.ts'
+import { MOST_AMOUNT } from '../domain/targets.ts'
 import { isFixedDay } from '../domain/recurring.ts'
 import { isIntensity } from '../domain/settings.ts'
 import { NotFoundError, RefusedError, SignedOutError } from './errors.ts'

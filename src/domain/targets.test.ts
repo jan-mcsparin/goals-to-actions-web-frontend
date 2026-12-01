@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatNumber, progressLine, sessionsWorth, targetLine } from './targets.ts'
+import { formatNumber, parsedValue, progressLine, sessionsWorth, targetLine, unitLabel } from './targets.ts'
 
 const LIFTS = { kind: 'count', sessions: 3, amount: null, unit: 'lifting sessions' } as const
 const MILES = { kind: 'amount', sessions: 4, amount: 25, unit: 'miles' } as const
@@ -46,5 +46,26 @@ describe('sessionsWorth', () => {
 
   it('is capped at its sessions', () => {
     expect(sessionsWorth({ done: 40, of: 25 }, 4)).toBe(4)
+  })
+})
+
+describe('parsedValue', () => {
+  it('takes a number from 0 to 1,000,000, decimals allowed, or nothing for none', () => {
+    expect(parsedValue(' 5.5 ')).toBe(5.5)
+    expect(parsedValue('0')).toBe(0)
+    expect(parsedValue('.5')).toBe(0.5)
+    expect(parsedValue('1000000')).toBe(1_000_000)
+    expect(parsedValue('  ')).toBeNull()
+  })
+
+  it('refuses anything else', () => {
+    for (const text of ['five', '-1', '1000001', '1.2.3']) expect(parsedValue(text)).toBeUndefined()
+  })
+})
+
+describe('unitLabel', () => {
+  it('capitalizes the unit for a field label', () => {
+    expect(unitLabel('miles')).toBe('Miles')
+    expect(unitLabel('km')).toBe('Km')
   })
 })

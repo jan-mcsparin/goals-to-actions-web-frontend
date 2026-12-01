@@ -94,6 +94,8 @@ export type UseDay = {
   view: TodayViewMode
   setView: (view: TodayViewMode) => void
   toggleDone: (taskId: string) => void
+  // On a done task: the check-off sent again with the value, or with none to clear it (#32).
+  logValue: (taskId: string, value: number | null) => void
   bankRows?: TaskRow[]
   pull: (bankTaskId: string) => void
   sendToBank: (taskId: string) => void
@@ -167,6 +169,14 @@ export function useDay(date: string, today: string): UseDay {
         ? { kind: 'uncheck', id: newDeviceId(), taskId }
         : { kind: 'checkOff', id: newDeviceId(), taskId, checkOff: checkOffAt(new Date(), date < today ? date : undefined) },
     )
+  }
+
+  function logValue(taskId: string, value: number | null) {
+    const task = plan?.tasks.find((candidate) => candidate.id === taskId)
+    if (!task || !isDone(task) || !task.completedAt || !task.completedOn) return
+    setMessage(undefined)
+    const checkOff = { completedAt: task.completedAt, completedOn: task.completedOn, valueLogged: value }
+    void enqueue({ kind: 'checkOff', id: newDeviceId(), taskId, checkOff })
   }
 
   function pull(bankTaskId: string) {
@@ -275,6 +285,7 @@ export function useDay(date: string, today: string): UseDay {
     view,
     setView,
     toggleDone,
+    logValue,
     bankRows: bank && bankRows(bank),
     pull,
     sendToBank,

@@ -1,7 +1,7 @@
 import { act, renderHook, waitFor } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { addTask, checkOffTask, dropTask, getWeek, placeTask, moveTaskToBank, swapTasks, uncheckTask } from '../api/client.ts'
+import { addTask, checkOffTask, dropTask, getWeek, placeTask, moveTaskToBank, setWeeklyTarget, swapTasks, uncheckTask } from '../api/client.ts'
 import { resetStore } from '../api/mockStore.ts'
 import type { Week } from '../api/types.ts'
 import { queued, waitingCount } from '../api/queue.ts'
@@ -132,6 +132,57 @@ describe('useDay toggleDone', () => {
     expect(result.current.message).toBeUndefined()
     expect(waitingCount()).toBe(1)
     vi.mocked(checkOffTask).mockReset()
+  })
+})
+
+describe('useDay logValue (#32)', () => {
+  function rowOf(state: UseDay, taskId: string) {
+    return state.day?.sections.flatMap((section) => section.rows).find((row) => row.task.id === taskId)
+  }
+
+  async function doneUnderAmountGoal() {
+    await setWeeklyTarget('goal-strong', { kind: 'amount', sessions: 3, amount: 25, unit: 'miles' })
+    const loaded = await renderLoaded()
+    act(() => loaded.result.current.toggleDone('task-lift-today'))
+    await waitFor(() => expect(queued()).toEqual([]))
+    return loaded
+  }
+
+  it('sends the check-off again with the value, keeping its moment and day, and shows it at once', async () => {
+    const { result } = await doneUnderAmountGoal()
+    const done = rowOf(result.current, 'task-lift-today')!.task
+    vi.mocked(checkOffTask).mockReturnValueOnce(new Promise(() => {}))
+
+    act(() => result.current.logValue('task-lift-today', 5))
+
+    expect(rowOf(result.current, 'task-lift-today')?.value?.label).toBe('5 miles')
+    await waitFor(() =>
+      expect(vi.mocked(checkOffTask)).toHaveBeenLastCalledWith('task-lift-today', {
+        completedAt: done.completedAt,
+        completedOn: done.completedOn,
+        valueLogged: 5,
+      }),
+    )
+  })
+
+  it('clears the value when sent none', async () => {
+    const { result } = await doneUnderAmountGoal()
+    act(() => result.current.logValue('task-lift-today', 5))
+
+    act(() => result.current.logValue('task-lift-today', null))
+
+    expect(rowOf(result.current, 'task-lift-today')?.value?.label).toBe('Add miles')
+    await waitFor(() => expect(vi.mocked(checkOffTask)).toHaveBeenLastCalledWith('task-lift-today', expect.objectContaining({ valueLogged: null })))
+  })
+
+  it('does nothing on a task that is not done', async () => {
+    const { result } = await renderLoaded()
+    vi.mocked(checkOffTask).mockClear()
+
+    act(() => result.current.logValue('task-laundry', 5))
+
+    expect(statusOf(result.current, 'task-laundry')).toBe('planned')
+    expect(checkOffTask).not.toHaveBeenCalled()
   })
 })
 

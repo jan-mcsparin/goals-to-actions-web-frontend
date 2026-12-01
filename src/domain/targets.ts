@@ -4,6 +4,9 @@ import type { WeeklyTarget, WeekProgress } from '../api/types.ts'
 
 type Target = Pick<WeeklyTarget, 'kind' | 'sessions' | 'amount' | 'unit'>
 
+// The largest amount, or value logged, the API takes.
+export const MOST_AMOUNT = 1_000_000
+
 // "3 lifting sessions", or "25 miles over 4 sessions".
 export function targetLine({ kind, sessions, amount, unit }: Target): string {
   if (kind !== 'amount' || amount === null) return `${sessions} ${unit}`
@@ -25,4 +28,22 @@ export function formatNumber(value: number): string {
 // logged, rounded down and capped. 14 of 25 miles over 4 sessions is 2.
 export function sessionsWorth({ done, of }: WeekProgress, sessions: number): number {
   return Math.min(sessions, Math.floor((done / of) * sessions))
+}
+
+// A number from 0 to 1,000,000 as typed: "25", "12.5", ".5". Undefined for anything else.
+export function parsedDecimal(text: string): number | undefined {
+  const trimmed = text.trim()
+  if (!/^(\d+\.?\d*|\.\d+)$/.test(trimmed)) return undefined
+  const value = Number(trimmed)
+  return value <= MOST_AMOUNT ? value : undefined
+}
+
+// A value to log: a number, or null when the field is left empty. Undefined can't be saved.
+export function parsedValue(text: string): number | null | undefined {
+  return text.trim() === '' ? null : parsedDecimal(text)
+}
+
+// "Miles": the unit as a field's label.
+export function unitLabel(unit: string): string {
+  return unit.charAt(0).toUpperCase() + unit.slice(1)
 }
