@@ -134,6 +134,8 @@ export function useSession(onSignedIn: () => void): UseSession {
             setMessage(CODE_DIDNT_WORK)
           } else if (result.outcome === 'unsupported') {
             setMessage(UNSUPPORTED)
+          } else if (result.outcome === 'signedIn') {
+            finished('signedIn')
           } else {
             redeemed.current = result.options
             setStep('addPasskey')

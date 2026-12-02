@@ -32,6 +32,16 @@ npm run dev                            # add -- --host for the phone
 
 The dev server passes `/api` on to the API, path unchanged, so the phone reaches it through the same address as the app. Set `API_URL` to point it somewhere other than `http://localhost:8000`.
 
+### Trying it on your phone
+
+Over Wi-Fi the phone opens the laptop at its `.local` name over plain http, where passkeys can't work, so it signs in with a one-time code alone (ADR-014):
+
+1. Start the API with local sign-in on (`../api` README, "Try it on your phone"), and the dev server with `npm run dev -- --host`.
+2. On the phone, open `http://<LocalHostName>.local:5173` (`scutil --get LocalHostName` on the Mac says the name).
+3. **New device? Use a one-time code**, a code from `uv run python -m app.sign_in.command code founder` in `../api`, Continue: straight into the app, signed in for 14 days from last use.
+
+With local sign-in off, the code step says this browser can't use a passkey, and the code isn't spent. No install or offline open this way: the service worker also needs HTTPS.
+
 ### Signing in without a person (agents and tests)
 
 Signed in, the app needs a passkey, and a browser driven by an agent has no Touch ID. `tools/soft-passkey.js` is a software passkey for that: run it in the page, and `navigator.credentials` in that tab answers with a key made in the browser. Everything else is the real sign-in, checked by the API's WebAuthn library. It runs only on `http://localhost`, isn't part of the build, and holds no secret: adding its passkey still needs a one-time code.

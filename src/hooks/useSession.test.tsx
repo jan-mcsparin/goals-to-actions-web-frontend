@@ -265,6 +265,19 @@ describe('useSession', () => {
       expect(onSignedIn).toHaveBeenCalledTimes(1)
     })
 
+    it('signs straight in when the code alone did it (local sign-in)', async () => {
+      vi.mocked(redeemCode).mockResolvedValue({ outcome: 'signedIn' })
+      const { result } = await signedOutSession()
+      act(() => result.current.enterCode())
+
+      await act(() => result.current.submitCode('9F3K-ABCD'))
+
+      expect(addPasskey).not.toHaveBeenCalled()
+      expect(result.current.status).toBe('signedIn')
+      expect(result.current.step).toBe('signIn')
+      expect(onSignedIn).toHaveBeenCalledTimes(1)
+    })
+
     it('says when the code didn’t work, and stays on the code step', async () => {
       vi.mocked(redeemCode).mockResolvedValue({ outcome: 'didntWork' })
       const { result } = await signedOutSession()
