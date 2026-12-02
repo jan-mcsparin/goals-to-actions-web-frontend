@@ -500,12 +500,12 @@ it('shows a goal resumed under a retired aspiration under Other goals, active on
   const retired = screen.getByText('Retired (2)').closest('details')!
   await user.click(within(retired).getByText('Retired (2)'))
   await user.click(within(retired).getByRole('button', { name: 'Be fit' }))
-  const active = await screen.findByRole('region', { name: 'Active goals' })
+  const active = await screen.findByRole('region', { name: 'Kept going' })
   expect(within(active).getByRole('button', { name: /^Be strong/ })).toBeDefined()
   expect(within(screen.getByRole('region', { name: 'Paused goals' })).getAllByRole('button')).toHaveLength(2)
 })
 
-it("pausing a goal takes it out of Week and reads Paused on the tab; resuming puts its tasks back in the bank", async () => {
+it("pausing a goal takes it out of Week and reads Paused on the tab; resuming brings it back", async () => {
   localStorage.setItem('gta.screen', JSON.stringify({ screen: 'goal', goalId: 'goal-strong', from: { screen: 'aspirations' } }))
   const user = userEvent.setup()
   render(<App />)

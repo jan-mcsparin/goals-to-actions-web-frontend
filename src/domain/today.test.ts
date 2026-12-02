@@ -6,6 +6,7 @@ import {
   dayHeading,
   dayOf,
   goalSubline,
+  rowSubline,
   groupByGoal,
   groupForList,
   outcomeLine,
@@ -148,6 +149,27 @@ describe('goalSubline', () => {
 
   it("is the aspiration for a recurring item's task under one with no goal", () => {
     expect(goalSubline(task('Stretch', { recurringItemId: 'rec-stretch', aspiration: fit }))).toBe('Be fit')
+  })
+})
+
+describe('rowSubline', () => {
+  it('is only the aspiration for a goal session, which is titled with the goal', () => {
+    expect(rowSubline(task('Be strong', { goalId: 'goal-strong' }))).toBe('Be fit')
+  })
+
+  it('is nothing for a goal session with no aspiration', () => {
+    expect(rowSubline(task('Read more', { goalId: 'goal-read' }))).toBeUndefined()
+  })
+
+  it('is the goal and its aspiration for a task titled otherwise', () => {
+    expect(rowSubline(task('Buy a belt', { goalId: 'goal-strong', origin: 'byHand' }))).toBe('Be strong · Be fit')
+  })
+
+  it('is used for the day list and the bank', () => {
+    const session = task('Read more', { goalId: 'goal-read' })
+
+    expect(groupForList(plan([session]))[0].rows[0].subline).toBeUndefined()
+    expect(bankRows([{ ...session, plannedDay: null }])[0].subline).toBeUndefined()
   })
 })
 

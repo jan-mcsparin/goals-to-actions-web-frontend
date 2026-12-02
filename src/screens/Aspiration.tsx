@@ -237,7 +237,7 @@ function Retired({ page, onOpenGoal, onBringBack }: RetiredProps) {
 
       {page.activeGoals.length > 0 && (
         <section className="aspiration-section" aria-labelledby="aspiration-active">
-          <h2 id="aspiration-active">Active goals</h2>
+          <h2 id="aspiration-active">Kept going</h2>
           <GoalCards cards={page.activeGoals} onOpenGoal={onOpenGoal} />
         </section>
       )}

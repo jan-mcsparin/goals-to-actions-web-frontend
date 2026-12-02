@@ -103,11 +103,18 @@ export function goalSubline(task: Pick<Task, 'goalLabel' | 'aspiration'>): strin
   return task.aspiration ? `${task.goalLabel} · ${task.aspiration.name}` : task.goalLabel
 }
 
+// A task row's second line. A goal's session is titled with the goal, so the line doesn't name
+// it again: only the aspiration, and nothing without one. Otherwise it's goalSubline.
+export function rowSubline(task: Pick<Task, 'title' | 'goalLabel' | 'aspiration'>): string | undefined {
+  if (task.goalLabel && task.title === task.goalLabel) return task.aspiration?.name
+  return goalSubline(task)
+}
+
 // The day in order: timed tasks at their times across every kind, untimed after, done at the end.
 export function groupForList(plan: Day): Section[] {
   const tasks = doneLast(inDayOrder(visibleTasks(plan)))
   if (tasks.length === 0) return []
-  return [{ id: 'day', label: 'Tasks', rows: tasks.map((task) => rowFor(task, goalSubline(task), plan.amountUnits)) }]
+  return [{ id: 'day', label: 'Tasks', rows: tasks.map((task) => rowFor(task, rowSubline(task), plan.amountUnits)) }]
 }
 
 export function groupByGoal(plan: Day): Section[] {
@@ -128,7 +135,7 @@ export function groupByGoal(plan: Day): Section[] {
 }
 
 export function bankRows(tasks: Task[]): TaskRow[] {
-  return tasks.map((task) => rowFor(task, goalSubline(task)))
+  return tasks.map((task) => rowFor(task, rowSubline(task)))
 }
 
 // A task that went back to the bank is no longer part of today. One that ended with its week

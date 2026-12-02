@@ -420,8 +420,9 @@ export async function pauseGoal(goalId: string): Promise<Goal> {
   return structuredClone(goalOut(goal))
 }
 
-// Active again, from paused: its set-aside tasks this week go back to the
-// bank. Allowed under a retired aspiration: the goal keeps it.
+// Active again, from paused: its set-aside tasks this week come back. The
+// API places sessions on later days, as a new goal's; the stand-in, which
+// places none, leaves them in the bank. Allowed under a retired aspiration: the goal keeps it.
 export async function resumeGoal(goalId: string): Promise<Goal> {
   if (realApi) return realGoals.resumeGoal(goalId)
   return changeStatus(goalId, ['paused'], 'active', (goal) => {
@@ -812,7 +813,8 @@ export async function turnOffRecurringItem(itemId: string): Promise<RecurringIte
   return structuredClone(item)
 }
 
-// On again: its set-aside tasks this week go back to the bank.
+// On again: its set-aside tasks this week come back. The API places them on
+// later days, as a new item's; the stand-in leaves them in the bank.
 export async function turnOnRecurringItem(itemId: string): Promise<RecurringItem> {
   if (realApi) return realPlan.turnOnRecurringItem(itemId)
   const item = findRecurringItem(itemId)
