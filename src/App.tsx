@@ -186,6 +186,7 @@ function SessionEnded({ session }: { session: UseSession }) {
         message={session.message}
         onSignIn={session.signIn}
         onNotNow={session.notNow}
+        onCode={session.canUsePasskey ? undefined : (code) => void session.submitCode(code)}
       />
     </>
   )

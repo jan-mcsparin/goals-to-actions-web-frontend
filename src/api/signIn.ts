@@ -74,6 +74,12 @@ export async function signOut(): Promise<void> {
   await request<void>('POST', '/sign-in/sign-out')
 }
 
+// Whether this browser can sign in with a passkey at all. Where it can't (the
+// phone on the laptop's dev server), a code is the only way in.
+export function canUsePasskey(): boolean {
+  return !realApi || passkeysSupported()
+}
+
 function passkeysSupported(): boolean {
   return (
     typeof PublicKeyCredential !== 'undefined' &&

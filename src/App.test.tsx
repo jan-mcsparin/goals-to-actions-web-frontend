@@ -5,12 +5,18 @@ import { resumeGoal, retireAspiration, uncheckTask } from './api/client.ts'
 import { enqueue, flush } from './api/queue.ts'
 import { resetStore, store } from './api/mockStore.ts'
 import { signedOut } from './api/session.ts'
+import { canUsePasskey, redeemCode } from './api/signIn.ts'
 import App from './App.tsx'
 import { planStore } from './storage/planStore.ts'
 
 vi.mock('./api/client.ts', async (importOriginal) => {
   const actual = await importOriginal<typeof import('./api/client.ts')>()
   return { ...actual, uncheckTask: vi.fn(actual.uncheckTask) }
+})
+
+vi.mock('./api/signIn.ts', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('./api/signIn.ts')>()
+  return { ...actual, canUsePasskey: vi.fn(actual.canUsePasskey), redeemCode: vi.fn(actual.redeemCode) }
 })
 
 // Wednesday 11 Nov 2026, 9 a.m. local time.
@@ -819,6 +825,28 @@ describe('signing in', () => {
 })
 
 describe('a session that ends over what is stored', () => {
+  it('where passkeys can’t work, takes a code in the sheet and sends once signed in', async () => {
+    vi.mocked(canUsePasskey).mockReturnValueOnce(false)
+    vi.mocked(redeemCode).mockResolvedValueOnce({ outcome: 'signedIn' })
+    const user = userEvent.setup()
+    render(<App />)
+    await screen.findByRole('heading', { level: 1, name: 'Today · Wednesday' })
+    vi.mocked(uncheckTask).mockRejectedValueOnce(new Error('POST /tasks/t1/uncheck: 401'))
+    await act(async () => enqueue({ kind: 'uncheck', id: 'c1', taskId: 'no-such-task' }))
+
+    await act(async () => signedOut())
+
+    const sheet = await screen.findByRole('dialog', { name: 'Sign in to keep saving' })
+    expect(within(sheet).queryByRole('button', { name: 'Sign in with Face ID' })).toBeNull()
+    vi.mocked(uncheckTask).mockClear()
+    await user.type(within(sheet).getByLabelText('One-time code'), '9F3K-ABCD')
+    await user.click(within(sheet).getByRole('button', { name: 'Sign in' }))
+
+    expect(redeemCode).toHaveBeenCalledWith('9F3K-ABCD')
+    await waitFor(() => expect(uncheckTask).toHaveBeenCalledWith('no-such-task'))
+    expect(screen.queryByRole('dialog', { name: 'Sign in to keep saving' })).toBeNull()
+  })
+
   it('keeps the screen, asks with the count, leaves a banner after Not now, and sends once signed in', async () => {
     const user = userEvent.setup()
     render(<App />)

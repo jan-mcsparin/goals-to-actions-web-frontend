@@ -15,7 +15,7 @@ src/
   domain/          plain TS: what screens show, drawn from what the API sends (a day and the bank from the week, grouping, wording, pacing lines), and how a change shows before the API answers. No planning or rollover rules: the server owns those (ADR-008). No React imports. Unit-tested.
   storage/         On-device storage: the week documents, the queue and every other read's last response in IndexedDB (planStore.ts, memory where there's none, as in tests); Today's view choice, the open screen and the like in localStorage
   hooks/           React hooks wrapping api/, domain/ and storage/
-  screens/         Day (Today and any opened day), Week, ComingUp, Aspirations, Aspiration, Upkeep (Keep life running), GoalDetail, Settings, SignIn (in place of the app while signed out with nothing stored; a session that ends over stored data keeps the screen, with the session-ended sheet, then a banner); Add is a sheet
+  screens/         Day (Today and any opened day), Week, ComingUp, Aspirations, Aspiration, Upkeep (Keep life running), GoalDetail, Settings, SignIn (in place of the app while signed out with nothing stored; a session that ends over stored data keeps the screen, with the session-ended sheet, then a banner; where passkeys can't work, the sheet takes a one-time code); Add is a sheet
   components/      presentational pieces only
 ```
 

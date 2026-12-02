@@ -7,7 +7,7 @@ vi.mock('./request.ts', () => ({ request: vi.fn() }))
 const mode = vi.hoisted(() => ({ realApi: true }))
 vi.mock('./mode.ts', () => mode)
 
-const { addPasskey, redeemCode, signInWithPasskey, signOut } = await import('./signIn.ts')
+const { addPasskey, canUsePasskey, redeemCode, signInWithPasskey, signOut } = await import('./signIn.ts')
 
 const requestMock = vi.mocked(request)
 const credentials = { get: vi.fn(), create: vi.fn() }
@@ -94,6 +94,25 @@ describe('signInWithPasskey', () => {
     await expect(signInWithPasskey()).resolves.toBe('signedIn')
     expect(requestMock).not.toHaveBeenCalled()
     expect(credentials.get).not.toHaveBeenCalled()
+  })
+})
+
+describe('canUsePasskey', () => {
+  it('is true with the browser’s JSON functions', () => {
+    expect(canUsePasskey()).toBe(true)
+  })
+
+  it('is false without them, as on plain http', () => {
+    vi.stubGlobal('PublicKeyCredential', undefined)
+
+    expect(canUsePasskey()).toBe(false)
+  })
+
+  it('is true on mock data', () => {
+    vi.stubGlobal('PublicKeyCredential', undefined)
+    mode.realApi = false
+
+    expect(canUsePasskey()).toBe(true)
   })
 })
 

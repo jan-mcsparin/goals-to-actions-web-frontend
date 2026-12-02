@@ -46,4 +46,19 @@ describe('SessionEndedSheet', () => {
     expect(within(sheet()).getByRole('status').textContent).toBe("Sign-in didn't finish. Try again when you're ready.")
     expect(within(sheet()).getByRole('button', { name: 'Sign in with Face ID' }).hasAttribute('disabled')).toBe(true)
   })
+
+  it('takes a one-time code in place of Face ID where passkeys can’t work', async () => {
+    const onCode = vi.fn()
+    const user = userEvent.setup()
+    render(<SessionEndedSheet open waiting={1} onSignIn={() => {}} onNotNow={() => {}} onCode={onCode} />)
+
+    expect(within(sheet()).queryByRole('button', { name: 'Sign in with Face ID' })).toBeNull()
+    const signIn = within(sheet()).getByRole('button', { name: 'Sign in' })
+    expect(signIn.hasAttribute('disabled')).toBe(true)
+
+    await user.type(within(sheet()).getByLabelText('One-time code'), '9F3K-ABCD')
+    await user.click(signIn)
+
+    expect(onCode).toHaveBeenCalledWith('9F3K-ABCD')
+  })
 })
