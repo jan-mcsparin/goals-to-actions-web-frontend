@@ -7,6 +7,7 @@ import { SignIn } from './SignIn.tsx'
 function session(step: SignInStep, overrides: Partial<UseSession> = {}): UseSession {
   return {
     status: 'signedOut',
+    canUsePasskey: true,
     askingToSignIn: false,
     step,
     busy: false,

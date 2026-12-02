@@ -6,7 +6,7 @@ import { enqueue, resetQueue, waitingCount } from '../api/queue.ts'
 import { signedOut, signIns } from '../api/session.ts'
 import type { Change } from '../domain/replay.ts'
 import { planStore, resetPlanStore } from '../storage/planStore.ts'
-import { addPasskey, redeemCode, signInWithPasskey, signOut } from '../api/signIn.ts'
+import { addPasskey, canUsePasskey, redeemCode, signInWithPasskey, signOut } from '../api/signIn.ts'
 import type { PasskeyOptions } from '../api/types.ts'
 import { useSession } from './useSession.ts'
 
@@ -16,6 +16,7 @@ vi.mock('../api/client.ts', async (importOriginal) => ({
 }))
 
 vi.mock('../api/signIn.ts', () => ({
+  canUsePasskey: vi.fn(),
   signInWithPasskey: vi.fn(),
   redeemCode: vi.fn(),
   addPasskey: vi.fn(),
@@ -42,6 +43,7 @@ beforeEach(() => {
   resetPlanStore()
   resetQueue()
   vi.mocked(checkOffTask).mockReset().mockRejectedValue(new SignedOutError('not signed in'))
+  vi.mocked(canUsePasskey).mockReset().mockReturnValue(true)
   vi.mocked(signInWithPasskey).mockReset()
   vi.mocked(redeemCode).mockReset()
   vi.mocked(addPasskey).mockReset()
@@ -134,6 +136,49 @@ describe('useSession', () => {
       expect(result.current.status).toBe('sessionEnded')
       expect(result.current.askingToSignIn).toBe(true)
       expect(result.current.message).toBe(DIDNT_FINISH)
+    })
+
+    describe('where passkeys can’t work (local sign-in)', () => {
+      beforeEach(() => vi.mocked(canUsePasskey).mockReturnValue(false))
+
+      it('says so, for the sheet to take a code', async () => {
+        const { result } = await endedSession()
+
+        expect(result.current.canUsePasskey).toBe(false)
+      })
+
+      it('the banner’s Sign in opens the sheet and tries no passkey', async () => {
+        const { result } = await endedSession()
+        act(() => result.current.notNow())
+
+        await act(() => result.current.signIn())
+
+        expect(signInWithPasskey).not.toHaveBeenCalled()
+        expect(result.current.askingToSignIn).toBe(true)
+        expect(result.current.message).toBeUndefined()
+      })
+
+      it('a code from the sheet signs back in, closes it, and lets the app send and load', async () => {
+        vi.mocked(redeemCode).mockResolvedValue({ outcome: 'signedIn' })
+        const { result } = await endedSession()
+
+        await act(() => result.current.submitCode('9F3K-ABCD'))
+
+        expect(result.current.status).toBe('signedIn')
+        expect(result.current.askingToSignIn).toBe(false)
+        expect(onSignedIn).toHaveBeenCalledTimes(1)
+      })
+
+      it('a wrong code says so in the sheet, which stays', async () => {
+        vi.mocked(redeemCode).mockResolvedValue({ outcome: 'didntWork' })
+        const { result } = await endedSession()
+
+        await act(() => result.current.submitCode('nope'))
+
+        expect(result.current.status).toBe('sessionEnded')
+        expect(result.current.askingToSignIn).toBe(true)
+        expect(result.current.message).toBe(CODE_DIDNT_WORK)
+      })
     })
 
     it('ignores a 401 whose answer lands after a sign-in', async () => {
@@ -260,6 +305,19 @@ describe('useSession', () => {
 
       await act(() => result.current.addPasskey())
       expect(addPasskey).toHaveBeenCalledWith(OPTIONS)
+      expect(result.current.status).toBe('signedIn')
+      expect(result.current.step).toBe('signIn')
+      expect(onSignedIn).toHaveBeenCalledTimes(1)
+    })
+
+    it('signs straight in when the code alone did it (local sign-in)', async () => {
+      vi.mocked(redeemCode).mockResolvedValue({ outcome: 'signedIn' })
+      const { result } = await signedOutSession()
+      act(() => result.current.enterCode())
+
+      await act(() => result.current.submitCode('9F3K-ABCD'))
+
+      expect(addPasskey).not.toHaveBeenCalled()
       expect(result.current.status).toBe('signedIn')
       expect(result.current.step).toBe('signIn')
       expect(onSignedIn).toHaveBeenCalledTimes(1)

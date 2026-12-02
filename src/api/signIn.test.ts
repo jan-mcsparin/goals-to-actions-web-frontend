@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { SignedOutError } from './errors.ts'
+import { NotFoundError, SignedOutError } from './errors.ts'
 import { request } from './request.ts'
 import type { PasskeyOptions } from './types.ts'
 
@@ -7,7 +7,7 @@ vi.mock('./request.ts', () => ({ request: vi.fn() }))
 const mode = vi.hoisted(() => ({ realApi: true }))
 vi.mock('./mode.ts', () => mode)
 
-const { addPasskey, redeemCode, signInWithPasskey, signOut } = await import('./signIn.ts')
+const { addPasskey, canUsePasskey, redeemCode, signInWithPasskey, signOut } = await import('./signIn.ts')
 
 const requestMock = vi.mocked(request)
 const credentials = { get: vi.fn(), create: vi.fn() }
@@ -97,6 +97,25 @@ describe('signInWithPasskey', () => {
   })
 })
 
+describe('canUsePasskey', () => {
+  it('is true with the browser’s JSON functions', () => {
+    expect(canUsePasskey()).toBe(true)
+  })
+
+  it('is false without them, as on plain http', () => {
+    vi.stubGlobal('PublicKeyCredential', undefined)
+
+    expect(canUsePasskey()).toBe(false)
+  })
+
+  it('is true on mock data', () => {
+    vi.stubGlobal('PublicKeyCredential', undefined)
+    mode.realApi = false
+
+    expect(canUsePasskey()).toBe(true)
+  })
+})
+
 describe('redeemCode', () => {
   it('spends the code, trimmed, for the options to make a passkey', async () => {
     requestMock.mockResolvedValue(CREATE)
@@ -111,11 +130,27 @@ describe('redeemCode', () => {
     await expect(redeemCode('nope')).resolves.toEqual({ outcome: 'didntWork' })
   })
 
-  it('is unsupported without the browser’s JSON functions, and keeps the code unspent', async () => {
+  it('without passkeys, signs in with the code alone when local sign-in is on', async () => {
     vi.stubGlobal('PublicKeyCredential', undefined)
+    requestMock.mockResolvedValue(undefined)
+
+    await expect(redeemCode(' 9F3K-ABCD ')).resolves.toEqual({ outcome: 'signedIn' })
+    expect(requestMock).toHaveBeenCalledWith('POST', '/sign-in/local', { code: '9F3K-ABCD' })
+    expect(requestMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('without passkeys, is unsupported when local sign-in is off', async () => {
+    vi.stubGlobal('PublicKeyCredential', undefined)
+    requestMock.mockRejectedValue(new NotFoundError('404'))
 
     await expect(redeemCode('9F3K')).resolves.toEqual({ outcome: 'unsupported' })
-    expect(requestMock).not.toHaveBeenCalled()
+  })
+
+  it('without passkeys, didn’t work when the code is wrong, used or old', async () => {
+    vi.stubGlobal('PublicKeyCredential', undefined)
+    requestMock.mockRejectedValue(new SignedOutError('401'))
+
+    await expect(redeemCode('nope')).resolves.toEqual({ outcome: 'didntWork' })
   })
 
   it('redeems on mock data without the API', async () => {

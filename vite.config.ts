@@ -19,6 +19,9 @@ export default defineConfig({
     // The API serves its routes under /api, as it does hosted, so the path
     // passes on unchanged (ADR-011). Same origin for the laptop and the phone.
     proxy: { '/api': process.env.API_URL ?? 'http://localhost:8000' },
+    // The phone opens the dev server at the laptop's .local name over Wi-Fi
+    // (`npm run dev -- --host`), and signs in with a code alone (ADR-014).
+    allowedHosts: ['.local'],
   },
   plugins: [
     react(),

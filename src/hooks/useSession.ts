@@ -24,6 +24,8 @@ export type SessionStatus = 'signedIn' | 'sessionEnded' | 'signedOut'
 
 export type UseSession = {
   status: SessionStatus
+  // False where passkeys can't work: signing in again takes a code.
+  canUsePasskey: boolean
   // With the session ended: the sheet, rather than the banner.
   askingToSignIn: boolean
   step: SignInStep
@@ -44,6 +46,7 @@ export type UseSession = {
 // `onSignedIn` runs after each sign-in: App loads the open screen again.
 export function useSession(onSignedIn: () => void): UseSession {
   const [status, setStatus] = useState<SessionStatus>('signedIn')
+  const [canUsePasskey] = useState(passkeys.canUsePasskey)
   const [askingToSignIn, setAskingToSignIn] = useState(false)
   const [step, setStep] = useState<SignInStep>('signIn')
   const [message, setMessage] = useState<string>()
@@ -110,8 +113,10 @@ export function useSession(onSignedIn: () => void): UseSession {
   }
 
   // From the banner, the sheet opens with it: what didn't finish shows there.
+  // Without passkeys, the sheet takes a code instead: opening it is all.
   const signIn = () => {
     if (status === 'sessionEnded') setAskingToSignIn(true)
+    if (!canUsePasskey) return Promise.resolve()
     return run(async () => finished(await passkeys.signInWithPasskey()))
   }
 
@@ -134,6 +139,8 @@ export function useSession(onSignedIn: () => void): UseSession {
             setMessage(CODE_DIDNT_WORK)
           } else if (result.outcome === 'unsupported') {
             setMessage(UNSUPPORTED)
+          } else if (result.outcome === 'signedIn') {
+            finished('signedIn')
           } else {
             redeemed.current = result.options
             setStep('addPasskey')
@@ -201,6 +208,7 @@ export function useSession(onSignedIn: () => void): UseSession {
 
   return {
     status,
+    canUsePasskey,
     askingToSignIn,
     step,
     busy,
