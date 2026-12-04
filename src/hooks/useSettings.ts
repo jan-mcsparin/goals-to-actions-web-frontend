@@ -1,8 +1,10 @@
 // Settings, ready to render, and the one change it allows: intensity. Loads
-// through the API client. A new intensity shows at once; if a save fails,
-// settings are read again once the saves on their way are done, so the choice
-// shown is the one the API has (useSavesOnTheirWay). Export isn't built yet and says so, once settings have loaded, so
+// through the API client. A new intensity shows at once; if a save fails, the
+// choice goes back to the last one the API had, and settings are read again
+// once the saves on their way are done (useSavesOnTheirWay). Going back first
+// matters offline, where that read fails and would leave the guess showing. Export isn't built yet and says so, once settings have loaded, so
 // it never takes the place of a load failure.
+import { useRef } from 'react'
 import { getSettings, setIntensity } from '../api/client.ts'
 import type { Intensity } from '../api/types.ts'
 import { useLoaded } from './useLoaded.ts'
@@ -32,11 +34,30 @@ export function useSettings(): UseSettings {
     reload,
   } = useLoaded('settings', getSettings, LOAD_FAILED)
   const track = useSavesOnTheirWay(reload, setMessage)
+  // The intensity the API last had, as far as the phone knows, while choices are on their way.
+  const confirmed = useRef<Intensity>(undefined)
+  const onTheirWay = useRef(0)
+
+  function show(intensity: Intensity) {
+    setSettings((before) => before && { ...before, intensity })
+  }
 
   function chooseIntensity(intensity: Intensity) {
     if (!settings) return
-    setSettings((before) => before && { ...before, intensity })
-    track(setIntensity(intensity))
+    if (onTheirWay.current === 0) confirmed.current = settings.intensity
+    onTheirWay.current += 1
+    show(intensity)
+    const save = setIntensity(intensity).then(
+      (saved) => {
+        confirmed.current = intensity
+        return saved
+      },
+      (error: unknown) => {
+        if (confirmed.current) show(confirmed.current)
+        throw error
+      },
+    )
+    track(save.finally(() => (onTheirWay.current -= 1)))
   }
 
   function exportData() {
