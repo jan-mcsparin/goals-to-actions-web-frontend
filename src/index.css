@@ -28,6 +28,12 @@
   box-sizing: border-box;
 }
 
+/* Scrolling to a row (a tap, focus moving, find in page) stops it above the
+   fixed tab bar, not under it. */
+html {
+  scroll-padding-bottom: calc(var(--tab-bar-height) + env(safe-area-inset-bottom) + 0.5rem);
+}
+
 /* No top padding: each screen's pinned top (.screen-top) pads the status bar area itself. */
 body {
   margin: 0;
