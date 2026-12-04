@@ -14,7 +14,9 @@
 //
 // `reload()` reads the record again, as after a failed save, the same way: the
 // newest read lands, and a failed one keeps what's shown. A failed load never
-// replaces a message already showing, such as a failed save's.
+// replaces a message already showing, such as a failed save's. While the record
+// is on screen, as offline from the kept response, a failed load says nothing:
+// what's shown is the answer (ADR-004).
 import { useCallback, useEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react'
 import { NotFoundError, SignedOutError } from '../api/client.ts'
 import { planStore } from '../storage/planStore.ts'
@@ -121,5 +123,6 @@ export function useLoaded<T>(key: string, load: () => Promise<T>, loadFailed: st
     await planStore().responses.delete(key).catch(() => {})
   }
 
-  return { data, setData, message, setMessage, notFound, reload, forget }
+  const shown = data !== undefined && dataKey === key
+  return { data, setData, message: shown && message === loadFailed ? undefined : message, setMessage, notFound, reload, forget }
 }

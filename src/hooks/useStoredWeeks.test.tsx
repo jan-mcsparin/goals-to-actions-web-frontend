@@ -137,8 +137,22 @@ describe('useStoredWeeks', () => {
     await waitFor(() => expect(fresh).toHaveBeenCalledTimes(2))
   })
 
-  it('keeps showing the stored week when the fresh read fails, and says so', async () => {
+  it('keeps showing the stored week when the fresh read fails, and says nothing', async () => {
     await planStore().weeks.put(WEEK, aWeek([laundry]))
+    const fresh = vi.fn(async (): Promise<Week[]> => {
+      throw new TypeError('Failed to fetch')
+    })
+    const read = reading(fresh)
+
+    const { result } = renderHook(() => useStoredWeeks(read, LOAD_FAILED))
+
+    await waitFor(() => expect(titlesOf(result.current.weeks)).toEqual(['laundry']))
+    await waitFor(() => expect(fresh).toHaveBeenCalled())
+    await act(async () => {})
+    expect(result.current.message).toBeUndefined()
+  })
+
+  it('says so when the fresh read fails with nothing stored to show', async () => {
     const read = reading(async () => {
       throw new TypeError('Failed to fetch')
     })
@@ -146,7 +160,7 @@ describe('useStoredWeeks', () => {
     const { result } = renderHook(() => useStoredWeeks(read, LOAD_FAILED))
 
     await waitFor(() => expect(result.current.message).toBe(LOAD_FAILED))
-    expect(titlesOf(result.current.weeks)).toEqual(['laundry'])
+    expect(result.current.weeks).toBeUndefined()
   })
 
   it('says nothing when signed out: the sign-in page is the message', async () => {

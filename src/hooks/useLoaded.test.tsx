@@ -64,14 +64,24 @@ describe('useLoaded', () => {
     expect(result.current.data).toEqual({ name: 'Fresh' })
   })
 
-  it('keeps the stored response on a failed load, and says so', async () => {
+  it('keeps the stored response on a failed load, and says nothing while it shows', async () => {
     await planStore().responses.put('aspirations', { count: 3 })
 
+    const load = vi.fn(() => Promise.reject(new TypeError('Failed to fetch')))
+    const { result } = renderHook(() => useLoaded('aspirations', load, LOAD_FAILED))
+
+    await waitFor(() => expect(result.current.data).toEqual({ count: 3 }))
+    await act(async () => {})
+    expect(load).toHaveBeenCalled()
+    expect(result.current.message).toBeUndefined()
+  })
+
+  it('says so when a load fails with nothing kept to show', async () => {
     const load = () => Promise.reject(new TypeError('Failed to fetch'))
     const { result } = renderHook(() => useLoaded('aspirations', load, LOAD_FAILED))
 
     await waitFor(() => expect(result.current.message).toBe(LOAD_FAILED))
-    expect(result.current.data).toEqual({ count: 3 })
+    expect(result.current.data).toBeUndefined()
   })
 
   it('shows the stored response even when the load fails before it is read, as offline', async () => {
@@ -84,6 +94,7 @@ describe('useLoaded', () => {
     await waitFor(() => expect(result.current.message).toBe(LOAD_FAILED))
     await act(async () => stored.resolve({ count: 3 }))
     expect(result.current.data).toEqual({ count: 3 })
+    expect(result.current.message).toBeUndefined()
   })
 
   it("doesn't show another id's stored response", async () => {
@@ -180,7 +191,7 @@ describe('useLoaded reload', () => {
     expect(result.current.message).toBe("Couldn't save that. Try again.")
   })
 
-  it('says the load failed when the reload fails with nothing else to say', async () => {
+  it('says nothing when the reload fails over what is shown', async () => {
     let fails = false
     const load = () => (fails ? Promise.reject(new TypeError('Failed to fetch')) : Promise.resolve({ name: 'Shown' }))
     const { result } = renderHook(() => useLoaded('goal/g1', load, LOAD_FAILED))
@@ -189,7 +200,8 @@ describe('useLoaded reload', () => {
     fails = true
     await act(async () => result.current.reload())
 
-    expect(result.current.message).toBe(LOAD_FAILED)
+    expect(result.current.message).toBeUndefined()
+    expect(result.current.data).toEqual({ name: 'Shown' })
   })
 
   it('lets only the newest reload land', async () => {
