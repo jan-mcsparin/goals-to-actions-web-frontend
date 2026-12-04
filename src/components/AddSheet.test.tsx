@@ -298,12 +298,12 @@ describe('AddSheet on the Goal tab', () => {
     const { user } = await openGoalTab()
 
     await user.click(screen.getByRole('button', { name: 'Building' }))
-    expect(screen.getByRole('group', { name: 'Weekly target (optional)' })).toBeDefined()
+    expect(screen.getByRole('group', { name: 'Weekly target' })).toBeDefined()
     expect(screen.queryByLabelText('Start date')).toBeNull()
 
     await user.click(screen.getByRole('button', { name: 'Quitting' }))
     expect(screen.getByRole('button', { name: 'Quitting' }).getAttribute('aria-pressed')).toBe('true')
-    expect(screen.queryByRole('group', { name: 'Weekly target (optional)' })).toBeNull()
+    expect(screen.queryByRole('group', { name: 'Weekly target' })).toBeNull()
     expect(screen.getByLabelText('Start date')).toHaveProperty('value', TODAY)
 
     await user.click(screen.getByRole('button', { name: 'One-off' }))

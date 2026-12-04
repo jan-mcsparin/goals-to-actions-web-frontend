@@ -255,7 +255,8 @@ describe('emptyGoalDraft', () => {
 
 describe('goalReady', () => {
   const TODAY = '2026-11-11'
-  const ready: GoalDraft = { ...emptyGoalDraft(), type: 'building', sentence: 'Be strong: bench 175' }
+  const target = { kind: 'count' as const, amount: '', sessions: '3', unit: 'lifting sessions' }
+  const ready: GoalDraft = { ...emptyGoalDraft(), type: 'building', sentence: 'Be strong: bench 175', target }
   const draftWith = (changes: Partial<GoalDraft>): GoalDraft => ({ ...ready, ...changes })
 
   it('is ready with a type, a label and a line', () => {
@@ -281,6 +282,10 @@ describe('goalReady', () => {
 
   it('is ready with a whole weekly target and a unit', () => {
     expect(goalReady(draftWith({ target: { kind: 'count' as const, amount: '', sessions: '3', unit: 'lifting sessions' } }), TODAY)).toBe(true)
+  })
+
+  it('is not ready as a building goal with no weekly target, which the API needs', () => {
+    expect(goalReady(draftWith({ target: { kind: 'count', amount: '', sessions: '', unit: '' } }), TODAY)).toBe(false)
   })
 
   it.each([

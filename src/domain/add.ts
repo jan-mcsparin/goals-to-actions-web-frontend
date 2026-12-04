@@ -149,14 +149,14 @@ export function goalParts(draft: Pick<GoalDraft, 'sentence' | 'measurableLine'>)
   return { label: split.label, measurableLine: draft.measurableLine.trim() }
 }
 
-// A type, a label and a line. A weekly target is optional, but one that's
-// started must be whole. A deadline can't come before the start.
+// A type, a label and a line, and for a building goal a whole weekly target
+// (the API needs one). A deadline can't come before the start.
 export function goalReady(draft: GoalDraft, today: string): boolean {
   if (!draft.type) return false
   const { label, measurableLine } = goalParts(draft)
   if (!label || !measurableLine) return false
   if (draft.aspirationId === NEW_ASPIRATION && !draft.newAspirationName.trim()) return false
-  if (draft.type === 'building' && !targetBlankOrWhole(draft.target)) return false
+  if (draft.type === 'building' && !parsedTarget(draft.target)) return false
   const startDate = (draft.type === 'quitting' && draft.startDate) || today
   return !draft.deadline || isWithinGoal(draft.deadline, { startDate })
 }
@@ -177,11 +177,6 @@ export function goalInput(draft: GoalDraft & { type: GoalType }, today: string):
 // Shown over the new goal's page, where milestones (steps, for one-off) are added.
 export function goalConfirmation(type: GoalType): string {
   return `Saved. Add ${type === 'oneOff' ? 'steps' : 'milestones'} when you're ready.`
-}
-
-function targetBlankOrWhole(target: TargetDraft): boolean {
-  const blank = !target.sessions.trim() && !target.unit.trim() && !target.amount.trim()
-  return blank || parsedTarget(target) !== undefined
 }
 
 export type AspirationDraft = { name: string; why: string }
