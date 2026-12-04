@@ -27,9 +27,11 @@ type DayProps = {
   backLabel?: string
   // Today only: its last line opens Coming up.
   onOpenComingUp?: () => void
+  // Not signed in: the banner or sheet counts the changes waiting, so Today doesn't too.
+  signedOut?: boolean
 }
 
-export function Day({ date, today, onBack, backLabel, onOpenComingUp }: DayProps) {
+export function Day({ date, today, onBack, backLabel, onOpenComingUp, signedOut }: DayProps) {
   const {
     heading,
     weekTitle,
@@ -55,7 +57,7 @@ export function Day({ date, today, onBack, backLabel, onOpenComingUp }: DayProps
     answerQuitDay,
     clearQuitDay,
     rateUrge,
-  } = useDay(date, today)
+  } = useDay(date, today, { signedOut })
   // With nothing loaded, the message is all there is, so it stays.
   const shownMessage = useFleetingMessage(message, { sticky: !day, onGone: clearMessage })
   const [sheet, setSheet] = useState<Sheet>()

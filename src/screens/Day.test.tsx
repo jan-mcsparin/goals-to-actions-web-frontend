@@ -221,6 +221,19 @@ describe('Day', () => {
     vi.mocked(checkOffTask).mockReset()
   })
 
+  it("leaves the count to the banner while signed out", async () => {
+    vi.mocked(checkOffTask).mockRejectedValue(new Error('offline'))
+    const user = userEvent.setup()
+    render(<Day date={WEDNESDAY_DAY} today={WEDNESDAY_DAY} signedOut />)
+
+    await user.click(await screen.findByRole('checkbox', { name: 'Laundry' }))
+
+    await waitFor(() => expect(checkOffTask).toHaveBeenCalled())
+    await act(async () => {})
+    expect(screen.queryByText(/waiting to send/)).toBeNull()
+    vi.mocked(checkOffTask).mockReset()
+  })
+
   it("keeps a load failure until it's tapped", async () => {
     fakeTimeouts()
     vi.mocked(getWeek).mockRejectedValueOnce(new Error('offline'))
