@@ -157,8 +157,7 @@ export function goalReady(draft: GoalDraft, today: string): boolean {
   if (!label || !measurableLine) return false
   if (draft.aspirationId === NEW_ASPIRATION && !draft.newAspirationName.trim()) return false
   if (draft.type === 'building' && !parsedTarget(draft.target)) return false
-  const startDate = (draft.type === 'quitting' && draft.startDate) || today
-  return !draft.deadline || isWithinGoal(draft.deadline, { startDate })
+  return deadlineNote(draft, today) === undefined
 }
 
 // Why the deadline can't be saved, under its field; nothing when it can.
