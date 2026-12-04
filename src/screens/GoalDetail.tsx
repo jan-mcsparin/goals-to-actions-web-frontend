@@ -206,6 +206,7 @@ export function GoalDetail({ goalId, from, today, onBack, onOpenAspiration, onNo
       <AddMilestoneSheet
         open={sheet === 'milestone'}
         dateRange={page?.kind === 'current' ? page.dateRange : undefined}
+        today={today}
         onSave={(draft) => {
           goal.addMilestone(draft)
           closeSheet()
@@ -303,6 +304,7 @@ export function GoalDetail({ goalId, from, today, onBack, onOpenAspiration, onNo
           mode={sheet === 'adjust' ? 'adjust' : 'move'}
           initial={goal.reopenDraftFor(notYet.milestoneId)}
           dateRange={page?.kind === 'current' ? page.dateRange : undefined}
+          today={today}
           onSave={(changes) => {
             goal.reopen(notYet.milestoneId, changes)
             closeSheet()

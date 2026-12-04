@@ -11,13 +11,15 @@ type ReopenSheetProps = {
   mode: 'move' | 'adjust'
   initial: MilestoneDraft
   dateRange?: DateRange
+  // Names a date's year in a note only when it isn't this year's.
+  today: string
   onSave: (changes: ReopenChanges) => void
   onClose: () => void
 }
 
 // The fields live inside only while the sheet is open, so each opening starts
 // from the milestone as it is.
-export function ReopenSheet({ open, mode, initial, dateRange, onSave, onClose }: ReopenSheetProps) {
+export function ReopenSheet({ open, mode, initial, dateRange, today, onSave, onClose }: ReopenSheetProps) {
   const dialog = useModalDialog(open)
   const backdropClose = useBackdropClose(onClose)
   const titleId = useId()
@@ -32,6 +34,7 @@ export function ReopenSheet({ open, mode, initial, dateRange, onSave, onClose }:
           mode={mode}
           initial={initial}
           dateRange={dateRange}
+          today={today}
           onSave={onSave}
           onCancel={onClose}
         />
@@ -44,17 +47,18 @@ type ReopenFormProps = {
   mode: 'move' | 'adjust'
   initial: MilestoneDraft
   dateRange: DateRange
+  today: string
   onSave: (changes: ReopenChanges) => void
   onCancel: () => void
 }
 
-function ReopenForm({ mode, initial, dateRange, onSave, onCancel }: ReopenFormProps) {
+function ReopenForm({ mode, initial, dateRange, today, onSave, onCancel }: ReopenFormProps) {
   const [measurableLine, setMeasurableLine] = useState(initial.measurableLine)
   const [targetDate, setTargetDate] = useState(initial.targetDate)
   const lineId = useId()
   const dateId = useId()
   const dateNoteId = useId()
-  const dateProblem = milestoneDateNote(targetDate, dateRange)
+  const dateProblem = milestoneDateNote(targetDate, dateRange, today)
   const changes = parsedReopen(mode, { measurableLine, targetDate }, { startDate: dateRange.min, deadline: dateRange.max })
 
   return (
