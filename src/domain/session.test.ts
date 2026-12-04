@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { bannerLine, safeLine, unsentLine } from './session.ts'
+import { bannerLine, safeLine, unsentLine, unsentLostLine } from './session.ts'
 
 describe('safeLine', () => {
   it.each([
@@ -27,5 +27,14 @@ describe('unsentLine', () => {
     [3, "3 changes haven't been sent yet."],
   ])('with %i unsent', (unsent, line) => {
     expect(unsentLine(unsent)).toBe(line)
+  })
+})
+
+describe('unsentLostLine', () => {
+  it.each([
+    [1, 'Signing out deletes it from this phone.'],
+    [3, 'Signing out deletes them from this phone.'],
+  ])('with %i unsent', (unsent, line) => {
+    expect(unsentLostLine(unsent)).toBe(line)
   })
 })

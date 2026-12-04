@@ -22,3 +22,7 @@ export function bannerLine(waiting: number): string {
 export function unsentLine(unsent: number): string {
   return `${changes(unsent)} ${unsent === 1 ? "hasn't" : "haven't"} been sent yet.`
 }
+
+export function unsentLostLine(unsent: number): string {
+  return `Signing out deletes ${unsent === 1 ? 'it' : 'them'} from this phone.`
+}

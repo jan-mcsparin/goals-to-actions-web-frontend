@@ -194,9 +194,9 @@ describe('Settings, signing out', () => {
   })
 
   it.each([
-    [1, "1 change hasn't been sent yet."],
-    [3, "3 changes haven't been sent yet."],
-  ])('warns with %i unsent, and the button reads Sign out anyway', async (unsent, line) => {
+    [1, "1 change hasn't been sent yet.", 'it'],
+    [3, "3 changes haven't been sent yet.", 'them'],
+  ])('warns with %i unsent, and the button reads Sign out anyway', async (unsent, line, lost) => {
     const onSignOut = vi.fn()
     const user = userEvent.setup()
     const { rerender } = render(<Settings onBack={() => {}} onSignOut={onSignOut} />)
@@ -205,7 +205,7 @@ describe('Settings, signing out', () => {
     rerender(<Settings onBack={() => {}} onSignOut={onSignOut} unsent={unsent} />)
 
     const sheet = screen.getByRole('dialog', { name: 'Sign out of this device?' })
-    expect(sheet.textContent).toContain(`${line} Signing out deletes them from this phone.`)
+    expect(sheet.textContent).toContain(`${line} Signing out deletes ${lost} from this phone.`)
     await user.click(within(sheet).getByRole('button', { name: 'Sign out anyway' }))
     expect(onSignOut).toHaveBeenCalledOnce()
   })

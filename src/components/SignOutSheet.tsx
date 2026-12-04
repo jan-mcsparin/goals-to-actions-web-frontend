@@ -1,5 +1,5 @@
 import { useId } from 'react'
-import { unsentLine } from '../domain/session.ts'
+import { unsentLine, unsentLostLine } from '../domain/session.ts'
 import './editForm.css'
 import './SignOutSheet.css'
 import './sheet.css'
@@ -34,7 +34,7 @@ export function SignOutSheet({ open, busy, unsent, onSignOut, onClose }: SignOut
       </p>
       {unsent !== undefined && unsent > 0 && (
         <p className="sheet-note sign-out-warning" role="status">
-          <strong>{unsentLine(unsent)}</strong> Signing out deletes them from this phone.
+          <strong>{unsentLine(unsent)}</strong> {unsentLostLine(unsent)}
         </p>
       )}
       <div className="edit-form-actions sheet-actions">
