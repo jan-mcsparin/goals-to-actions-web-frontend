@@ -22,7 +22,7 @@ export async function getChoices(): Promise<AddChoices> {
 
 export async function getAspirations(): Promise<AspirationsOverview> {
   const [aspirations, goals, items, week] = await Promise.all([listAspirations(), listGoals(), listRecurringItems(), getWeek()])
-  return { aspirations, goals, recurringItems: items.filter((item) => item.active), weekGoals: week.goals }
+  return { aspirations, goals, recurringItems: items, weekGoals: week.goals }
 }
 
 export async function getAspiration(aspirationId: string): Promise<AspirationDetail> {

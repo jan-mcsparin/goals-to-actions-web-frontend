@@ -108,13 +108,13 @@ describe('getChoices', () => {
 })
 
 describe('getAspirations', () => {
-  it('lists the aspirations, every goal with its progress, and the recurring items that are on', async () => {
+  it('lists the aspirations, every goal with its progress, and the recurring items, on and off', async () => {
     serve([FIT, SPANISH], [STRONG, READING], [STRETCH, OLD_RUNS, TRASH])
 
     expect(await getAspirations()).toEqual({
       aspirations: [FIT, SPANISH],
       goals: [STRONG, READING],
-      recurringItems: [STRETCH, TRASH],
+      recurringItems: [STRETCH, OLD_RUNS, TRASH],
       weekGoals: WEEK_GOALS,
     })
     expect(fetchMock.mock.calls.map(([url]) => String(url).replace(/\d{4}-\d{2}-\d{2}$/, '{week}')).sort()).toEqual([

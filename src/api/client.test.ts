@@ -712,12 +712,12 @@ describe('getAspirations', () => {
     })
   })
 
-  it('returns only active recurring items', async () => {
+  it('returns the recurring items on and off: the tab counts the paused ones apart', async () => {
     store.recurringItems.find((item) => item.id === 'rec-hockey')!.active = false
 
     const { recurringItems } = await getAspirations()
 
-    expect(ids(recurringItems)).toEqual(['rec-laundry', 'rec-rent', 'rec-stretch', 'rec-trash'])
+    expect(recurringItems.find((item) => item.id === 'rec-hockey')?.active).toBe(false)
   })
 
   // As the API does: the latest target, which can start next week, on a goal of any status.
