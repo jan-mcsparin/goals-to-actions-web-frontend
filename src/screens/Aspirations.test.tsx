@@ -1,4 +1,4 @@
-import { act, render, screen, within } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { checkOffTask, getAspirations } from '../api/client.ts'
@@ -170,9 +170,7 @@ describe('Aspirations', () => {
     expect(screen.queryByRole('status')).toBeNull()
   })
 
-  it('opens from what it last showed when loading fails, and stays once the message is tapped', async () => {
-    fakeTimeouts()
-    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+  it('opens from what it last showed when loading fails, and says nothing', async () => {
     const first = render(<Aspirations onOpenAspiration={vi.fn()} onOpenGoal={vi.fn()} onOpenUpkeep={vi.fn()} onOpenSettings={vi.fn()} />)
     await screen.findByRole('region', { name: 'Be fit' })
     await act(async () => {})
@@ -182,9 +180,9 @@ describe('Aspirations', () => {
     renderTab()
 
     await screen.findByRole('region', { name: 'Be fit' })
-    await user.click(await screen.findByRole('button', { name: "Couldn't load your aspirations. Try again in a moment." }))
-    expect(screen.queryByRole('status')).toBeNull()
-    expect(screen.getByRole('region', { name: 'Be fit' })).toBeDefined()
+    await waitFor(() => expect(getAspirations).toHaveBeenCalled())
+    await act(async () => {})
+    expect(screen.queryByText("Couldn't load your aspirations. Try again in a moment.")).toBeNull()
   })
 
   it('never mentions pace or being behind', async () => {

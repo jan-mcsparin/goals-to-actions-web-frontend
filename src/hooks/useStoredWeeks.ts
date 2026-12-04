@@ -2,7 +2,8 @@
 // once, then the fresh read, which is stored in turn; with the queue's changes
 // replayed on top. Only open weeks are stored, and the stored weeks are never edited. Reads again on the data
 // revision and once the queue has emptied; a read settles the confirmed changes
-// it includes. A failed read keeps what's shown and says so.
+// it includes. A failed read keeps what's shown, and says so only when nothing
+// is: a week on screen, as offline from the phone, is the answer (ADR-004).
 import { useCallback, useEffect, useState, type Dispatch, type SetStateAction } from 'react'
 import { SignedOutError } from '../api/errors.ts'
 import { onEmptied, settle } from '../api/queue.ts'
@@ -85,7 +86,13 @@ export function useStoredWeeks(read: WeeksRead, loadFailed: string): StoredWeeks
   const reload = useCallback(() => setAsked((count) => count + 1), [])
 
   const shown = server?.read === read ? server.weeks : undefined
-  return { weeks: shown?.map((week) => replay(week, changes)), message, setMessage, keep, reload }
+  return {
+    weeks: shown?.map((week) => replay(week, changes)),
+    message: shown && message === loadFailed ? undefined : message,
+    setMessage,
+    keep,
+    reload,
+  }
 }
 
 // Only the current week and an open next week are kept on the phone; other weeks are read
