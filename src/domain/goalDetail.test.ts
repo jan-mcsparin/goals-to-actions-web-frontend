@@ -4,6 +4,7 @@ import { aTask } from '../test/tasks.ts'
 import type { AspirationRef, Goal, GoalDetail, Milestone, MilestoneStatus, WeeklyTarget } from '../api/types.ts'
 import {
   achievementLine,
+  milestoneDateNote,
   backLabel,
   canCondense,
   condenseTimeline,
@@ -853,5 +854,24 @@ describe('goalPage actions', () => {
 
   it('gives the End sheet what was achieved', () => {
     expect(current(detail()).achievement).toBe('1 of 4 milestones hit')
+  })
+})
+
+describe('milestoneDateNote', () => {
+  const range = { min: '2026-11-03', max: '2027-06-01' }
+
+  it('says nothing with no date, or one within the goal', () => {
+    expect(milestoneDateNote('', range)).toBeUndefined()
+    expect(milestoneDateNote('2026-11-03', range)).toBeUndefined()
+    expect(milestoneDateNote('2027-06-01', range)).toBeUndefined()
+  })
+
+  it('says why a date before the start or after the deadline won\'t save', () => {
+    expect(milestoneDateNote('2026-11-02', range)).toBe("That's before the goal starts, on Nov 3.")
+    expect(milestoneDateNote('2027-06-02', range)).toBe("That's after the goal's deadline, Jun 1.")
+  })
+
+  it('has no end without a deadline', () => {
+    expect(milestoneDateNote('2030-01-01', { min: '2026-11-03' })).toBeUndefined()
   })
 })

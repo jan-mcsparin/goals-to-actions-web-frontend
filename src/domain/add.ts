@@ -161,6 +161,13 @@ export function goalReady(draft: GoalDraft, today: string): boolean {
   return !draft.deadline || isWithinGoal(draft.deadline, { startDate })
 }
 
+// Why the deadline can't be saved, under its field; nothing when it can.
+export function deadlineNote(draft: GoalDraft, today: string): string | undefined {
+  const startDate = (draft.type === 'quitting' && draft.startDate) || today
+  if (!draft.deadline || isWithinGoal(draft.deadline, { startDate })) return undefined
+  return draft.type === 'quitting' ? "That's before the start date." : "That's already past."
+}
+
 // What the Add sheet sends to createGoal: only what the goal's type shows. A new
 // aspiration is left out; useAdd saves it first and sends its id.
 export function goalInput(draft: GoalDraft & { type: GoalType }, today: string): NewGoal {

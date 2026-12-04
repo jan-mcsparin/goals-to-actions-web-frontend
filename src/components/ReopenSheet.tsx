@@ -1,5 +1,5 @@
 import { useId, useState } from 'react'
-import { parsedReopen, type DateRange, type MilestoneDraft, type ReopenChanges } from '../domain/goalDetail.ts'
+import { milestoneDateNote, parsedReopen, type DateRange, type MilestoneDraft, type ReopenChanges } from '../domain/goalDetail.ts'
 import './editForm.css'
 import './sheet.css'
 import { useBackdropClose } from './useBackdropClose.ts'
@@ -53,6 +53,8 @@ function ReopenForm({ mode, initial, dateRange, onSave, onCancel }: ReopenFormPr
   const [targetDate, setTargetDate] = useState(initial.targetDate)
   const lineId = useId()
   const dateId = useId()
+  const dateNoteId = useId()
+  const dateProblem = milestoneDateNote(targetDate, dateRange)
   const changes = parsedReopen(mode, { measurableLine, targetDate }, { startDate: dateRange.min, deadline: dateRange.max })
 
   return (
@@ -83,9 +85,15 @@ function ReopenForm({ mode, initial, dateRange, onSave, onCancel }: ReopenFormPr
         value={targetDate}
         min={dateRange.min}
         max={dateRange.max}
+        aria-describedby={dateProblem ? dateNoteId : undefined}
         required={mode === 'move'}
         onChange={(event) => setTargetDate(event.target.value)}
       />
+      {dateProblem && (
+        <p id={dateNoteId} className="edit-form-note">
+          {dateProblem}
+        </p>
+      )}
       <p className="edit-form-note">Later milestones move by the same amount, up to the deadline.</p>
 
       <div className="edit-form-actions">

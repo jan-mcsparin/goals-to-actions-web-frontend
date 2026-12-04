@@ -281,6 +281,14 @@ export function isWithinGoal(day: string, goal: GoalSpan): boolean {
   return day >= goal.startDate && (!goal.deadline || day <= goal.deadline)
 }
 
+// Why a milestone's date can't be saved, under its field; nothing when it can.
+export function milestoneDateNote(day: string, { min, max }: DateRange): string | undefined {
+  if (!day) return undefined
+  if (day < min) return `That's before the goal starts, on ${dayLabel(min, min)}.`
+  if (max && day > max) return `That's after the goal's deadline, ${dayLabel(max, max)}.`
+  return undefined
+}
+
 // The page with a new milestone last, upcoming, as the API saves it.
 export function withMilestone(
   detail: GoalDetail,

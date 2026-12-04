@@ -1,6 +1,6 @@
 import { useId } from 'react'
 import type { GoalType } from '../api/types.ts'
-import { goalParts, needsLineField, NEW_ASPIRATION, type Choice, type GoalDraft } from '../domain/add.ts'
+import { deadlineNote, goalParts, needsLineField, NEW_ASPIRATION, type Choice, type GoalDraft } from '../domain/add.ts'
 import './AddSheet.css'
 import './editForm.css'
 import { TargetFields } from './TargetFields.tsx'
@@ -90,6 +90,8 @@ function GoalFields({ draft, today, aspirations, aspirationsMessage, onChange }:
   const baselineId = useId()
   const startId = useId()
   const deadlineId = useId()
+  const deadlineNoteId = useId()
+  const deadlineProblem = deadlineNote(draft, today)
   const { label, measurableLine } = goalParts(draft)
   const askForLine = draft.sentence.trim() !== '' && needsLineField(draft.sentence)
   const startDate = draft.startDate || today
@@ -199,8 +201,14 @@ function GoalFields({ draft, today, aspirations, aspirationsMessage, onChange }:
         type="date"
         value={draft.deadline}
         min={draft.type === 'quitting' ? startDate : today}
+        aria-describedby={deadlineProblem ? deadlineNoteId : undefined}
         onChange={(event) => onChange({ deadline: event.target.value })}
       />
+      {deadlineProblem && (
+        <p id={deadlineNoteId} className="edit-form-note">
+          {deadlineProblem}
+        </p>
+      )}
     </>
   )
 }
