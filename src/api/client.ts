@@ -284,7 +284,7 @@ export async function getAspirations(): Promise<AspirationsOverview> {
   return structuredClone({
     aspirations: store.aspirations,
     goals: store.goals.map(listedGoal),
-    recurringItems: store.recurringItems.filter((item) => item.active),
+    recurringItems: store.recurringItems,
     weekGoals: currentWeekGoals(),
   })
 }

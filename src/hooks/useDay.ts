@@ -127,7 +127,7 @@ function weekRead(monday: string): WeeksRead {
   }
 }
 
-export function useDay(date: string, today: string): UseDay {
+export function useDay(date: string, today: string, { signedOut = false }: { signedOut?: boolean } = {}): UseDay {
   const monday = mondayOfDay(date)
   const read = useMemo(() => weekRead(monday), [monday])
   const phonesWeek = mondayOfDay(today)
@@ -278,7 +278,8 @@ export function useDay(date: string, today: string): UseDay {
     weekTitle: weekTitle(monday, currentWeek(monday, week, today)),
     day: plan && week && viewOf(plan, week, view, today),
     asking: date === today ? asked.map(askAbout) : [],
-    waiting: date === today && queue.stalled ? waitingLine(queue.waiting) : undefined,
+    // Signed out, the banner or sheet says how many wait.
+    waiting: date === today && queue.stalled && !signedOut ? waitingLine(queue.waiting) : undefined,
     comingUp: date === today ? nextUpLine(week?.nextUp, today) : undefined,
     message,
     clearMessage: () => setMessage(undefined),

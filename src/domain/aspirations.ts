@@ -67,10 +67,12 @@ export function progressLabel(type: GoalType, hit: number, total: number): strin
   return `${type === 'oneOff' ? 'Step' : 'Milestone'} ${hit} of ${total}`
 }
 
-// "Milestone 1 of 6", "Step 3 of 6 · by Dec 15", or "Paused". The count is
-// the API's (progress), a reached goal already complete.
+// "Milestone 1 of 6", "Step 3 of 6 · by Dec 15", or "Paused", "Reached" or "Ended".
+// The count is the API's (progress).
 export function goalProgress(goal: ListedGoal): string {
   if (goal.status === 'paused') return 'Paused'
+  if (goal.status === 'reached') return 'Reached'
+  if (goal.status === 'ended') return 'Ended'
   const label = progressLabel(goal.type, goal.progress.hit, goal.progress.of)
   return goal.type === 'oneOff' && goal.deadline ? `${label} · by ${shortDate(goal.deadline)}` : label
 }
@@ -114,10 +116,15 @@ export function otherGoals(overview: AspirationsOverview): OtherGoals | undefine
   }
 }
 
-// The recurring items under no aspiration, as the Keep life running row says it.
+// The recurring items under no aspiration, as the Keep life running row says it: "3 recurring",
+// and "· 1 paused" for the paused ones its page also lists.
 export function upkeepLine(overview: Pick<AspirationsOverview, 'recurringItems'>): string {
-  const count = overview.recurringItems.filter((item) => item.active && item.aspirationId === null).length
-  return count === 0 ? 'No recurring items' : `${count} recurring`
+  const items = overview.recurringItems.filter((item) => item.aspirationId === null)
+  const active = items.filter((item) => item.active).length
+  const paused = items.length - active
+  if (items.length === 0) return 'No recurring items'
+  const parts = [active > 0 && `${active} recurring`, paused > 0 && `${paused} paused`].filter(Boolean)
+  return parts.join(' · ')
 }
 
 export function retiredAspirations(overview: Pick<AspirationsOverview, 'aspirations'>): RetiredAspiration[] {

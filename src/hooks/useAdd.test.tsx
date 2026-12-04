@@ -218,7 +218,8 @@ describe('useAdd', () => {
 })
 
 describe('useAdd on the Goal tab', () => {
-  const BE_STRONG = { type: 'building' as const, sentence: 'Be strong 2: bench 185' }
+  const LIFTING = { kind: 'count' as const, amount: '', sessions: '3', unit: 'lifting sessions' }
+  const BE_STRONG = { type: 'building' as const, sentence: 'Be strong 2: bench 185', target: LIFTING }
 
   function onGoalTab() {
     const added = renderAdd()
@@ -243,13 +244,15 @@ describe('useAdd on the Goal tab', () => {
     await waitFor(() => expect(result.current.aspirationsMessage).toBe("Couldn't load your aspirations. Try again in a moment."))
   })
 
-  it('can save once a type, a label and a line are in', () => {
+  it("can save once a type, a label and a line are in, and a building goal's target", () => {
     const { result } = onGoalTab()
     expect(result.current.canSave).toBe(false)
 
     act(() => result.current.editGoal({ sentence: 'Be strong 2: bench 185' }))
     expect(result.current.canSave).toBe(false)
     act(() => result.current.editGoal({ type: 'building' }))
+    expect(result.current.canSave).toBe(false)
+    act(() => result.current.editGoal({ target: LIFTING }))
 
     expect(result.current.canSave).toBe(true)
   })
@@ -342,7 +345,7 @@ describe('useAdd on the Goal tab', () => {
 
   it("adds a building goal's weekly target and its bank tasks", async () => {
     const { result } = onGoalTab()
-    act(() => result.current.editGoal({ ...BE_STRONG, target: { kind: 'count', amount: '', sessions: '3', unit: 'lifting sessions' } }))
+    act(() => result.current.editGoal(BE_STRONG))
 
     await act(async () => result.current.save())
 

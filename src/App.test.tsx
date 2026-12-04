@@ -625,6 +625,8 @@ describe('the Add sheet', () => {
         await user.type(screen.getByRole('textbox', { name: 'Goal' }), 'Be strong 2: bench 185')
         await screen.findByRole('option', { name: 'Be fit' })
         await user.selectOptions(screen.getByRole('combobox', { name: "What's this for?" }), 'Be fit')
+        await user.type(screen.getByRole('textbox', { name: 'How many' }), '3')
+        await user.type(screen.getByRole('textbox', { name: 'Unit' }), 'lifting sessions')
       })
 
       expect(await screen.findByRole('heading', { level: 1, name: 'Be strong 2' })).toBeDefined()

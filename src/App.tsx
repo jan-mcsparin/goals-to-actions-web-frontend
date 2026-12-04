@@ -81,6 +81,7 @@ function App() {
               key="today"
               date={today}
               today={today}
+              signedOut={session.status !== 'signedIn'}
               onOpenComingUp={() => goTo({ screen: 'comingUp', from: { screen: 'today' } })}
             />
           )}

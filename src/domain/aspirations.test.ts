@@ -152,7 +152,11 @@ describe('goalProgress', () => {
   it("reads the goal's progress as the API counts it", () => {
     expect(goalProgress(listedGoal('strong', 1, 6))).toBe('Milestone 1 of 6')
     expect(goalProgress(listedGoal('look-good', 0, 1))).toBe('Milestone 0 of 1')
-    expect(goalProgress(listedGoal('5k', 4, 4, { status: 'reached' }))).toBe('Milestone 4 of 4')
+  })
+
+  it('reads Reached or Ended for a past goal', () => {
+    expect(goalProgress(listedGoal('5k', 4, 4, { status: 'reached' }))).toBe('Reached')
+    expect(goalProgress(listedGoal('look-good', 0, 1, { status: 'ended' }))).toBe('Ended')
   })
 
   it('adds the deadline to a one-off goal, and to no other type', () => {
@@ -226,8 +230,7 @@ describe('otherGoals', () => {
       { goalId: 'passport', label: 'passport', progress: 'Step 0 of 1 · by Dec 19' },
       { goalId: 'reading', label: 'reading', progress: 'Paused' },
     ])
-    expect(other?.past.map((row) => row.goalId)).toEqual(['taxes', 'blog'])
-    expect(other?.past[0].progress).toBe('Step 1 of 1')
+    expect(other?.past.map((row) => row.progress)).toEqual(['Reached', 'Ended'])
   })
 
   it('takes in an active goal whose aspiration is retired, until it is brought back', () => {
@@ -261,10 +264,12 @@ describe('otherGoals', () => {
 })
 
 describe('upkeepLine', () => {
-  it('counts the active recurring items with no aspiration', () => {
+  it('counts the recurring items with no aspiration, the paused ones apart', () => {
     const recurringItems = [recurring('Pay rent'), recurring('Laundry'), recurring('Old chore', undefined, false), recurring('Stretch', 'fit')]
 
-    expect(upkeepLine({ recurringItems })).toBe('2 recurring')
+    expect(upkeepLine({ recurringItems })).toBe('2 recurring · 1 paused')
+    expect(upkeepLine({ recurringItems: recurringItems.slice(0, 2) })).toBe('2 recurring')
+    expect(upkeepLine({ recurringItems: [recurring('Old chore', undefined, false)] })).toBe('1 paused')
   })
 
   it('says so when there are none', () => {

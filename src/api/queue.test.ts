@@ -165,6 +165,26 @@ describe('enqueue and send', () => {
   })
 })
 
+describe('a change refused after a failed send', () => {
+  it('is dropped on the next try, and nothing waits any more', async () => {
+    vi.mocked(checkOffTask).mockRejectedValueOnce(new TypeError('Failed to fetch')).mockRejectedValueOnce(new NotFoundError('gone'))
+    const page = Object.assign(new EventTarget(), { visibilityState: 'visible' })
+    const network = new EventTarget()
+    const uninstall = installTriggers(page, network)
+    await enqueue(checkOff('c1', 't1'))
+    await flush()
+    expect(isStalled()).toBe(true)
+
+    network.dispatchEvent(new Event('online'))
+    await flush()
+
+    expect(queued()).toEqual([])
+    expect(waitingCount()).toBe(0)
+    expect(isStalled()).toBe(false)
+    uninstall()
+  })
+})
+
 describe('a change made while the queue is still loading', () => {
   it('is sent without waiting for another trigger', async () => {
     let release = () => {}

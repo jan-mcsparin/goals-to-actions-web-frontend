@@ -127,7 +127,7 @@ export type AddChoices = {
 export type AspirationsOverview = {
   aspirations: Aspiration[] // active and retired
   goals: ListedGoal[] // every status
-  recurringItems: RecurringItem[] // active ones
+  recurringItems: RecurringItem[] // on and off
   weekGoals: WeekGoal[] // the current week's goals, as its read sends them, with their progress
 }
 

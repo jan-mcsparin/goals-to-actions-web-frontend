@@ -176,7 +176,8 @@ export function barSegments({ goalSessions, upkeep, added }: DayCounts, against:
 }
 
 export function weekBarLabel(counts: WeekCounts): string {
-  return `About ${total(counts)} things, against a typical week of ${TYPICAL_WEEK}`
+  const count = total(counts)
+  return `About ${count} ${count === 1 ? 'thing' : 'things'}, against a typical week of ${TYPICAL_WEEK}`
 }
 
 export function dayBarLabel(counts: DayCounts, cap: number): string {

@@ -288,6 +288,7 @@ describe('barSegments', () => {
 describe('bar labels', () => {
   it('reads a week against a typical week, and a day against its cap', () => {
     expect(weekBarLabel({ goalSessions: 8, goals: 3, upkeep: 6, added: 2 })).toBe('About 16 things, against a typical week of 25')
+    expect(weekBarLabel({ goalSessions: 0, goals: 0, upkeep: 1, added: 0 })).toBe('About 1 thing, against a typical week of 25')
     expect(dayBarLabel({ goalSessions: 1, upkeep: 1, added: 1 }, 4)).toBe('3 of 4 for a day')
   })
 })

@@ -13,6 +13,7 @@ import {
   goalConfirmation,
   goalInput,
   goalParts,
+  deadlineNote,
   goalReady,
   MONTH_DAY_OPTIONS,
   NEW_ASPIRATION,
@@ -255,7 +256,8 @@ describe('emptyGoalDraft', () => {
 
 describe('goalReady', () => {
   const TODAY = '2026-11-11'
-  const ready: GoalDraft = { ...emptyGoalDraft(), type: 'building', sentence: 'Be strong: bench 175' }
+  const target = { kind: 'count' as const, amount: '', sessions: '3', unit: 'lifting sessions' }
+  const ready: GoalDraft = { ...emptyGoalDraft(), type: 'building', sentence: 'Be strong: bench 175', target }
   const draftWith = (changes: Partial<GoalDraft>): GoalDraft => ({ ...ready, ...changes })
 
   it('is ready with a type, a label and a line', () => {
@@ -281,6 +283,10 @@ describe('goalReady', () => {
 
   it('is ready with a whole weekly target and a unit', () => {
     expect(goalReady(draftWith({ target: { kind: 'count' as const, amount: '', sessions: '3', unit: 'lifting sessions' } }), TODAY)).toBe(true)
+  })
+
+  it('is not ready as a building goal with no weekly target, which the API needs', () => {
+    expect(goalReady(draftWith({ target: { kind: 'count', amount: '', sessions: '', unit: '' } }), TODAY)).toBe(false)
   })
 
   it.each([
@@ -587,5 +593,25 @@ describe('editing a recurring item', () => {
 
   it('needs a name', () => {
     expect(recurringEditReady({ ...recurringDraftOf(trash), name: '  ' }, trash)).toBe(false)
+  })
+})
+
+describe('deadlineNote', () => {
+  const TODAY = '2026-11-11'
+  const draft = { ...emptyGoalDraft(), type: 'building' as const }
+
+  it('says nothing with no deadline, or one on or after the start', () => {
+    expect(deadlineNote(draft, TODAY)).toBeUndefined()
+    expect(deadlineNote({ ...draft, deadline: TODAY }, TODAY)).toBeUndefined()
+  })
+
+  it('says a deadline before today is already past', () => {
+    expect(deadlineNote({ ...draft, deadline: '2026-11-10' }, TODAY)).toBe("That's already past.")
+  })
+
+  it("measures a quitting goal's deadline from its start date", () => {
+    const quitting = { ...draft, type: 'quitting' as const, startDate: '2026-11-20' }
+    expect(deadlineNote({ ...quitting, deadline: '2026-11-19' }, TODAY)).toBe("That's before the start date.")
+    expect(deadlineNote({ ...quitting, deadline: '2026-11-20' }, TODAY)).toBeUndefined()
   })
 })

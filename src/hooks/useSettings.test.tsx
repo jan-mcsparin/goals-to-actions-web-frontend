@@ -64,6 +64,30 @@ describe('useSettings', () => {
     await waitFor(() => expect(result.current.intensity).toBe('normal'))
   })
 
+  it('goes back to the last intensity the API had when offline, where the read after fails too', async () => {
+    const { result } = await loaded()
+    vi.mocked(setIntensity).mockRejectedValueOnce(new Error('offline'))
+    vi.mocked(getSettings).mockRejectedValueOnce(new Error('offline'))
+
+    act(() => result.current.chooseIntensity('easingOff'))
+
+    await waitFor(() => expect(result.current.message).toBe("Couldn't save that. Try again."))
+    await waitFor(() => expect(getSettings).toHaveBeenCalledTimes(2))
+    expect(result.current.intensity).toBe('normal')
+  })
+
+  it('goes back to the intensity the API had, not the first of two quick taps, when both fail offline', async () => {
+    const { result } = await loaded()
+    vi.mocked(setIntensity).mockRejectedValueOnce(new Error('offline')).mockRejectedValueOnce(new Error('offline'))
+    vi.mocked(getSettings).mockRejectedValueOnce(new Error('offline'))
+
+    act(() => result.current.chooseIntensity('easingOff'))
+    act(() => result.current.chooseIntensity('goingHard'))
+
+    await waitFor(() => expect(getSettings).toHaveBeenCalledTimes(2))
+    expect(result.current.intensity).toBe('normal')
+  })
+
   it("ends on the API's intensity, with a message, when the first of two quick taps fails", async () => {
     let failFirst: (reason: Error) => void = () => {}
     vi.mocked(setIntensity).mockImplementationOnce(
