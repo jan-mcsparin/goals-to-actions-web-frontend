@@ -3,7 +3,7 @@
 // change; a rule does nothing when its task isn't in the week. The stored week
 // is never changed: each rule returns a new one.
 import { mondayOfDay, weekAfter } from '../api/dates.ts'
-import type { CheckOff, NewTask, QuitDay, Task, UrgeLevel, Week } from '../api/types.ts'
+import type { CheckOff, NewTask, QuitDay, Task, UrgeLevel, Week, WeekCounts } from '../api/types.ts'
 import { checkedOff, inTheBank, placedOnDay, uncheckedOff } from './tasks.ts'
 
 // Where a new task is expected to go: a week's bank (no day), or a day in it.
@@ -29,7 +29,7 @@ export type QuitChange =
   | { kind: 'clearUrgeRating'; id: string; goalId: string; day: string }
 
 export function replay(week: Week, changes: Change[]): Week {
-  return changes.reduce(applyChange, week)
+  return changes.reduce((before, change) => recounted(before, applyChange(before, change)), week)
 }
 
 function applyChange(week: Week, change: Change): Week {
@@ -169,4 +169,48 @@ function dayPlace(day: string, current: Week | undefined, today: string): Place 
   const week = mondayOfDay(day)
   if (day >= today && (!current || week >= current.week)) return { week, day }
   return current ? { week: current.week, day: null } : null
+}
+
+type Origin = Task['origin']
+type Bucket = 'goalSessions' | 'upkeep' | 'added'
+
+const BUCKETS: Record<Origin, Bucket> = { weeklyTarget: 'goalSessions', recurringItem: 'upkeep', byHand: 'added' }
+
+// The week's and each day's counts, and whether a day is full, follow the tasks a change moved,
+// added or took out of the week, as the server counts them: every task the read returns, and on
+// a day each one with that planned day. A day with no counts (a week not yet open) stays as sent.
+function recounted(before: Week, after: Week): Week {
+  if (after === before || after.tasks === before.tasks) return after
+  const was = new Map(before.tasks.map((task) => [task.id, task]))
+  const is = new Map(after.tasks.map((task) => [task.id, task]))
+  const ids = new Set([...was.keys(), ...is.keys()])
+  let counts = after.counts
+  let days = after.days
+  for (const id of ids) {
+    const from = was.get(id)
+    const to = is.get(id)
+    if (from?.plannedDay === to?.plannedDay && (from === undefined) === (to === undefined)) continue
+    if (from) {
+      if (!to) counts = withCount(counts, BUCKETS[from.origin], -1)
+      days = withDayCount(days, from, -1)
+    }
+    if (to) {
+      if (!from) counts = withCount(counts, BUCKETS[to.origin], 1)
+      days = withDayCount(days, to, 1)
+    }
+  }
+  return counts === after.counts && days === after.days ? after : { ...after, counts, days }
+}
+
+function withCount<T extends Omit<WeekCounts, 'goals'>>(counts: T, bucket: Bucket, by: number): T {
+  return { ...counts, [bucket]: Math.max(0, counts[bucket] + by) }
+}
+
+function withDayCount(days: Week['days'], task: Task, by: number): Week['days'] {
+  if (task.plannedDay === null || task.state === 'dropped') return days
+  return days.map((mark) => {
+    if (mark.day !== task.plannedDay || !mark.counts) return mark
+    const counts = withCount(mark.counts, BUCKETS[task.origin], by)
+    return { ...mark, counts, full: counts.goalSessions + counts.upkeep + counts.added >= mark.cap }
+  })
 }

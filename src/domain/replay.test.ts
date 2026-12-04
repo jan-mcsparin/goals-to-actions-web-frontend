@@ -202,6 +202,62 @@ describe('replay', () => {
   })
 })
 
+describe('replay, the counts', () => {
+  const NONE = { goalSessions: 0, upkeep: 0, added: 0 }
+  const marks = (counted: Record<string, typeof NONE>) =>
+    Object.entries(counted).map(([day, counts]) => ({ day, cap: 2, full: false, counts }))
+
+  it("moves a placed task's count from the bank to its day, and marks the day full at its cap", () => {
+    const stored = weekOf([laundry, ballot], {
+      counts: { goalSessions: 0, goals: 0, upkeep: 0, added: 2 },
+      days: marks({ [TODAY]: { ...NONE, added: 1 }, '2026-11-12': NONE }),
+    })
+
+    const shown = replay(stored, [{ kind: 'place', id: 'c1', taskId: 'ballot', week: WEEK, day: TODAY }])
+
+    expect(shown.days[0]).toMatchObject({ counts: { ...NONE, added: 2 }, full: true })
+    expect(shown.counts.added).toBe(2)
+  })
+
+  it('moves the counts with a move between days, a swap and back to the bank', () => {
+    const stored = weekOf([laundry, ballot], {
+      days: marks({ [TODAY]: { ...NONE, added: 1 }, '2026-11-12': NONE }),
+    })
+
+    const moved = replay(stored, [{ kind: 'place', id: 'c1', taskId: 'laundry', week: WEEK, day: '2026-11-12' }])
+    expect(moved.days.map((mark) => mark.counts?.added)).toEqual([0, 1])
+
+    const swapped = replay(stored, [{ kind: 'swap', id: 'c1', taskId: 'laundry', week: WEEK, bankTaskId: 'ballot', day: TODAY }])
+    expect(swapped.days.map((mark) => mark.counts?.added)).toEqual([1, 0])
+
+    const banked = replay(stored, [{ kind: 'toBank', id: 'c1', taskId: 'laundry', week: WEEK }])
+    expect(banked.days.map((mark) => mark.counts?.added)).toEqual([0, 0])
+  })
+
+  it('counts a task added offline in the week, and on its day', () => {
+    const stored = weekOf([], { days: marks({ [TODAY]: NONE }) })
+
+    const shown = replay(stored, [
+      { kind: 'addTask', id: 'c1', taskId: 'stamps', task: { title: 'Buy stamps', day: TODAY }, goalLabel: null, place: { week: WEEK, day: TODAY } },
+    ])
+
+    expect(shown.counts.added).toBe(1)
+    expect(shown.days[0].counts?.added).toBe(1)
+  })
+
+  it('leaves the counts alone for a check-off, and a week not yet open as sent', () => {
+    const stored = weekOf([laundry, ballot], { days: [{ day: TODAY, cap: 2, full: false, counts: null }] })
+
+    const shown = replay(stored, [
+      { kind: 'checkOff', id: 'c1', taskId: 'laundry', checkOff: CHECK_OFF },
+      { kind: 'place', id: 'c2', taskId: 'ballot', week: WEEK, day: TODAY },
+    ])
+
+    expect(shown.days).toEqual(stored.days)
+    expect(shown.counts).toEqual(stored.counts)
+  })
+})
+
 describe("replay, a waiting step put on a day (spec 031)", () => {
   const step = aTask('step', { week: null, goalId: 'goal-garage', origin: 'byHand' })
 
