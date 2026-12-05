@@ -1,6 +1,6 @@
 # 112: One task sheet
 
-- [ ] 1. Client and types
+- [x] 1. Client and types
 - [ ] 2. Queue and replay
 - [ ] 3. What the sheet offers (`domain/taskSheet.ts`)
 - [ ] 4. The row and the sheet

@@ -22,6 +22,7 @@ import {
   placeTask,
   swapTasks,
   uncheckTask,
+  updateTask,
   wrapUpWeek,
 } from './realPlan.ts'
 
@@ -111,6 +112,20 @@ describe('what the person does to a task', () => {
       'POST',
       '/api/tasks/t1/swap',
       { week: '2026-11-16', bankTaskId: 't2', day: '2026-11-18' },
+    ],
+    [
+      'swap across weeks',
+      () => swapTasks('t1', { week: '2026-11-23', bankWeek: '2026-11-16', bankTaskId: 't2', day: '2026-11-24' }),
+      'POST',
+      '/api/tasks/t1/swap',
+      { week: '2026-11-23', bankWeek: '2026-11-16', bankTaskId: 't2', day: '2026-11-24' },
+    ],
+    [
+      'edit',
+      () => updateTask('t1', { title: 'Call the vet', dueDate: null, timeOfDay: null }),
+      'PATCH',
+      '/api/tasks/t1',
+      { title: 'Call the vet', dueDate: null, timeOfDay: null },
     ],
     ['still matters: keep', () => answerStillMatters('t1', { answer: 'keep' }), 'POST', '/api/tasks/t1/still-matters', { answer: 'keep' }],
     [

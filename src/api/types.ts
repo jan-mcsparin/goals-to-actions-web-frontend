@@ -63,6 +63,14 @@ export type TimeOfDay = Schemas['TimeOfDay']
 // waits (the upcoming list) or is set aside.
 export type Task = Schemas['Task']
 
+// A task's edit, sent whole: title, due date and time. Where it is doesn't change. Queued; refused
+// (409) once the task is done, dropped or lapsed.
+export type TaskEdit = Schemas['TaskEdit']
+
+// A swap: the task goes to its week's bank, the bank task onto the day. `bankWeek` names the bank
+// task's week when it's another (this week's bank, for a task in next week).
+export type Swap = Schemas['Swap']
+
 // What "Still matter?" sends: keep it, put it on a day (as placeTask does), or drop it.
 export type StillMattersAnswer = Schemas['KeepIt'] | Schemas['ScheduleIt'] | Schemas['DropIt']
 

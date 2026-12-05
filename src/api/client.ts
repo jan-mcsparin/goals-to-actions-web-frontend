@@ -42,6 +42,8 @@ import type {
   RecurringItem,
   RecurringItemEdit,
   SavedGoal,
+  Swap,
+  TaskEdit,
   Settings,
   StillMattersAnswer,
   Task,
@@ -905,20 +907,34 @@ export async function dropTask(taskId: string): Promise<Task> {
 }
 
 // Both tasks are checked before either changes, so a bad ID changes nothing.
-// The bank task goes onto the given day, and the other goes to the bank.
-export async function swapTasks(
-  taskId: string,
-  { week, bankTaskId, day }: { week: string; bankTaskId: string; day: string },
-): Promise<{ toBank: Task; placed: Task }> {
-  if (realApi) return realPlan.swapTasks(taskId, { week, bankTaskId, day })
+// The bank task goes onto the given day, and the other goes to the bank. From this week's bank
+// into next week (open), only a task added by hand moves, as the API has it (API #72).
+export async function swapTasks(taskId: string, swap: Swap): Promise<{ toBank: Task; placed: Task }> {
+  if (realApi) return realPlan.swapTasks(taskId, swap)
+  const { week, bankTaskId, day } = swap
+  const bankWeek = swap.bankWeek ?? week
   const toBank = findPlannedTask(taskId)
   const placed = findBankTask(bankTaskId)
   checkWeek(toBank, week)
-  checkWeek(placed, week)
+  checkWeek(placed, bankWeek)
   checkDay(day, week)
+  if (bankWeek !== week) {
+    if (week !== weekAfter(thisWeek()) || !nextWeekOpen()) throw new RefusedError("That week hasn't opened.")
+    if (placed.origin !== 'byHand') throw new RefusedError('A goal session or a recurring task stays in its own week.')
+    placed.week = week
+  }
   replaceTask(toBank, inTheBank(toBank))
   replaceTask(placed, placedOnDay(placed, day))
   return { toBank: taskOut(toBank), placed: taskOut(placed) }
+}
+
+// What was typed, sent whole. Refused once the task is done, dropped or lapsed (API #72).
+export async function updateTask(taskId: string, edit: TaskEdit): Promise<Task> {
+  if (realApi) return realPlan.updateTask(taskId, edit)
+  const task = findTask(taskId)
+  if (task.state !== 'open') throw new RefusedError(`A ${task.state} task can't be edited.`)
+  replaceTask(task, { ...task, title: edit.title, dueDate: edit.dueDate ?? null, timeOfDay: edit.timeOfDay ?? null })
+  return taskOut(task)
 }
 
 // A waiting task (no row yet, such as a one-off goal's undated step) gets its row on the day, in

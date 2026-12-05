@@ -46,6 +46,7 @@ import {
   swapTasks,
   uncheckTask,
   updateAspiration,
+  updateTask,
   updateGoal,
   updateMilestone,
 } from './client.ts'
@@ -453,6 +454,58 @@ describe('swapTasks', () => {
     await expect(swapTasks('task-lift-today', { ...swap, week: NEXT_WEEK })).rejects.toThrow('another week')
 
     expect(await readDay(WEDNESDAY_DAY)).toEqual(before)
+  })
+})
+
+describe('swapTasks across weeks (API #72)', () => {
+  const SUNDAY_EVENING = new Date(2026, 10, 15, 19, 0)
+  const TUESDAY = '2026-11-17'
+
+  beforeEach(async () => {
+    vi.setSystemTime(SUNDAY_EVENING)
+    await placeTask('task-dentist', THIS_WEEK, TUESDAY)
+  })
+
+  it("puts a task you added from this week's bank on next week's day, and the other in next week's bank", async () => {
+    store.tasks.push(aStoredTask('task-bike', { title: 'Fix the bike tire', week: THIS_WEEK, plannedDay: null }))
+
+    const { toBank, placed } = await swapTasks('task-dentist', {
+      week: NEXT_WEEK,
+      bankWeek: THIS_WEEK,
+      bankTaskId: 'task-bike',
+      day: TUESDAY,
+    })
+
+    expect(toBank).toMatchObject({ week: NEXT_WEEK, plannedDay: null })
+    expect(placed).toMatchObject({ week: NEXT_WEEK, plannedDay: TUESDAY, placedByHand: true })
+  })
+
+  it('refuses a goal session from the other week, and changes nothing', async () => {
+    const before = await readDay(TUESDAY)
+
+    await expect(
+      swapTasks('task-dentist', { week: NEXT_WEEK, bankWeek: THIS_WEEK, bankTaskId: 'task-lift-bank', day: TUESDAY }),
+    ).rejects.toThrow('own week')
+
+    expect(await readDay(TUESDAY)).toEqual(before)
+  })
+})
+
+describe('updateTask', () => {
+  const edit = { title: 'Call the vet', dueDate: null, timeOfDay: { kind: 'by' as const, time: '09:30' } }
+
+  it('changes what was typed and leaves the task where it is', async () => {
+    const before = store.tasks.find((task) => task.id === 'task-dentist')!
+
+    const updated = await updateTask('task-dentist', edit)
+
+    expect(updated).toMatchObject({ ...edit, week: before.week, plannedDay: before.plannedDay })
+  })
+
+  it('refuses a task that is no longer open', async () => {
+    await checkOffTask('task-dentist', TAPPED)
+
+    await expect(updateTask('task-dentist', edit)).rejects.toBeInstanceOf(RefusedError)
   })
 })
 

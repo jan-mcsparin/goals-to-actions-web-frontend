@@ -15,7 +15,9 @@ import type {
   RecurringItem,
   RecurringItemEdit,
   StillMattersAnswer,
+  Swap,
   Task,
+  TaskEdit,
   Upkeep,
   Week,
 } from './types.ts'
@@ -23,7 +25,7 @@ import type {
 type RecurringItemList = components['schemas']['RecurringItemList']
 type Upcoming = components['schemas']['Upcoming']
 
-// The six writes the queue sends (api/queue.ts): they don't wait for it, being it.
+// The writes the queue sends (api/queue.ts): they don't wait for it, being it.
 const QUEUED = { queued: true }
 
 // With no week, the current one: the phone's own week, or the one after once that has been
@@ -67,11 +69,12 @@ export async function dropTask(taskId: string): Promise<Task> {
   return request('POST', `/tasks/${taskId}/drop`)
 }
 
-export async function swapTasks(
-  taskId: string,
-  swap: { week: string; bankTaskId: string; day: string },
-): Promise<{ toBank: Task; placed: Task }> {
+export async function swapTasks(taskId: string, swap: Swap): Promise<{ toBank: Task; placed: Task }> {
   return request('POST', `/tasks/${taskId}/swap`, swap, QUEUED)
+}
+
+export async function updateTask(taskId: string, edit: TaskEdit): Promise<Task> {
+  return request('PATCH', `/tasks/${taskId}`, edit, QUEUED)
 }
 
 export async function answerStillMatters(taskId: string, answer: StillMattersAnswer): Promise<Task> {
