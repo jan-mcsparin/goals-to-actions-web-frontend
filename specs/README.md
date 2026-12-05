@@ -111,6 +111,17 @@ Order: 079 → 080 and 082 → 081 → 083.
 |---|---|---|---|---|
 | `amount-targets` | [032](032-amount-targets.md) | #32 | Count or amount targets; a value logged on a done task; amount progress on Week, the goal page and the This week bars (done) | API's amount targets and `valueLogged` (built) |
 
+### Design review round 1 (drafted 2026-12-04)
+
+From the [brief](../../docs/briefs/design-review-round-1.md). The rest of its issues (#113 to #117, #119 to #122) are small enough that their acceptance criteria are the spec; re-plan (#123) gets one after #118 is built. Each needs its API piece first ([its map](../../api/specs/README.md), modules 18 to 20).
+
+| Module id | Spec | Issue | Responsibility | Depends on |
+|---|---|---|---|---|
+| `task-sheet` | [112](112-task-sheet.md) | #112 | Circle ticks, name opens one task sheet: rename, time, day or bank, swap (across weeks too), Not this time, Delete; the ⋯ menu goes | API #72 |
+| `plan-next-week` | [118](118-plan-next-week.md) | #118 | Plan next week from Week on any day, Wrap up as its own link, the planning-time setting | API #76, #74 |
+
+Order: 112 (after API #70 and #72) → the goal-page issues → 118.
+
 ## Decisions shared by these specs
 
 Settled with Jan on 2026-11-10:
