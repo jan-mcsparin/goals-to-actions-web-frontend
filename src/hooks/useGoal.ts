@@ -212,19 +212,24 @@ export function useGoal(goalId: string, from: GoalOrigin, today: string): UseGoa
   // the latest save is shown, so a slow first save can't flash over a quick
   // second one. If a save fails, the message shows, whichever save it was, and
   // the goal is read again once no saves are on their way (useSavesOnTheirWay);
-  // with `readAfter`, so it is when the save works.
+  // with `readAfter`, so it is when the save works. `said` is what the latest save's answer says.
   function saveOptimistically<T>(
     change: (before: GoalDetail) => GoalDetail,
     save: () => Promise<T>,
     settle: (shown: GoalDetail, saved: T) => GoalDetail,
-    { readAfter = false } = {},
+    { readAfter = false, said }: { readAfter?: boolean; said?: (saved: T) => string | undefined } = {},
   ) {
     const thisSave = ++lastSave.current
     setDetail((before) => before && change(before))
     const saving = save()
     track(saving, { readAfter })
     saving.then(
-      (saved) => thisSave === lastSave.current && setDetail((shown) => shown && settle(shown, saved)),
+      (saved) => {
+        if (thisSave !== lastSave.current) return
+        setDetail((shown) => shown && settle(shown, saved))
+        const line = said?.(saved)
+        if (line) setMessage(line)
+      },
       () => setJustHit(undefined),
     )
   }
@@ -239,16 +244,11 @@ export function useGoal(goalId: string, from: GoalOrigin, today: string): UseGoa
     const kindChanges = detail?.goal.weeklyTarget?.kind !== target.kind
     saveOptimistically(
       (before) => withTarget(before, target, today),
-      () => setWeeklyTarget(goalId, target).then((saved) => (sayHowManyFit(saved), saved)),
+      () => setWeeklyTarget(goalId, target),
       (shown, saved: SavedGoal) => withSavedTarget(shown, saved, today),
-      { readAfter: kindChanges },
+      // A target raised late in the week says how many of its sessions fit.
+      { readAfter: kindChanges, said: savedTargetLine },
     )
-  }
-
-  // A target raised late in the week says how many of its sessions fit.
-  function sayHowManyFit(saved: SavedGoal) {
-    const line = savedTargetLine(saved)
-    if (line) setMessage(line)
   }
 
   function addMilestone(draft: MilestoneDraft) {
