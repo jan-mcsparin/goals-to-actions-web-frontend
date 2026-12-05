@@ -117,7 +117,7 @@ From the [brief](../../docs/briefs/design-review-round-1.md). The rest of its is
 
 | Module id | Spec | Issue | Responsibility | Depends on |
 |---|---|---|---|---|
-| `task-sheet` | [112](112-task-sheet.md) | #112 | Circle ticks, name opens one task sheet: rename, time, day or bank, swap (across weeks too), Not this time, Delete; the ⋯ menu goes | API #72 |
+| `task-sheet` | [112](112-task-sheet.md) | #112 | Circle ticks, name opens one task sheet: rename, time, day or bank, swap (across weeks too), Not this time, Delete; the ⋯ menu goes (done) | API #72 |
 | `plan-next-week` | [118](118-plan-next-week.md) | #118 | Plan next week from Week on any day, Wrap up as its own link, the planning-time setting | API #76, #74 |
 
 Order: 112 (after API #70 and #72) → the goal-page issues → 118.

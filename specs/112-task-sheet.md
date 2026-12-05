@@ -1,6 +1,6 @@
 # Spec: One task sheet
 
-Status: draft, 2026-12-04; decisions 1, 2 and the swap list settled by Jan 2026-12-05; finalised when its plan is written. Issue: [#112](https://github.com/jan-mcsparin/goals-to-actions-web-frontend/issues/112). From the [design review round 1 brief](../../docs/briefs/design-review-round-1.md), part A; screens `a1`–`a9` in `docs/screens/round-1/`; the prototype's task sheet (`docs/prototype/round-1.dc.html`). Needs API [#72](https://github.com/jan-mcsparin/goals-to-actions-api/issues/72) ([`api/specs/task-edit.md`](../../api/specs/task-edit.md)). #113 (a one-off goal's steps) builds on it.
+Status: built 2026-12-05 (see As built). Decisions 1, 2 and the swap list settled by Jan 2026-12-05. Issue: [#112](https://github.com/jan-mcsparin/goals-to-actions-web-frontend/issues/112). From the [design review round 1 brief](../../docs/briefs/design-review-round-1.md), part A; screens `a1`–`a9` in `docs/screens/round-1/`; the prototype's task sheet (`docs/prototype/round-1.dc.html`). Needs API [#72](https://github.com/jan-mcsparin/goals-to-actions-api/issues/72) ([`api/specs/task-edit.md`](../../api/specs/task-edit.md)). #113 (a one-off goal's steps) builds on it.
 
 ## Objective
 
@@ -56,6 +56,16 @@ References: specs 038 (Delete), 079 (On a day), 081 (past days), 082 (Move, Remo
 3. **Not this time asks once and needs a connection,** as Remove does (082 decision 2). The brief doesn't say; a drop has no undo.
 4. **Swap picks at once, without Save,** as the prototype does: choosing from the list is the action, and the sheet closes with "Swapped: Laundry is on Wed, Nov 25."
 5. **Offline rename of a task that's since been done:** the API answers 409 and the queue drops it, as for any queued change; the next read shows the done task under its old name. Nothing more.
+
+## As built
+
+- **What the sheet offers is decided in `domain/taskSheet.ts`** (`offers`, `changesFor`, `swapFor`); `TaskSheet.tsx` renders it. Save queues the edit first, then the move.
+- **A day in a week that hasn't opened offers a day only**, no In the bank: the API can't bank a task pinned to a week that isn't open.
+- **The sheet's circle ticks at once** and closes the sheet; ticking is limited to days that have come (the circle is dashed on a later day, as on the row).
+- **A bank task's sheet on Week** has no Swap (it has no day) and no tick (tasks are ticked off on a day).
+- **Delete is muted text**, as spec 038 has it, not red as in the screens.
+- **The goal link** opens the goal page with Today, the day, or Week as its way back.
+- **Not this time and Not doing it** ask once, with "It stays in your history, and nothing counts against you."; `MoveSheet` and `TaskMenu` are gone, and `DayPickerSheet` stays only for "Still matter?" → another day.
 
 ## Commands
 
