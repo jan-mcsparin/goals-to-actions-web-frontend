@@ -6,15 +6,24 @@
 export type ComingUpOrigin = { screen: 'today' } | { screen: 'week'; week?: string }
 export type ComingUpScreen = { screen: 'comingUp'; from: ComingUpOrigin }
 
-// Where a goal was opened from, so back returns there.
-export type GoalOrigin = { screen: 'aspirations' } | { screen: 'aspiration'; aspirationId: string } | ComingUpScreen
+// Where a goal was opened from, so back returns there. Today, a day and Week open one from the
+// task sheet's link (spec 112).
+export type GoalOrigin =
+  | { screen: 'aspirations' }
+  | { screen: 'aspiration'; aspirationId: string }
+  | ComingUpScreen
+  | { screen: 'today' }
+  | DayScreen
+  | { screen: 'week'; week?: string }
+
+// Opened from Coming up, back goes there; else to the day's week.
+type DayScreen = { screen: 'day'; date: string; from?: ComingUpScreen }
 
 export type Screen =
   | { screen: 'today' }
   // Without a week, this week (the Week tab).
   | { screen: 'week'; week?: string }
-  // Opened from Coming up, back goes there; else to the day's week.
-  | { screen: 'day'; date: string; from?: ComingUpScreen }
+  | DayScreen
   | { screen: 'aspirations' }
   | { screen: 'aspiration'; aspirationId: string }
   | { screen: 'upkeep' }
@@ -49,11 +58,13 @@ export function saveScreen(screen: Screen): void {
 
 // An opened day counts as Week; an opened aspiration, goal, Keep life running
 // or Settings counts as Aspirations. Coming up counts as where it was opened
-// from, and so does a day or goal opened from it.
+// from, and so does a day or goal opened from it; a goal opened from a task's sheet counts as
+// the tab the task was on.
 export function tabOf(screen: Screen): Tab {
   if (screen.screen === 'comingUp') return screen.from.screen
   const comingUp = openedFromComingUp(screen)
   if (comingUp) return tabOf(comingUp)
+  if (screen.screen === 'goal' && ['today', 'day', 'week'].includes(screen.from.screen)) return tabOf(screen.from)
   if (screen.screen === 'today') return 'today'
   if (screen.screen === 'week' || screen.screen === 'day') return 'week'
   return 'aspirations'
@@ -67,14 +78,11 @@ function openedFromComingUp(screen: Screen): ComingUpScreen | undefined {
 
 function parseScreen(value: unknown): Screen | undefined {
   if (!isRecord(value)) return undefined
-  const { screen, date, week, aspirationId, goalId } = value
+  const { screen, week, aspirationId, goalId } = value
   if (isPlainScreen(screen)) return { screen }
   if (screen === 'week') return typeof week === 'string' && LOCAL_DAY.test(week) ? { screen, week } : { screen }
   if (screen === 'comingUp') return parseComingUp(value)
-  if (screen === 'day' && typeof date === 'string' && LOCAL_DAY.test(date)) {
-    const from = parseComingUp(value.from)
-    return from ? { screen, date, from } : { screen, date }
-  }
+  if (screen === 'day') return parseDay(value)
   if (screen === 'aspiration' && isId(aspirationId)) return { screen, aspirationId }
   if (screen === 'goal' && isId(goalId)) {
     const from = parseGoalOrigin(value.from)
@@ -85,10 +93,19 @@ function parseScreen(value: unknown): Screen | undefined {
 
 function parseGoalOrigin(value: unknown): GoalOrigin | undefined {
   if (!isRecord(value)) return undefined
-  const { screen, aspirationId } = value
-  if (screen === 'aspirations') return { screen }
+  const { screen, aspirationId, week } = value
+  if (screen === 'aspirations' || screen === 'today') return { screen }
   if (screen === 'aspiration' && isId(aspirationId)) return { screen, aspirationId }
+  if (screen === 'day') return parseDay(value)
+  if (screen === 'week') return typeof week === 'string' && LOCAL_DAY.test(week) ? { screen, week } : { screen }
   return parseComingUp(value)
+}
+
+function parseDay(value: Record<string, unknown>): DayScreen | undefined {
+  const { date } = value
+  if (typeof date !== 'string' || !LOCAL_DAY.test(date)) return undefined
+  const from = parseComingUp(value.from)
+  return from ? { screen: 'day', date, from } : { screen: 'day', date }
 }
 
 function parseComingUp(value: unknown): ComingUpScreen | undefined {

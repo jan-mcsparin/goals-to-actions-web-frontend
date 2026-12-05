@@ -6,7 +6,7 @@ import {
   deleteMilestoneLine,
   deleteRecurringLine,
   deleteTaskLine,
-  removeTaskLine,
+  dropTaskLine,
 } from './deleting.ts'
 
 describe('what each delete asks', () => {
@@ -39,8 +39,9 @@ describe('what each delete asks', () => {
   })
 })
 
-describe('what Remove asks', () => {
+describe('what Not this time and Not doing it ask', () => {
   it('names the task and says nothing counts against you, never worded like Delete', () => {
-    expect(removeTaskLine('Dentist cleaning')).toBe("Remove “Dentist cleaning”? It's not done, and nothing counts against you.")
+    expect(dropTaskLine('Dentist cleaning', 'Not doing it')).toBe('Not doing “Dentist cleaning”? It stays in your history, and nothing counts against you.')
+    expect(dropTaskLine('Lift', 'Not this time')).toBe('Not this time for “Lift”? It stays in your history, and nothing counts against you.')
   })
 })

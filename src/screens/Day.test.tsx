@@ -14,6 +14,7 @@ import {
   placeTask,
   rateUrge,
   setWeeklyTarget,
+  swapTasks,
   wrapUpWeek,
 } from '../api/client.ts'
 import { resetStore, store } from '../api/mockStore.ts'
@@ -59,6 +60,17 @@ afterEach(() => {
 function fakeTimeouts() {
   vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'], shouldAdvanceTime: true })
   vi.setSystemTime(WEDNESDAY)
+}
+
+// Taps a task's name: its sheet opens (spec 112).
+async function openSheet(user: ReturnType<typeof userEvent.setup>, title: string) {
+  await user.click(await screen.findByRole('button', { name: title }))
+  return screen.findByRole('dialog')
+}
+
+// The sheet's Swap, Not this time or Not doing it, and Delete, in order.
+function sheetActions(sheet: HTMLElement) {
+  return [...sheet.querySelectorAll('.task-sheet-actions button')].map((button) => button.textContent)
 }
 
 function rowTitles(group: HTMLElement) {
@@ -344,29 +356,30 @@ describe('Day', () => {
     expect(placeTask).not.toHaveBeenCalled()
   })
 
-  it('sends a task back to the bank from its menu', async () => {
+  it('sends a task back to the bank from its sheet, and says where it went', async () => {
     const user = userEvent.setup()
     render(<Day date={WEDNESDAY_DAY} today={WEDNESDAY_DAY} />)
 
-    await user.click(await screen.findByRole('button', { name: 'More for Laundry' }))
-    await user.click(screen.getByRole('button', { name: 'Back to bank' }))
+    const sheet = await openSheet(user, 'Laundry')
+    await user.click(within(sheet).getByRole('radio', { name: 'In the bank' }))
+    await user.click(within(sheet).getByRole('button', { name: 'Save' }))
 
     expect(screen.queryByRole('checkbox', { name: 'Laundry' })).toBeNull()
     expect(screen.getByText('0 of 3 done')).toBeDefined()
+    expect(await screen.findByText("In this week's bank.")).toBeDefined()
 
     await user.click(screen.getByRole('button', { name: 'Pull from bank' }))
-    const sheet = await screen.findByRole('dialog', { name: 'Pull from bank' })
-    expect(await within(sheet).findByRole('button', { name: 'Laundry' })).toBeDefined()
+    const bank = await screen.findByRole('dialog', { name: 'Pull from bank' })
+    expect(await within(bank).findByRole('button', { name: 'Laundry' })).toBeDefined()
   })
 
-  it('swaps a task for one from the bank', async () => {
+  it('swaps a task for one from the bank, picked in its sheet', async () => {
     const user = userEvent.setup()
     render(<Day date={WEDNESDAY_DAY} today={WEDNESDAY_DAY} />)
 
-    await user.click(await screen.findByRole('button', { name: 'More for Laundry' }))
-    await user.click(screen.getByRole('button', { name: 'Swap' }))
-    const sheet = await screen.findByRole('dialog', { name: 'Swap Laundry for' })
-    await user.click(await within(sheet).findByRole('button', { name: 'Call the dentist' }))
+    const sheet = await openSheet(user, 'Laundry')
+    await user.click(within(sheet).getByRole('button', { name: 'Swap' }))
+    await user.click(within(sheet).getByRole('button', { name: 'Call the dentist' }))
 
     expect(screen.queryByRole('dialog')).toBeNull()
     // In the swapped task's place until sent; then in the order the week read gives.
@@ -380,72 +393,54 @@ describe('Day', () => {
     expect(document.activeElement).toBe(screen.getByRole('checkbox', { name: 'Call the dentist' }))
   })
 
-  it('closes a row menu with the first tap elsewhere, without checking anything off', async () => {
+  it('opens the sheet from a name, never checking the task off', async () => {
     const user = userEvent.setup()
     render(<Day date={WEDNESDAY_DAY} today={WEDNESDAY_DAY} />)
-    const ballot = await screen.findByRole('checkbox', { name: 'Fill out my ballot' })
 
-    await user.click(screen.getByRole('button', { name: 'More for Laundry' }))
-    await user.click(ballot)
+    await openSheet(user, 'Fill out my ballot')
 
-    expect(screen.queryByRole('button', { name: 'Back to bank' })).toBeNull()
-    expect(ballot.getAttribute('aria-checked')).toBe('false')
+    const circles = screen.getAllByRole('checkbox', { name: 'Fill out my ballot' })
+    expect(circles.map((circle) => circle.getAttribute('aria-checked'))).toEqual(['false', 'false'])
     expect(screen.getByText('0 of 4 done')).toBeDefined()
-
-    await user.click(ballot)
-
-    expect(ballot.getAttribute('aria-checked')).toBe('true')
+    expect(screen.queryByRole('button', { name: /^More for/ })).toBeNull()
   })
 
-  it("closes an open menu with a tap on another row's menu, without opening that one", async () => {
+  it('renames a task and sets its time, shown at once', async () => {
     const user = userEvent.setup()
     render(<Day date={WEDNESDAY_DAY} today={WEDNESDAY_DAY} />)
-    const ballotMenu = await screen.findByRole('button', { name: 'More for Fill out my ballot' })
 
-    await user.click(screen.getByRole('button', { name: 'More for Laundry' }))
-    await user.click(ballotMenu)
+    const sheet = await openSheet(user, 'Fill out my ballot')
+    const name = within(sheet).getByRole('textbox', { name: 'Name' })
+    await user.clear(name)
+    await user.type(name, 'Mail my ballot')
+    fireEvent.change(within(sheet).getByLabelText('Time (optional)'), { target: { value: '17:00' } })
+    await user.click(within(sheet).getByRole('button', { name: 'Save' }))
 
-    expect(screen.queryByRole('button', { name: 'Back to bank' })).toBeNull()
-    expect(ballotMenu.getAttribute('aria-expanded')).toBe('false')
-
-    await user.click(ballotMenu)
-
-    expect(ballotMenu.getAttribute('aria-expanded')).toBe('true')
-  })
-
-  it('does not swallow a later tap when the closing touch turned into a scroll', async () => {
-    const user = userEvent.setup()
-    render(<Day date={WEDNESDAY_DAY} today={WEDNESDAY_DAY} />)
-    const ballot = await screen.findByRole('checkbox', { name: 'Fill out my ballot' })
-    await user.click(screen.getByRole('button', { name: 'More for Laundry' }))
-
-    fireEvent.pointerDown(document.body)
-    fireEvent.pointerCancel(document.body)
-    await user.click(ballot)
-
-    expect(ballot.getAttribute('aria-checked')).toBe('true')
+    expect(screen.getByRole('checkbox', { name: 'Mail my ballot' })).toBeDefined()
+    expect(await screen.findByText('Saved.')).toBeDefined()
   })
 
   it("shows a swapped-in goal task's goal and aspiration", async () => {
     const user = userEvent.setup()
     render(<Day date={WEDNESDAY_DAY} today={WEDNESDAY_DAY} />)
 
-    await user.click(await screen.findByRole('button', { name: 'More for Laundry' }))
-    await user.click(screen.getByRole('button', { name: 'Swap' }))
-    const sheet = await screen.findByRole('dialog', { name: 'Swap Laundry for' })
-    await user.click(await within(sheet).findByRole('button', { name: 'Sort the garage shelves' }))
+    const sheet = await openSheet(user, 'Laundry')
+    await user.click(within(sheet).getByRole('button', { name: 'Swap' }))
+    await user.click(within(sheet).getByRole('button', { name: 'Sort the garage shelves' }))
 
     const list = screen.getByRole('region', { name: 'Tasks' })
     expect(within(list).getByText('Clear out the garage · Keep a calm home')).toBeDefined()
   })
 
-  it('offers no menu on a done task, since a tap undoes it', async () => {
+  it("a done task's sheet only unticks", async () => {
     const user = userEvent.setup()
     render(<Day date={WEDNESDAY_DAY} today={WEDNESDAY_DAY} />)
-
     await user.click(await screen.findByRole('checkbox', { name: 'Laundry' }))
 
-    expect(screen.queryByRole('button', { name: 'More for Laundry' })).toBeNull()
+    const sheet = await openSheet(user, 'Laundry')
+
+    expect(within(sheet).queryByRole('button', { name: 'Save' })).toBeNull()
+    expect(sheetActions(sheet)).toEqual([])
   })
 
   // The bank is drawn from the day's week (ADR-010), so the sheet has no load of its own.
@@ -486,15 +481,16 @@ describe('Day', () => {
     expect(trash.getAttribute('aria-checked')).toBe('true')
   })
 
-  it('keeps fixed-day items in place: their menu only deletes, and they can still be checked off', async () => {
+  it('keeps fixed-day items in place: their sheet offers a day only, and they can still be checked off', async () => {
     const user = userEvent.setup()
-    render(<Day date="2026-11-10" today={WEDNESDAY_DAY} />)
+    render(<Day date="2026-11-10" today="2026-11-10" />)
 
-    const trash = await screen.findByRole('checkbox', { name: 'Take out the trash' })
-    await user.click(screen.getByRole('button', { name: 'More for Take out the trash' }))
-    expect(screen.queryByRole('button', { name: 'Back to bank' })).toBeNull()
-    expect(screen.getByRole('button', { name: 'Delete (made by mistake)' })).toBeDefined()
-    await user.keyboard('{Escape}')
+    const sheet = await openSheet(user, 'Take out the trash')
+    expect(within(sheet).queryByRole('radio', { name: 'In the bank' })).toBeNull()
+    expect(within(sheet).getByText('Moves this week only; it stays on Tuesdays.')).toBeDefined()
+    expect(sheetActions(sheet)).toEqual(['Not this time'])
+    await user.click(within(sheet).getByRole('button', { name: 'Cancel' }))
+    const trash = screen.getByRole('checkbox', { name: 'Take out the trash' })
     await user.click(trash)
     expect(trash.getAttribute('aria-checked')).toBe('true')
   })
@@ -683,14 +679,13 @@ describe('Day, a past day (spec 081)', () => {
   const LAST_THURSDAY = '2026-11-05'
   const rowFor = (title: string) => screen.getByRole('checkbox', { name: title })
 
-  it("shows a closed week's day with the note, how each unfinished task ended, and no menus", async () => {
+  it("shows a closed week's day with the note, and how each unfinished task ended", async () => {
     render(<Day date={LAST_THURSDAY} today={WEDNESDAY_DAY} />)
 
     expect(await screen.findByText(NOTE)).toBeDefined()
     expect(rowFor('Call the dentist').getAttribute('aria-describedby')).toBeTruthy()
     expect(screen.getByText('Moved on to the next week · tap if you did it')).toBeDefined()
     expect(screen.getByText('Tap if you did it')).toBeDefined()
-    expect(screen.queryByRole('button', { name: /^More for/ })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Pull from bank' })).toBeNull()
   })
 
@@ -717,7 +712,6 @@ describe('Day, a past day (spec 081)', () => {
 
     expect(await screen.findByText('Moved on to the next week · tap if you did it')).toBeDefined()
     expect(screen.queryByRole('button', { name: 'Pull from bank' })).toBeNull()
-    expect(screen.queryByRole('button', { name: /^More for/ })).toBeNull()
   })
 
   it("can't tick a task dropped since", async () => {
@@ -728,11 +722,16 @@ describe('Day, a past day (spec 081)', () => {
     expect(rowFor('Call the dentist').hasAttribute('disabled')).toBe(true)
   })
 
-  it("keeps a past day of this week's menus, with the note", async () => {
+  it("opens a past day's task sheet for ticking only, with the note", async () => {
+    const user = userEvent.setup()
     render(<Day date="2026-11-10" today={WEDNESDAY_DAY} />)
-
     expect(await screen.findByText(NOTE)).toBeDefined()
-    expect(screen.getAllByRole('button', { name: /^More for/ }).length).toBeGreaterThan(0)
+
+    const sheet = await openSheet(user, 'Take out the trash')
+
+    expect(within(sheet).getByText('This day has passed. Tick it off if you did it.')).toBeDefined()
+    expect(within(sheet).queryByRole('button', { name: 'Save' })).toBeNull()
+    expect(sheetActions(sheet)).toEqual([])
   })
 
   it('has no note today or on a later day', async () => {
@@ -773,6 +772,28 @@ describe('Day in next week', () => {
 
     expect((row as HTMLButtonElement).disabled).toBe(true)
     expect(screen.getByRole('button', { name: /Lift: squat day/ })).toBeDefined()
+  })
+
+  it("swaps a task for one you added to this week's bank", async () => {
+    await placeTask('task-next-lift', '2026-11-16', TUESDAY_AFTER)
+    const user = userEvent.setup()
+    render(<Day date={TUESDAY_AFTER} today="2026-11-15" />)
+
+    const sheet = await openSheet(user, 'Lift: squat day')
+    await user.click(within(sheet).getByRole('button', { name: 'Swap' }))
+    await user.click(within(sheet).getByRole('button', { name: 'Call the dentist' }))
+
+    expect(await screen.findByRole('checkbox', { name: 'Call the dentist' })).toBeDefined()
+    expect(screen.queryByRole('checkbox', { name: 'Lift: squat day' })).toBeNull()
+    expect(screen.getByText('Swapped: Call the dentist is on Tue, Nov 17.')).toBeDefined()
+    await waitFor(() =>
+      expect(swapTasks).toHaveBeenCalledWith('task-next-lift', {
+        week: '2026-11-16',
+        bankTaskId: 'task-dentist',
+        day: TUESDAY_AFTER,
+        bankWeek: '2026-11-09',
+      }),
+    )
   })
 
   it("pulls from next week's bank, not this week's", async () => {
@@ -870,10 +891,9 @@ describe('Day, Still matter?', () => {
 
   describe('deleting a task made by mistake', () => {
     async function askToDelete(user: ReturnType<typeof userEvent.setup>, title: string) {
-      await user.click(await screen.findByRole('button', { name: `More for ${title}` }))
-      const actions = screen.getAllByRole('button').filter((button) => button.closest('.task-menu-actions'))
-      expect(actions.at(-1)?.textContent).toBe('Delete (made by mistake)')
-      await user.click(screen.getByRole('button', { name: 'Delete (made by mistake)' }))
+      const sheet = await openSheet(user, title)
+      expect(sheetActions(sheet).at(-1)).toBe('Delete (made by mistake)')
+      await user.click(within(sheet).getByRole('button', { name: 'Delete (made by mistake)' }))
     }
 
     it('asks once, naming the task, then takes it off the day and the count', async () => {
@@ -914,109 +934,88 @@ describe('Day, Still matter?', () => {
       expect(screen.getByText('0 of 4 done')).toBeDefined()
     })
 
-    it('deletes a fixed-day task the app placed', async () => {
+    it('is never offered on a task the app made', async () => {
       const user = userEvent.setup()
-      render(<Day date="2026-11-10" today={WEDNESDAY_DAY} />)
+      render(<Day date="2026-11-10" today="2026-11-10" />)
 
-      await askToDelete(user, 'Take out the trash')
-      await user.click(screen.getByRole('button', { name: 'Delete' }))
+      const sheet = await openSheet(user, 'Take out the trash')
 
-      await waitFor(() => expect(screen.queryByRole('checkbox', { name: 'Take out the trash' })).toBeNull())
+      expect(within(sheet).queryByRole('button', { name: 'Delete (made by mistake)' })).toBeNull()
     })
   })
 })
 
-describe('Day, moving or removing a set item', () => {
-  function menuActions() {
-    return screen
-      .getAllByRole('button')
-      .filter((button) => button.closest('.task-menu-actions'))
-      .map((button) => button.textContent)
-  }
-
-  it("offers a set item's moves in order, Delete last", async () => {
+describe('Day, the task sheet: moving or dropping', () => {
+  it('offers a task you added Swap, Not doing it and Delete', async () => {
     const user = userEvent.setup()
     render(<Day date={WEDNESDAY_DAY} today={WEDNESDAY_DAY} />)
 
-    await user.click(await screen.findByRole('button', { name: 'More for Move the car for street sweeping' }))
+    const sheet = await openSheet(user, 'Move the car for street sweeping')
 
-    expect(menuActions()).toEqual([
-      'Back to bank',
-      'Swap',
-      'Move to another day',
-      'Remove (not doing it)',
-      'Delete (made by mistake)',
-    ])
+    expect(within(sheet).getByRole('heading', { name: 'Added by you' })).toBeDefined()
+    expect(sheetActions(sheet)).toEqual(['Swap', 'Not doing it', 'Delete (made by mistake)'])
   })
 
-  it('offers a goal session what it did before', async () => {
+  it('offers a goal session Swap and Not this time, and links its goal', async () => {
     const user = userEvent.setup()
-    render(<Day date={WEDNESDAY_DAY} today={WEDNESDAY_DAY} />)
+    const onOpenGoal = vi.fn()
+    render(<Day date={WEDNESDAY_DAY} today={WEDNESDAY_DAY} onOpenGoal={onOpenGoal} />)
 
-    await user.click(await screen.findByRole('button', { name: 'More for Lift: bench day' }))
+    const sheet = await openSheet(user, 'Lift: bench day')
 
-    expect(menuActions()).toEqual(['Back to bank', 'Swap', 'Delete (made by mistake)'])
+    expect(sheetActions(sheet)).toEqual(['Swap', 'Not this time'])
+    await user.click(within(sheet).getByRole('button', { name: /weekly target ›$/ }))
+    expect(onOpenGoal).toHaveBeenCalledWith(expect.any(String))
   })
 
-  it('moves it to the day picked, once the day differs, and says where it went', async () => {
+  it('moves it to the day picked and says where it went', async () => {
     const user = userEvent.setup()
     render(<Day date={WEDNESDAY_DAY} today={WEDNESDAY_DAY} />)
 
-    await user.click(await screen.findByRole('button', { name: 'More for Move the car for street sweeping' }))
-    await user.click(screen.getByRole('button', { name: 'Move to another day' }))
-    const sheet = await screen.findByRole('dialog', { name: 'Move to another day' })
+    const sheet = await openSheet(user, 'Move the car for street sweeping')
     const input = within(sheet).getByLabelText('Day') as HTMLInputElement
-    expect(within(sheet).getByText('Move the car for street sweeping')).toBeDefined()
     expect([input.value, input.min, input.max]).toEqual([WEDNESDAY_DAY, WEDNESDAY_DAY, ''])
-    const move = within(sheet).getByRole('button', { name: 'Move' }) as HTMLButtonElement
-    expect(move.disabled).toBe(true)
+    const save = within(sheet).getByRole('button', { name: 'Save' }) as HTMLButtonElement
+    expect(save.disabled).toBe(true)
 
     fireEvent.change(input, { target: { value: '2026-12-19' } })
-    await user.click(move)
+    await user.click(save)
 
     expect(screen.queryByRole('checkbox', { name: 'Move the car for street sweeping' })).toBeNull()
     expect(await screen.findByText('Moved to Sat, Dec 19.')).toBeDefined()
     await waitFor(() => expect(placeTask).toHaveBeenCalledWith('task-move-car', '2026-11-09', '2026-12-19'))
   })
 
-  it('asks once before removing, Cancel first, then drops it', async () => {
+  it('asks once before Not doing it, Cancel first, then drops it', async () => {
     const user = userEvent.setup()
     render(<Day date={WEDNESDAY_DAY} today={WEDNESDAY_DAY} />)
 
-    await user.click(await screen.findByRole('button', { name: 'More for Move the car for street sweeping' }))
-    await user.click(screen.getByRole('button', { name: 'Remove (not doing it)' }))
+    const taskSheet = await openSheet(user, 'Move the car for street sweeping')
+    await user.click(within(taskSheet).getByRole('button', { name: 'Not doing it' }))
     const sheet = await screen.findByRole('dialog', {
-      name: "Remove “Move the car for street sweeping”? It's not done, and nothing counts against you.",
+      name: 'Not doing “Move the car for street sweeping”? It stays in your history, and nothing counts against you.',
     })
-    expect(within(sheet).getAllByRole('button').map((button) => button.textContent)).toEqual(['Cancel', 'Remove'])
+    expect(within(sheet).getAllByRole('button').map((button) => button.textContent)).toEqual(['Cancel', 'Not doing it'])
     expect(dropTask).not.toHaveBeenCalled()
 
-    await user.click(within(sheet).getByRole('button', { name: 'Remove' }))
+    await user.click(within(sheet).getByRole('button', { name: 'Not doing it' }))
 
     await waitFor(() => expect(screen.queryByRole('checkbox', { name: 'Move the car for street sweeping' })).toBeNull())
     expect(dropTask).toHaveBeenCalledExactlyOnceWith('task-move-car')
   })
 
-  it('moves a fixed-day task within its week only, from the day picker', async () => {
+  it('moves a fixed-day task within its week only', async () => {
     vi.setSystemTime(new Date(2026, 10, 9, 9, 0))
     resetStore()
     const user = userEvent.setup()
     render(<Day date="2026-11-10" today="2026-11-09" />)
 
-    await user.click(await screen.findByRole('button', { name: 'More for Take out the trash' }))
-    expect(menuActions()).toEqual(['Move to another day', 'Delete (made by mistake)'])
-    await user.click(screen.getByRole('button', { name: 'Move to another day' }))
-    const sheet = await screen.findByRole('dialog', { name: 'Move to another day' })
-    expect(within(sheet).getAllByRole('button', { name: /day$/ }).map((button) => button.textContent)).toEqual([
-      'Today',
-      'Wednesday',
-      'Thursday',
-      'Friday',
-      'Saturday',
-      'Sunday',
-    ])
+    const sheet = await openSheet(user, 'Take out the trash')
+    const input = within(sheet).getByLabelText('Day') as HTMLInputElement
+    expect([input.min, input.max]).toEqual(['2026-11-09', '2026-11-15'])
 
-    await user.click(within(sheet).getByRole('button', { name: 'Thursday' }))
+    fireEvent.change(input, { target: { value: '2026-11-12' } })
+    await user.click(within(sheet).getByRole('button', { name: 'Save' }))
 
     expect(screen.queryByRole('checkbox', { name: 'Take out the trash' })).toBeNull()
     await waitFor(() => expect(placeTask).toHaveBeenCalledWith('task-trash', '2026-11-09', '2026-11-12'))
@@ -1031,7 +1030,7 @@ describe("Day of a week that hasn't opened", () => {
     vi.mocked(placeTask).mockClear()
   }
 
-  it("shows the note, its set tasks with their menus, what's known under Also that day, and no check-off", async () => {
+  it("shows the note, its set tasks, what's known under Also that day, and no check-off", async () => {
     await setOnTuesday()
     const user = userEvent.setup()
     render(<Day date={TUESDAY} today={WEDNESDAY_DAY} onBack={() => {}} />)
@@ -1044,13 +1043,9 @@ describe("Day of a week that hasn't opened", () => {
     expect(screen.queryByRole('progressbar')).toBeNull()
     expect(screen.queryByRole('button', { name: 'Pull from bank' })).toBeNull()
 
-    await user.click(screen.getByRole('button', { name: 'More for Move the car for street sweeping' }))
-    expect(
-      screen
-        .getAllByRole('button')
-        .filter((button) => button.closest('.task-menu-actions'))
-        .map((button) => button.textContent),
-    ).toEqual(['Move to another day', 'Remove (not doing it)', 'Delete (made by mistake)'])
+    const sheet = await openSheet(user, 'Move the car for street sweeping')
+    expect(within(sheet).queryByRole('radio', { name: 'In the bank' })).toBeNull()
+    expect(sheetActions(sheet)).toEqual(['Not doing it', 'Delete (made by mistake)'])
   })
 
   it('says Nothing set yet on a day with nothing known', async () => {

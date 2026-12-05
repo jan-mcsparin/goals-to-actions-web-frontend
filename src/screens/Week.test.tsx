@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { useState } from 'react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -42,6 +42,15 @@ afterEach(() => {
 function fakeTimeouts() {
   vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'], shouldAdvanceTime: true })
   vi.setSystemTime(new Date(2026, 10, 11, 9, 0))
+}
+
+// Taps a bank chip and puts it on a day from its task sheet (spec 112).
+async function putOn(user: ReturnType<typeof userEvent.setup>, chip: HTMLElement, day: string) {
+  await user.click(chip)
+  const sheet = await screen.findByRole('dialog')
+  await user.click(within(sheet).getByRole('radio', { name: 'On a day' }))
+  fireEvent.change(within(sheet).getByLabelText('Day'), { target: { value: day } })
+  await user.click(within(sheet).getByRole('button', { name: 'Save' }))
 }
 
 function dayButtons() {
@@ -149,21 +158,33 @@ describe('Week', () => {
     render(<Week today={WEDNESDAY_DAY} onShowWeek={() => {}} onOpenDay={() => {}} onOpenComingUp={() => {}} />)
 
     await user.click(await screen.findByRole('button', { name: 'Call the dentist' }))
-    const sheet = await screen.findByRole('dialog', { name: 'Put on a day' })
-    expect(within(sheet).getAllByRole('button', { name: /day$/ }).map((day) => day.textContent)).toEqual([
-      'Today',
-      'Thursday',
-      'Friday',
-      'Saturday',
-      'Sunday',
-    ])
+    const sheet = await screen.findByRole('dialog', { name: 'Added by you' })
+    await user.click(within(sheet).getByRole('radio', { name: 'On a day' }))
+    const input = within(sheet).getByLabelText('Day') as HTMLInputElement
+    expect([input.value, input.min]).toEqual([WEDNESDAY_DAY, WEDNESDAY_DAY])
 
-    await user.click(within(sheet).getByRole('button', { name: 'Thursday' }))
+    fireEvent.change(input, { target: { value: '2026-11-12' } })
+    await user.click(within(sheet).getByRole('button', { name: 'Save' }))
 
     expect(screen.queryByRole('dialog')).toBeNull()
+    expect(screen.getByText('Moved to Thu, Nov 12.')).toBeDefined()
     expect(dayButtons()[3].textContent).toContain('Call the dentist')
     expect(screen.getByRole('region', { name: 'Bank · 3 not on a day' })).toBeDefined()
     expect(placeTask).toHaveBeenCalledWith('task-dentist', '2026-11-09', '2026-11-12')
+  })
+
+  it("a bank task's sheet: no Swap, no tick, its goal linked", async () => {
+    const user = userEvent.setup()
+    const onOpenGoal = vi.fn()
+    render(<Week today={WEDNESDAY_DAY} onShowWeek={() => {}} onOpenDay={() => {}} onOpenComingUp={() => {}} onOpenGoal={onOpenGoal} />)
+
+    await user.click(await screen.findByRole('button', { name: 'Lift: deadlift day' }))
+    const sheet = await screen.findByRole('dialog', { name: 'Goal session' })
+
+    expect(within(sheet).queryByRole('button', { name: 'Swap' })).toBeNull()
+    expect(within(sheet).getByRole('checkbox', { name: 'Lift: deadlift day' })).toHaveProperty('disabled', true)
+    await user.click(within(sheet).getByRole('button', { name: /weekly target ›$/ }))
+    expect(onOpenGoal).toHaveBeenCalled()
   })
 
   it('deletes a bank task made by mistake, from the sheet it opens', async () => {
@@ -171,7 +192,7 @@ describe('Week', () => {
     render(<Week today={WEDNESDAY_DAY} onShowWeek={() => {}} onOpenDay={() => {}} onOpenComingUp={() => {}} />)
 
     await user.click(await screen.findByRole('button', { name: 'Call the dentist' }))
-    const sheet = await screen.findByRole('dialog', { name: 'Put on a day' })
+    const sheet = await screen.findByRole('dialog', { name: 'Added by you' })
     await user.click(within(sheet).getByRole('button', { name: 'Delete (made by mistake)' }))
     const asking = await screen.findByRole('dialog', { name: 'Delete “Call the dentist”? It goes as if it was never made.' })
     await user.click(within(asking).getByRole('button', { name: 'Delete' }))
@@ -187,7 +208,7 @@ describe('Week', () => {
     render(<Week today={WEDNESDAY_DAY} onShowWeek={() => {}} onOpenDay={() => {}} onOpenComingUp={() => {}} />)
 
     await user.click(await screen.findByRole('button', { name: 'Call the dentist' }))
-    await user.click(within(await screen.findByRole('dialog', { name: 'Put on a day' })).getByRole('button', { name: 'Delete (made by mistake)' }))
+    await user.click(within(await screen.findByRole('dialog', { name: 'Added by you' })).getByRole('button', { name: 'Delete (made by mistake)' }))
     await user.click(within(await screen.findByRole('dialog', { name: /^Delete “Call the dentist”/ })).getByRole('button', { name: 'Delete' }))
 
     expect(await screen.findByText("Couldn't delete that. Try again.")).toBeDefined()
@@ -198,24 +219,22 @@ describe('Week', () => {
     const user = userEvent.setup()
     render(<Week today={WEDNESDAY_DAY} onShowWeek={() => {}} onOpenDay={() => {}} onOpenComingUp={() => {}} />)
 
-    await user.click(await screen.findByRole('button', { name: 'Lift: deadlift day' }))
-    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Saturday' }))
+    await putOn(user, await screen.findByRole('button', { name: 'Lift: deadlift day' }), '2026-11-14')
 
     expect(screen.getByText('5 days left · on pace')).toBeDefined()
   })
 
-  it("keeps the chip on its day, with no message, when the save can't be sent", async () => {
+  it("keeps the chip on its day, with no failure, when the save can't be sent", async () => {
     vi.mocked(placeTask).mockRejectedValue(new Error('offline'))
     const user = userEvent.setup()
     render(<Week today={WEDNESDAY_DAY} onShowWeek={() => {}} onOpenDay={() => {}} onOpenComingUp={() => {}} />)
 
-    await user.click(await screen.findByRole('button', { name: 'Call the dentist' }))
-    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Friday' }))
+    await putOn(user, await screen.findByRole('button', { name: 'Call the dentist' }), '2026-11-13')
     await act(async () => {})
 
     expect(placeTask).toHaveBeenCalled()
     expect(dayButtons()[4].textContent).toContain('Call the dentist')
-    expect(screen.queryByRole('status')).toBeNull()
+    expect(screen.queryByText(/^Couldn't/)).toBeNull()
     vi.mocked(placeTask).mockReset()
   })
 
@@ -452,8 +471,7 @@ describe('Week, next week', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Next week' }))
     const bank = await screen.findByRole('region', { name: /^Bank/ })
 
-    await userEvent.click(within(bank).getAllByRole('button')[0])
-    await userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: /Tue/ }))
+    await putOn(userEvent.setup(), within(bank).getAllByRole('button')[0], '2026-11-17')
 
     expect(placeTask).toHaveBeenCalledWith(expect.any(String), '2026-11-16', '2026-11-17')
     expect(dayButtons()[1].textContent).not.toContain('Free day')

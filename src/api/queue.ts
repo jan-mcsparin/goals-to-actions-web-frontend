@@ -1,5 +1,5 @@
 // The changes made on the plan, kept on the phone and sent in order (ADR-010).
-// Check off, uncheck, place, back to the bank, swap, add a task, and a quitting
+// Check off, uncheck, place, back to the bank, swap, edit, add a task, and a quitting
 // goal's answers and urge ratings go through here; screens show the stored week with `queued()` replayed on top.
 //
 // Sending: one at a time, the next only after the last is answered. A 404 or a
@@ -20,6 +20,7 @@ import {
   rateUrge,
   swapTasks,
   uncheckTask,
+  updateTask,
 } from './client.ts'
 import { NotFoundError, RefusedError } from './errors.ts'
 import { queueIsSending } from './sendOrder.ts'
@@ -207,8 +208,12 @@ function send(change: Change): Promise<unknown> {
       return placeTask(change.taskId, change.week, change.day)
     case 'toBank':
       return moveTaskToBank(change.taskId, change.week)
-    case 'swap':
-      return swapTasks(change.taskId, { week: change.week, bankTaskId: change.bankTaskId, day: change.day })
+    case 'swap': {
+      const { week, bankTaskId, day, bankWeek } = change
+      return swapTasks(change.taskId, { week, bankTaskId, day, ...(bankWeek && { bankWeek }) })
+    }
+    case 'edit':
+      return updateTask(change.taskId, change.edit)
     case 'addTask':
       return addTask(change.task, change.taskId)
     case 'answerQuitDay':

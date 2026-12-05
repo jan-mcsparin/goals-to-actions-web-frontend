@@ -9,6 +9,7 @@ import {
   placeTask,
   rateUrge,
   swapTasks,
+  updateTask,
   uncheckTask,
 } from './client.ts'
 import { NotFoundError, RefusedError, SignedOutError } from './errors.ts'
@@ -39,6 +40,7 @@ vi.mock('./client.ts', async (importOriginal) => {
     placeTask: vi.fn(),
     moveTaskToBank: vi.fn(),
     swapTasks: vi.fn(),
+    updateTask: vi.fn(),
     answerQuitDay: vi.fn(),
     clearQuitDay: vi.fn(),
     rateUrge: vi.fn(),
@@ -47,11 +49,12 @@ vi.mock('./client.ts', async (importOriginal) => {
 })
 
 const WEEK = '2026-11-09'
+const NEXT_WEEK = '2026-11-16'
 const CHECK_OFF = { completedAt: '2026-11-11T16:00:00.000Z', completedOn: '2026-11-11', valueLogged: null }
 
 const checkOff = (id: string, taskId = 't1'): Change => ({ kind: 'checkOff', id, taskId, checkOff: CHECK_OFF })
 
-const sends = [addTask, checkOffTask, uncheckTask, placeTask, moveTaskToBank, swapTasks, answerQuitDay, clearQuitDay, rateUrge, clearUrgeRating]
+const sends = [addTask, checkOffTask, uncheckTask, placeTask, moveTaskToBank, swapTasks, updateTask, answerQuitDay, clearQuitDay, rateUrge, clearUrgeRating]
 
 beforeEach(() => {
   resetPlanStore()
@@ -72,6 +75,9 @@ describe('enqueue and send', () => {
     await enqueue({ kind: 'swap', id: 'c5', taskId: 't1', week: WEEK, bankTaskId: 't2', day: '2026-11-12' })
     const task = { title: 'Call the vet', day: null, dueDate: null, goalId: null, timeOfDay: null }
     await enqueue({ kind: 'addTask', id: 'c6', taskId: 't3', task, goalLabel: null, place: { week: WEEK, day: null } })
+    const edit = { title: 'Call the vet', dueDate: null, timeOfDay: null }
+    await enqueue({ kind: 'edit', id: 'c7', taskId: 't1', edit })
+    await enqueue({ kind: 'swap', id: 'c8', taskId: 't1', week: NEXT_WEEK, bankWeek: WEEK, bankTaskId: 't2', day: '2026-11-17' })
     await flush()
 
     expect(checkOffTask).toHaveBeenCalledWith('t1', CHECK_OFF)
@@ -80,6 +86,8 @@ describe('enqueue and send', () => {
     expect(moveTaskToBank).toHaveBeenCalledWith('t1', WEEK)
     expect(swapTasks).toHaveBeenCalledWith('t1', { week: WEEK, bankTaskId: 't2', day: '2026-11-12' })
     expect(addTask).toHaveBeenCalledWith(task, 't3')
+    expect(updateTask).toHaveBeenCalledWith('t1', edit)
+    expect(swapTasks).toHaveBeenCalledWith('t1', { week: NEXT_WEEK, bankWeek: WEEK, bankTaskId: 't2', day: '2026-11-17' })
     expect(waitingCount()).toBe(0)
   })
 

@@ -2,20 +2,20 @@ import { useEffect, useRef, useState } from 'react'
 import { BankSheet } from '../components/BankSheet.tsx'
 import { DayPickerSheet } from '../components/DayPickerSheet.tsx'
 import { DeleteSheet } from '../components/DeleteSheet.tsx'
-import { MoveSheet } from '../components/MoveSheet.tsx'
 import { QuitDayRow } from '../components/QuitDayRow.tsx'
 import { StillMattersCard } from '../components/StillMattersCard.tsx'
 import { ScreenMessage } from '../components/ScreenMessage.tsx'
 import { TaskRow } from '../components/TaskRow.tsx'
+import { TaskSheet } from '../components/TaskSheet.tsx'
 import { ValueSheet } from '../components/ValueSheet.tsx'
 import { ViewToggle, type ViewOption } from '../components/ViewToggle.tsx'
 import type { TodayViewMode } from '../storage/viewPreference.ts'
 import '../components/progressBar.css'
 import type { Task } from '../api/types.ts'
-import { deleteTaskLine, removeTaskLine } from '../domain/deleting.ts'
+import { deleteTaskLine, dropTaskLine } from '../domain/deleting.ts'
 import type { NotOpenDay } from '../domain/notOpenDay.ts'
 import type { Section, TaskRow as TaskRowData } from '../domain/today.ts'
-import { useDay, type MoveOffer, type StillMattersAsk } from '../hooks/useDay.ts'
+import { useDay, type StillMattersAsk } from '../hooks/useDay.ts'
 import { useFleetingMessage } from '../hooks/useFleetingMessage.ts'
 import './Day.css'
 
@@ -29,9 +29,11 @@ type DayProps = {
   onOpenComingUp?: () => void
   // Not signed in: the banner or sheet counts the changes waiting, so Today doesn't too.
   signedOut?: boolean
+  // The task sheet's link to the goal a task came from.
+  onOpenGoal?: (goalId: string) => void
 }
 
-export function Day({ date, today, onBack, backLabel, onOpenComingUp, signedOut }: DayProps) {
+export function Day({ date, today, onBack, backLabel, onOpenComingUp, signedOut, onOpenGoal }: DayProps) {
   const {
     heading,
     weekTitle,
@@ -47,11 +49,9 @@ export function Day({ date, today, onBack, backLabel, onOpenComingUp, signedOut 
     logValue,
     bankRows,
     pull,
-    sendToBank,
-    swap,
-    moveOffer,
-    canRemove,
-    move,
+    offerFor,
+    save,
+    swapWith,
     deleting,
     removing,
     answerQuitDay,
@@ -60,10 +60,11 @@ export function Day({ date, today, onBack, backLabel, onOpenComingUp, signedOut 
   } = useDay(date, today, { signedOut })
   // With nothing loaded, the message is all there is, so it stays.
   const shownMessage = useFleetingMessage(message, { sticky: !day, onGone: clearMessage })
-  const [sheet, setSheet] = useState<Sheet>()
+  const [pulling, setPulling] = useState(false)
   const [logging, setLogging] = useState<TaskRowData>()
   const [rescheduling, setRescheduling] = useState<StillMattersAsk>()
-  const [moving, setMoving] = useState<{ task: Task; offer: MoveOffer }>()
+  // The task whose sheet is open (spec 112).
+  const [opened, setOpened] = useState<Task>()
   const focusAfterSwap = useRef<string>(undefined)
 
   // After a swap the button that opened the sheet is gone, so focus goes to
@@ -76,18 +77,17 @@ export function Day({ date, today, onBack, backLabel, onOpenComingUp, signedOut 
     focusAfterSwap.current = undefined
   })
 
-  function openSheet(next: Sheet) {
-    setSheet(next)
+  function pickFromBank(bankTaskId: string) {
+    pull(bankTaskId)
+    setPulling(false)
   }
 
-  function pickFromBank(bankTaskId: string) {
-    if (sheet?.kind === 'swap') {
-      swap(sheet.taskId, bankTaskId)
-      focusAfterSwap.current = bankTaskId
-    } else {
-      pull(bankTaskId)
+  // Each of the sheet's actions closes it.
+  function fromSheet(action: (task: Task) => void) {
+    return () => {
+      if (opened) action(opened)
+      setOpened(undefined)
     }
-    setSheet(undefined)
   }
 
   if (!day) {
@@ -99,22 +99,11 @@ export function Day({ date, today, onBack, backLabel, onOpenComingUp, signedOut 
     )
   }
 
-  const { isToday, canPlace, canCheckOff, isPast, offersMenu, progress, sections, quitRows, notOpen } = day
+  const { isToday, canPlace, canCheckOff, isPast, progress, sections, quitRows, notOpen } = day
   const isEmpty = progress.total === 0
   const emptyLine = isToday ? 'Nothing planned today. The day is yours.' : 'Nothing planned. The day is yours.'
-  const swapTask = canPlace
-    ? (task: Task) => openSheet({ kind: 'swap', taskId: task.id, taskTitle: task.title })
-    : undefined
-  const moveTask = (task: Task) => {
-    const offer = moveOffer(task)
-    return offer && (() => setMoving({ task, offer }))
-  }
-  const removeTask = (task: Task) => (canRemove(task) ? () => removing.ask(task) : undefined)
-
-  function moveTo(picked: string) {
-    if (moving) move(moving.task.id, picked)
-    setMoving(undefined)
-  }
+  const offer = opened && offerFor(opened)
+  const dropping = removing.asking && offerFor(removing.asking)?.drop
 
   return (
     <main className="today" data-view={view}>
@@ -143,7 +132,7 @@ export function Day({ date, today, onBack, backLabel, onOpenComingUp, signedOut 
       {!notOpen && !isEmpty && <ViewToggle label="View" view={view} options={DAY_VIEWS} onChange={setView} />}
 
       {notOpen ? (
-        <NotOpenDayBody day={notOpen} onMove={moveTask} onRemove={removeTask} onDelete={deleting.ask} />
+        <NotOpenDayBody day={notOpen} onOpen={setOpened} />
       ) : isEmpty ? (
         <p className="today-empty">{emptyLine}</p>
       ) : (
@@ -155,13 +144,7 @@ export function Day({ date, today, onBack, backLabel, onOpenComingUp, signedOut 
             canCheck={canCheckOff}
             onToggle={toggleDone}
             onLogValue={setLogging}
-            {...(offersMenu && {
-              onSendToBank: sendToBank,
-              onSwap: swapTask,
-              onMove: moveTask,
-              onRemove: removeTask,
-              onDelete: deleting.ask,
-            })}
+            onOpen={setOpened}
           />
         ))
       )}
@@ -191,7 +174,7 @@ export function Day({ date, today, onBack, backLabel, onOpenComingUp, signedOut 
       )}
 
       {canPlace && (
-        <button type="button" className="today-pull" onClick={() => openSheet({ kind: 'pull' })}>
+        <button type="button" className="today-pull" onClick={() => setPulling(true)}>
           Pull from bank
         </button>
       )}
@@ -215,11 +198,29 @@ export function Day({ date, today, onBack, backLabel, onOpenComingUp, signedOut 
       />
 
       <BankSheet
-        open={sheet !== undefined}
-        title={sheet?.kind === 'swap' ? `Swap ${sheet.taskTitle} for` : 'Pull from bank'}
+        open={pulling}
+        title="Pull from bank"
         rows={bankRows}
         onPick={pickFromBank}
-        onClose={() => setSheet(undefined)}
+        onClose={() => setPulling(false)}
+      />
+
+      <TaskSheet
+        open={offer !== undefined}
+        task={opened}
+        offer={offer}
+        onTick={fromSheet((task) => toggleDone(task.id))}
+        onSave={(draft) => fromSheet((task) => save(task, draft))()}
+        onSwap={(bankTask) =>
+          fromSheet((task) => {
+            swapWith(task, bankTask)
+            focusAfterSwap.current = bankTask.id
+          })()
+        }
+        onDrop={fromSheet(removing.ask)}
+        onDelete={fromSheet(deleting.ask)}
+        onOpenGoal={onOpenGoal}
+        onClose={() => setOpened(undefined)}
       />
 
       <DayPickerSheet
@@ -233,28 +234,10 @@ export function Day({ date, today, onBack, backLabel, onOpenComingUp, signedOut 
         onClose={() => setRescheduling(undefined)}
       />
 
-      <MoveSheet
-        open={moving?.offer.kind === 'anyDay'}
-        taskTitle={moving?.task.title}
-        from={moving?.offer.kind === 'anyDay' ? moving.offer.from : undefined}
-        min={moving?.offer.kind === 'anyDay' ? moving.offer.min : undefined}
-        onMove={moveTo}
-        onClose={() => setMoving(undefined)}
-      />
-
-      <DayPickerSheet
-        open={moving?.offer.kind === 'inWeek'}
-        title="Move to another day"
-        taskTitle={moving?.task.title}
-        days={moving?.offer.kind === 'inWeek' ? moving.offer.days : []}
-        onPick={moveTo}
-        onClose={() => setMoving(undefined)}
-      />
-
       <DeleteSheet
         open={removing.asking !== undefined}
-        question={removing.asking ? removeTaskLine(removing.asking.title) : ''}
-        confirmLabel="Remove"
+        question={removing.asking && dropping ? dropTaskLine(removing.asking.title, dropping) : ''}
+        confirmLabel={dropping ?? 'Not doing it'}
         onDelete={() => void removing.confirm()}
         onClose={removing.cancel}
       />
@@ -273,14 +256,12 @@ export function Day({ date, today, onBack, backLabel, onOpenComingUp, signedOut 
 
 type NotOpenDayBodyProps = {
   day: NotOpenDay
-  onMove: (task: Task) => (() => void) | undefined
-  onRemove: (task: Task) => (() => void) | undefined
-  onDelete: (task: Task) => void
+  onOpen: (task: Task) => void
 }
 
-// What's set to the day, each with its menu, then what's known of it, read-only. No bank, so no
-// Back to bank, Pull or Swap; nothing can be checked off before the week starts.
-function NotOpenDayBody({ day, onMove, onRemove, onDelete }: NotOpenDayBodyProps) {
+// What's set to the day, each opening its sheet, then what's known of it, read-only. No bank, so
+// no Pull or Swap; nothing can be checked off before the week starts.
+function NotOpenDayBody({ day, onOpen }: NotOpenDayBodyProps) {
   const { rows, alsoThatDay } = day
   return (
     <>
@@ -294,9 +275,7 @@ function NotOpenDayBody({ day, onMove, onRemove, onDelete }: NotOpenDayBodyProps
               row={row}
               canCheck={false}
               onToggle={() => {}}
-              onMove={onMove(row.task)}
-              onRemove={onRemove(row.task)}
-              onDelete={() => onDelete(row.task)}
+              onOpen={() => onOpen(row.task)}
             />
           ))}
         </ul>
@@ -348,8 +327,6 @@ const DAY_VIEWS: ViewOption<TodayViewMode>[] = [
   { view: 'byGoal', label: 'By goal' },
 ]
 
-type Sheet = { kind: 'pull' } | { kind: 'swap'; taskId: string; taskTitle: string }
-
 type TaskGroupProps = {
   section: Section
   // Ends the card bar's label: "Be strong · Be fit done today".
@@ -357,16 +334,11 @@ type TaskGroupProps = {
   canCheck: boolean
   onToggle: (taskId: string) => void
   onLogValue: (row: TaskRowData) => void
-  // All left out on a closed week's day: it offers only ticking (spec 081).
-  onSendToBank?: (taskId: string) => void
-  onSwap?: (task: Task) => void
-  // What the task's menu offers, if anything.
-  onMove?: (task: Task) => (() => void) | undefined
-  onRemove?: (task: Task) => (() => void) | undefined
-  onDelete?: (task: Task) => void
+  // Opens the task's sheet (spec 112).
+  onOpen: (task: Task) => void
 }
 
-function TaskGroup({ section, doneLabel, canCheck, onToggle, onLogValue, onSendToBank, onSwap, onMove, onRemove, onDelete }: TaskGroupProps) {
+function TaskGroup({ section, doneLabel, canCheck, onToggle, onLogValue, onOpen }: TaskGroupProps) {
   const headingId = `group-${section.id}`
   const name = section.title ? { 'aria-labelledby': headingId } : { 'aria-label': section.label }
   return (
@@ -388,11 +360,7 @@ function TaskGroup({ section, doneLabel, canCheck, onToggle, onLogValue, onSendT
             canCheck={canCheck}
             onToggle={() => onToggle(row.task.id)}
             onLogValue={() => onLogValue(row)}
-            onSendToBank={onSendToBank && (() => onSendToBank(row.task.id))}
-            onSwap={onSwap && (() => onSwap(row.task))}
-            onMove={onMove?.(row.task)}
-            onRemove={onRemove?.(row.task)}
-            onDelete={onDelete && (() => onDelete(row.task))}
+            onOpen={() => onOpen(row.task)}
           />
         ))}
       </ul>

@@ -5,9 +5,10 @@ export const DELETE_FAILED = "Couldn't delete that. Try again."
 
 export const REMOVE_FAILED = "Couldn't remove that. Try again."
 
-// Remove is a drop (spec 082): a decision kept in history, worded apart from Delete.
-export function removeTaskLine(title: string): string {
-  return `Remove “${title}”? It's not done, and nothing counts against you.`
+// Not this time, or Not doing it (spec 112): a drop, worded as the sheet named it.
+export function dropTaskLine(title: string, drop: 'Not this time' | 'Not doing it'): string {
+  const asked = drop === 'Not this time' ? `Not this time for “${title}”?` : `Not doing “${title}”?`
+  return `${asked} It stays in your history, and nothing counts against you.`
 }
 
 export function deleteTaskLine(title: string): string {
