@@ -1264,6 +1264,11 @@ export interface components {
             /** @description A quitting goal's record; empty for others. */
             quitRecord: components["schemas"]["QuitRecord"] | null;
             /**
+             * Sessionsthisweek
+             * @description The goal's open and done sessions this week: one a day, so fewer than the target when it was set with only part of the week left. Empty without a target this week.
+             */
+            sessionsThisWeek: number | null;
+            /**
              * Steps
              * @description A one-off goal's tasks, done and not, in the order added; dropped ones left out. Empty for other goals.
              */
@@ -1725,6 +1730,61 @@ export interface components {
              * @enum {string}
              */
             itsWork: "pause" | "keep";
+        };
+        /**
+         * SavedGoal
+         * @description The goal as adding it or changing its target returns it.
+         */
+        SavedGoal: {
+            /** Aspirationid */
+            aspirationId: string | null;
+            /** Baseline */
+            baseline: string | null;
+            /**
+             * Createdat
+             * Format: date-time
+             */
+            createdAt: string;
+            /** Deadline */
+            deadline: string | null;
+            /** Endedon */
+            endedOn: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Label */
+            label: string;
+            /** Measurableline */
+            measurableLine: string;
+            /**
+             * Sessionsthisweek
+             * @description The goal's sessions in the week its target applies to first (this week, or next week once it's open), after the save: one a day, so fewer than the target when only part of the week is left. Empty without a target.
+             */
+            sessionsThisWeek: number | null;
+            /**
+             * Slipped
+             * @description Active, with its deadline before today.
+             */
+            slipped: boolean;
+            /**
+             * Startdate
+             * Format: date
+             */
+            startDate: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "active" | "paused" | "reached" | "ended";
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "building" | "quitting" | "oneOff";
+            /** @description The latest target. Its effectiveFrom is after this week when a change waits for next week. Empty for quitting and one-off goals. */
+            weeklyTarget: components["schemas"]["WeeklyTarget"] | null;
         };
         /**
          * ScheduleIt
@@ -2601,7 +2661,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Goal"];
+                    "application/json": components["schemas"]["SavedGoal"];
                 };
             };
             /** @description No such row, or it belongs to someone else. */
@@ -3326,7 +3386,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Goal"];
+                    "application/json": components["schemas"]["SavedGoal"];
                 };
             };
             /** @description No such row, or it belongs to someone else. */

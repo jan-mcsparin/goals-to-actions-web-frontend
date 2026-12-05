@@ -984,7 +984,16 @@ describe('setWeeklyTarget', () => {
     expect(goal).toMatchObject({ id: 'goal-strong', status: 'active' })
     expect(goal.weeklyTarget).toEqual({ kind: 'count', sessions: 4, amount: null, unit: 'lifting sessions', effectiveFrom: '2026-11-09' })
     expect(store.weeklyTargets.find((row) => row.goalId === 'goal-strong' && row.effectiveFrom === '2026-10-05')?.sessions).toBe(3)
-    expect((await getGoal('goal-strong')).goal).toEqual(goal)
+    const { sessionsThisWeek, ...asSaved } = goal
+    expect((await getGoal('goal-strong')).goal).toEqual(asSaved)
+    expect(sessionsThisWeek).toBe(4)
+  })
+
+  it('says how many sessions fit in the days left, one a day', async () => {
+    vi.setSystemTime(new Date(2026, 10, 14, 10, 0)) // Saturday
+
+    expect((await setWeeklyTarget('goal-strong', countOf(5, 'lifting sessions'))).sessionsThisWeek).toBe(2)
+    expect((await getGoal('goal-strong')).sessionsThisWeek).toBe(2)
   })
 
   it('updates this week’s row when changed again the same week', async () => {
@@ -1792,11 +1801,12 @@ describe('createGoal', () => {
       baseline: 'bench 165',
     })
     expect(goal.deadline).toBeNull()
-    expect((await getGoal(goal.id)).goal).toEqual(goal)
+    const { sessionsThisWeek: _none, ...asSaved } = goal
+    expect((await getGoal(goal.id)).goal).toEqual(asSaved)
     expectConsistentStore()
   })
 
-  it("shows a weekly target in this week's targets, with that many bank tasks titled with the label", async () => {
+  it("shows a weekly target in this week's targets, with that many bank tasks named after the unit", async () => {
     const goal = await createGoal({ ...BE_STRONG_2, weeklyTarget: countOf(3, ' lifting sessions ') })
 
     const week = await getWeek()
@@ -1807,17 +1817,25 @@ describe('createGoal', () => {
     })
     const tasks = week.tasks.filter((task) => task.goalId === goal.id)
     expect(tasks).toHaveLength(3)
-    expect(tasks.every((task) => task.title === 'Be strong 2' && whereIs(task) === 'inBank' && task.carriedOver === 0)).toBe(true)
+    expect(tasks.every((task) => task.title === 'Lifting session' && whereIs(task) === 'inBank' && task.carriedOver === 0)).toBe(true)
+    expect(goal.sessionsThisWeek).toBe(3)
     expect(new Set(tasks.map((task) => task.id)).size).toBe(3)
     expect(ids((await readBank()).tasks)).toEqual(expect.arrayContaining(ids(tasks)))
     expectConsistentStore()
   })
 
-  it('keeps a target of up to 14, but adds at most seven tasks, one a day', async () => {
+  it('keeps a target of up to 14, but adds one task a day for the days left, today included', async () => {
     const goal = await createGoal({ ...BE_STRONG_2, weeklyTarget: countOf(14, 'pushups sets') })
 
     expect(goal.weeklyTarget?.sessions).toBe(14)
-    expect(store.tasks.filter((task) => task.goalId === goal.id)).toHaveLength(7)
+    expect(store.tasks.filter((task) => task.goalId === goal.id)).toHaveLength(5) // Wednesday to Sunday
+    expect(goal.sessionsThisWeek).toBe(5)
+  })
+
+  it("keeps the goal's label as an amount target's session title", async () => {
+    const goal = await createGoal({ ...BE_STRONG_2, weeklyTarget: { kind: 'amount', sessions: 2, amount: 10, unit: 'miles' } })
+
+    expect(store.tasks.filter((task) => task.goalId === goal.id).map((task) => task.title)).toEqual(['Be strong 2', 'Be strong 2'])
   })
 
   it('adds no target or tasks without a weekly target', async () => {

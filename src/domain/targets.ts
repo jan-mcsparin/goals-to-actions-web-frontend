@@ -1,6 +1,6 @@
 // How a weekly target and its progress read, wherever they show: the goal page, Week and the
 // aspiration screens. A count is sessions; an amount is a total over a number of sessions.
-import type { WeeklyTarget, WeekProgress } from '../api/types.ts'
+import type { SavedGoal, WeeklyTarget, WeekProgress } from '../api/types.ts'
 
 type Target = Pick<WeeklyTarget, 'kind' | 'sessions' | 'amount' | 'unit'>
 
@@ -20,6 +20,19 @@ export function targetLine({ kind, sessions, amount, unit }: Target): string {
 export function progressLine({ done, of }: WeekProgress, target?: Pick<WeeklyTarget, 'unit'>): string {
   const line = `${formatNumber(done)} of ${formatNumber(of)}`
   return target ? `${line} ${target.unit}` : line
+}
+
+// A target set late in the week makes one session a day, so fewer than it asks for: "2 of 3 fit in
+// what's left of this week, one a day. All 3 start Monday." Nothing when they all fit.
+export function fitLine(sessions: number, sessionsThisWeek: number | null): string | undefined {
+  if (sessionsThisWeek === null || sessionsThisWeek >= sessions) return undefined
+  return `${sessionsThisWeek} of ${sessions} fit in what's left of this week, one a day. All ${sessions} start Monday.`
+}
+
+// What saving a target says, when not every session fits.
+export function savedTargetLine({ weeklyTarget, sessionsThisWeek }: Pick<SavedGoal, 'weeklyTarget' | 'sessionsThisWeek'>): string | undefined {
+  const fit = weeklyTarget ? fitLine(weeklyTarget.sessions, sessionsThisWeek) : undefined
+  return fit && `Saved. ${fit}`
 }
 
 // As typed: "25", "12.5", never "25.0" or a sum's stray digits.

@@ -6,7 +6,7 @@
 // a milestone's date.
 // Nothing here paces or warns: a passed date reads like any other.
 import { addDays, fromLocalDay, mondayOfDay, toLocalDay } from '../api/dates.ts'
-import type { AspirationRef, Goal, GoalDetail, GoalType, Milestone, MilestoneStatus, WeeklyTarget, WeeklyTargetInput, WeekProgress } from '../api/types.ts'
+import type { AspirationRef, Goal, GoalDetail, GoalType, Milestone, MilestoneStatus, SavedGoal, WeeklyTarget, WeeklyTargetInput, WeekProgress } from '../api/types.ts'
 import { recordDays, runLine, type RecordDay } from './quitting.ts'
 import { stepCount, stepRows, type StepRow } from './steps.ts'
 import { MOST_UNIT_LENGTH, parsedDecimal, progressLine, targetLine } from './targets.ts'
@@ -252,7 +252,8 @@ function parsedAmount(text: string): number | undefined {
 
 // The goal with its new target, from this week's Monday, as the API saves it. This week's
 // progress follows a target of the same kind; across kinds it's left out until the goal is read
-// again, rather than showing miles against runs.
+// again, rather than showing miles against runs. How many sessions fit is left out until the save
+// says (withSavedTarget).
 export function withTarget(detail: GoalDetail, target: WeeklyTargetInput, today: string): GoalDetail {
   const weeklyTarget = { ...target, amount: target.amount ?? null, effectiveFrom: mondayOfDay(today) }
   const before = detail.goal.weeklyTarget
@@ -260,7 +261,14 @@ export function withTarget(detail: GoalDetail, target: WeeklyTargetInput, today:
   const sameKind = before?.kind === weeklyTarget.kind
   const of = weeklyTarget.kind === 'amount' ? weeklyTarget.amount! : weeklyTarget.sessions
   const weekProgress = progress && sameKind ? { ...progress, of } : null
-  return { ...detail, goal: { ...detail.goal, weeklyTarget }, weekProgress }
+  return { ...detail, goal: { ...detail.goal, weeklyTarget }, weekProgress, sessionsThisWeek: null }
+}
+
+// The page once a target save comes back: the goal as saved, and its sessions this week when the
+// target is in force this week. One waiting for next week counts next week's, so this week's stays.
+export function withSavedTarget(detail: GoalDetail, { sessionsThisWeek, ...goal }: SavedGoal, today: string): GoalDetail {
+  const thisWeek = goal.weeklyTarget !== null && goal.weeklyTarget.effectiveFrom <= mondayOfDay(today)
+  return { ...detail, goal, sessionsThisWeek: thisWeek ? sessionsThisWeek : detail.sessionsThisWeek }
 }
 
 // A line and an optional date from the goal's start to its deadline, or
@@ -567,19 +575,27 @@ export function nextMilestone<M extends Pick<Milestone, 'status'>>(milestones: M
 }
 
 // A quitting goal's record takes the place of when it started.
-function targetSection({ goal, goal: { weeklyTarget }, quitRecord, weekProgress }: GoalDetail, today: string): TargetSection | undefined {
+function targetSection({ goal, goal: { weeklyTarget }, quitRecord, weekProgress, sessionsThisWeek }: GoalDetail, today: string): TargetSection | undefined {
   if (goal.type === 'quitting') return quitRecord ? undefined : { kind: 'note', line: `Since ${shortDate(goal.startDate)}` }
   if (goal.type === 'oneOff') return goal.deadline ? { kind: 'note', line: `Deadline: ${shortDate(goal.deadline)}` } : undefined
   if (!weeklyTarget) return { kind: 'weekly', line: 'No weekly target yet', action: 'Set' }
-  const week = weekProgress && weekLine(weekProgress, weeklyTarget, today)
+  const week = weekProgress && weekLine(weekProgress, weeklyTarget, sessionsThisWeek, today)
   return { kind: 'weekly', line: targetLine(weeklyTarget), ...(week && { week }), action: 'Edit' }
 }
 
 // "This week: 14 of 25 miles". A target waiting for next week isn't this week's, so its unit
 // would be wrong: the line goes without one.
-function weekLine(progress: WeekProgress, latest: WeeklyTarget, today: string): string {
+function weekLine(progress: WeekProgress, latest: WeeklyTarget, sessionsThisWeek: number | null, today: string): string {
   const inForce = latest.effectiveFrom <= mondayOfDay(today)
-  return `This week: ${progressLine(progress, inForce ? latest : undefined)}`
+  const line = `This week: ${progressLine(progress, inForce ? latest : undefined)}`
+  const fit = inForce && sessionsThisWeek !== null && sessionsThisWeek < latest.sessions
+  return fit ? `${line} · ${fitsLeft(sessionsThisWeek, latest.kind)}` : line
+}
+
+// "2 fit in what's left"; an amount's unit isn't sessions, so it says so: "2 sessions fit".
+function fitsLeft(sessions: number, kind: WeeklyTarget['kind']): string {
+  const counted = kind === 'amount' ? `${sessions} ${sessions === 1 ? 'session' : 'sessions'}` : String(sessions)
+  return `${counted} ${sessions === 1 ? 'fits' : 'fit'} in what's left`
 }
 
 function nextCheckIn({ goal, milestones }: GoalDetail): NextCheckIn {

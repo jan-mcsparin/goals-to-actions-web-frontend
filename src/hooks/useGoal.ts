@@ -24,7 +24,7 @@ import {
 import { mondayOfDay } from '../api/dates.ts'
 import { newDeviceId } from '../api/ids.ts'
 import { enqueue, onEmptied } from '../api/queue.ts'
-import type { Goal, GoalDetail, GoalEdit, UrgeLevel } from '../api/types.ts'
+import type { Goal, GoalDetail, GoalEdit, SavedGoal, UrgeLevel } from '../api/types.ts'
 import {
   backLabel,
   canCondense,
@@ -39,6 +39,7 @@ import {
   withCheckIn,
   withMilestone,
   withReopened,
+  withSavedTarget,
   withTarget,
   type GoalPage,
   type Timeline,
@@ -48,6 +49,7 @@ import {
   type TargetDraft,
 } from '../domain/goalDetail.ts'
 import { withQueuedQuitDays } from '../domain/quitting.ts'
+import { savedTargetLine } from '../domain/targets.ts'
 import type { Change } from '../domain/replay.ts'
 import { replaySteps } from '../domain/steps.ts'
 import { checkOffAt } from '../domain/tasks.ts'
@@ -237,10 +239,16 @@ export function useGoal(goalId: string, from: GoalOrigin, today: string): UseGoa
     const kindChanges = detail?.goal.weeklyTarget?.kind !== target.kind
     saveOptimistically(
       (before) => withTarget(before, target, today),
-      () => setWeeklyTarget(goalId, target),
-      (shown, goal: Goal) => ({ ...shown, goal }),
+      () => setWeeklyTarget(goalId, target).then((saved) => (sayHowManyFit(saved), saved)),
+      (shown, saved: SavedGoal) => withSavedTarget(shown, saved, today),
       { readAfter: kindChanges },
     )
+  }
+
+  // A target raised late in the week says how many of its sessions fit.
+  function sayHowManyFit(saved: SavedGoal) {
+    const line = savedTargetLine(saved)
+    if (line) setMessage(line)
   }
 
   function addMilestone(draft: MilestoneDraft) {

@@ -147,7 +147,7 @@ export function useAdd(origin: AddOrigin, today: string, { onSaved, onChanged }:
         onSaved(await queueTask())
       } else if (tab === 'goal') {
         const saved = await saveGoal()
-        onSaved(goalConfirmation(saved.type), newGoalScreen(saved))
+        onSaved(goalConfirmation(saved), newGoalScreen(saved))
       } else if (tab === 'recurring') {
         await addRecurringItem(recurringInput(recurring, today))
         onSaved(RECURRING_CONFIRMATION)

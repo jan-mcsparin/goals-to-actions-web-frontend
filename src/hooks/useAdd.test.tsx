@@ -349,7 +349,7 @@ describe('useAdd on the Goal tab', () => {
 
     await act(async () => result.current.save())
 
-    expect((await readBank()).tasks.filter((task) => task.title === 'Be strong 2')).toHaveLength(3)
+    expect((await readBank()).tasks.filter((task) => task.title === 'Lifting session')).toHaveLength(3)
   })
 
   it('keeps the goal typed when switching tabs', () => {

@@ -22,6 +22,7 @@ import {
   withCheckIn,
   withMilestone,
   withReopened,
+  withSavedTarget,
   withTarget,
   type CurrentPage,
   type EndedPage,
@@ -88,6 +89,7 @@ function detail({ weeklyTarget, milestones = DEFAULT_MILESTONES, ...extra }: Det
     })),
     progress: { hit, of },
     weekProgress: null,
+    sessionsThisWeek: null,
     steps: [],
     latest: latest ? { result: latest.result!, checkedInOn: latest.checkedInOn! } : null,
     quitRecord: null,
@@ -329,6 +331,23 @@ describe('goalPage target', () => {
     expect(current(detail({ weekProgress: { done: 2, of: 3 } })).target).toMatchObject({ week: 'This week: 2 of 3 lifting sessions' })
     expect(current(detail({ weeklyTarget: miles, weekProgress: { done: 14, of: 25 } })).target).toMatchObject({
       week: 'This week: 14 of 25 miles',
+    })
+  })
+
+  it('says how many sessions fit when the target came mid-week', () => {
+    const miles = { kind: 'amount', sessions: 4, amount: 25, unit: 'miles', effectiveFrom: '2026-10-05' } as const
+
+    expect(current(detail({ weekProgress: { done: 0, of: 3 }, sessionsThisWeek: 2 })).target).toMatchObject({
+      week: "This week: 0 of 3 lifting sessions · 2 fit in what's left",
+    })
+    expect(current(detail({ weekProgress: { done: 0, of: 3 }, sessionsThisWeek: 1 })).target).toMatchObject({
+      week: "This week: 0 of 3 lifting sessions · 1 fits in what's left",
+    })
+    expect(current(detail({ weeklyTarget: miles, weekProgress: { done: 0, of: 25 }, sessionsThisWeek: 2 })).target).toMatchObject({
+      week: "This week: 0 of 25 miles · 2 sessions fit in what's left",
+    })
+    expect(current(detail({ weekProgress: { done: 0, of: 3 }, sessionsThisWeek: 3 })).target).toMatchObject({
+      week: 'This week: 0 of 3 lifting sessions',
     })
   })
 
@@ -720,6 +739,33 @@ describe('the target form', () => {
     expect(changed.goal.weeklyTarget).toEqual({ kind: 'count', sessions: 4, amount: null, unit: 'lifting sessions', effectiveFrom: '2026-11-09' })
     expect(first.goal.weeklyTarget).toEqual({ kind: 'count', sessions: 2, amount: null, unit: 'clean meals', effectiveFrom: '2026-11-09' })
     expect(current(changed).target).toEqual({ kind: 'weekly', line: '4 lifting sessions', action: 'Edit' })
+  })
+
+  it("leaves out how many fit until the save says, so a raise doesn't show the old count against it", () => {
+    const raised = withTarget(detail({ weekProgress: { done: 0, of: 3 }, sessionsThisWeek: 3 }), { kind: 'count', sessions: 5, unit: 'lifting sessions' }, TODAY)
+
+    expect(raised.sessionsThisWeek).toBeNull()
+  })
+})
+
+describe('withSavedTarget', () => {
+  const saved = (effectiveFrom: string, sessionsThisWeek: number) => ({
+    ...goal(),
+    weeklyTarget: { kind: 'count', sessions: 5, amount: null, unit: 'lifting sessions', effectiveFrom } as const,
+    sessionsThisWeek,
+  })
+
+  it('takes the goal as saved and its count for this week', () => {
+    const page = withSavedTarget(detail(), saved('2026-11-09', 4), TODAY)
+
+    expect(page.goal).toEqual({ ...goal(), weeklyTarget: saved('2026-11-09', 4).weeklyTarget })
+    expect(page.sessionsThisWeek).toBe(4)
+  })
+
+  it("keeps this week's count when the target waits for next week: the save counts next week's", () => {
+    const page = withSavedTarget(detail({ sessionsThisWeek: 3 }), saved('2026-11-16', 5), TODAY)
+
+    expect(page.sessionsThisWeek).toBe(3)
   })
 })
 
