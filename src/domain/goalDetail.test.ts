@@ -351,6 +351,14 @@ describe('goalPage target', () => {
     })
   })
 
+  it("says nothing of what fits while the latest target waits for next week: this week's count is against another", () => {
+    const fromNextWeek = { ...TARGET, sessions: 5, effectiveFrom: '2026-11-16' }
+
+    expect(current(detail({ weeklyTarget: fromNextWeek, weekProgress: { done: 0, of: 3 }, sessionsThisWeek: 3 })).target).toMatchObject({
+      week: 'This week: 0 of 3',
+    })
+  })
+
   it('has no week line without progress this week', () => {
     expect(current(detail()).target).not.toHaveProperty('week')
   })
