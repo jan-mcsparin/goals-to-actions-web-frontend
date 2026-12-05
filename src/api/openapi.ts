@@ -1265,7 +1265,7 @@ export interface components {
             quitRecord: components["schemas"]["QuitRecord"] | null;
             /**
              * Sessionsthisweek
-             * @description The sessions the goal made this week, removed ones included: one a day, so fewer than the target when it was set with only part of the week left. Empty without a target this week, or when the goal isn't active.
+             * @description The sessions the goal made this week, dropped ones included: one a day, so fewer than the target when it was set with only part of the week left. One deleted, or taken off by a lower target, doesn't count. Empty without a target this week, or when the goal isn't active.
              */
             sessionsThisWeek: number | null;
             /**
@@ -1760,7 +1760,7 @@ export interface components {
             measurableLine: string;
             /**
              * Sessionsthisweek
-             * @description The goal's sessions in the week its target applies to first (this week, or next week once it's open), after the save: one a day, so fewer than the target when only part of the week is left. Removed ones count. Empty without a target, or when the goal isn't active.
+             * @description The goal's sessions in the week its target applies to first (this week, or next week once it's open), after the save: one a day, so fewer than the target when only part of the week is left. A dropped one still counts; one deleted, or taken off by a lower target, doesn't. Empty without a target, or when the goal isn't active.
              */
             sessionsThisWeek: number | null;
             /**
