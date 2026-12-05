@@ -105,7 +105,7 @@ function App() {
               today={today}
               backLabel={current.from && 'Coming up'}
               onBack={() => goTo(current.from ?? { screen: 'week', week: mondayOfDay(current.date) })}
-              onOpenGoal={(goalId) => goTo({ screen: 'goal', goalId, from: { screen: 'day', date: current.date } })}
+              onOpenGoal={(goalId) => goTo({ screen: 'goal', goalId, from: current })}
             />
           )}
           {current.screen === 'comingUp' && (

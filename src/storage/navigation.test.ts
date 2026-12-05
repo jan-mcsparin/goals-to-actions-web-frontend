@@ -58,6 +58,11 @@ describe('current screen', () => {
     { screen: 'goal', goalId: 'goal-strong', from: { screen: 'comingUp', from: { screen: 'week', week: '2026-12-07' } } },
     { screen: 'goal', goalId: 'goal-strong', from: { screen: 'today' } },
     { screen: 'goal', goalId: 'goal-strong', from: { screen: 'day', date: '2026-12-02' } },
+    {
+      screen: 'goal',
+      goalId: 'goal-strong',
+      from: { screen: 'day', date: '2026-12-02', from: { screen: 'comingUp', from: { screen: 'today' } } },
+    },
     { screen: 'goal', goalId: 'goal-strong', from: { screen: 'week', week: '2026-12-07' } },
   ])('remembers $screen', (opened) => {
     vi.stubGlobal('localStorage', memoryStorage())
@@ -79,7 +84,6 @@ describe('current screen', () => {
     '{"screen":"goal","from":{"screen":"aspirations"}}',
     '{"screen":"goal","goalId":"goal-strong"}',
     '{"screen":"goal","goalId":"goal-strong","from":{"screen":"day"}}',
-    '{"screen":"goal","goalId":"goal-strong","from":{"screen":"week","week":"next"}}',
     '{"screen":"goal","goalId":"goal-strong","from":{"screen":"aspiration"}}',
     '{"screen":"comingUp"}',
     '{"screen":"comingUp","from":{"screen":"aspirations"}}',
@@ -95,6 +99,14 @@ describe('current screen', () => {
       expect(readScreen()).toEqual({ screen: 'today' })
     },
   )
+
+  it("a goal opened from Week keeps Week as its way back when the week is bad, as Week itself does", () => {
+    const storage = memoryStorage()
+    storage.setItem('gta.screen', '{"screen":"goal","goalId":"goal-strong","from":{"screen":"week","week":"next"}}')
+    vi.stubGlobal('localStorage', storage)
+
+    expect(readScreen()).toEqual({ screen: 'goal', goalId: 'goal-strong', from: { screen: 'week' } })
+  })
 
   it('opens a day whose way back is bad, without it', () => {
     vi.stubGlobal('localStorage', memoryStorage())
@@ -129,6 +141,7 @@ describe('tabOf', () => {
     [{ screen: 'goal', goalId: 'g', from: { screen: 'comingUp', from: { screen: 'week' } } }, 'week'],
     [{ screen: 'goal', goalId: 'g', from: { screen: 'today' } }, 'today'],
     [{ screen: 'goal', goalId: 'g', from: { screen: 'day', date: '2026-12-02' } }, 'week'],
+    [{ screen: 'goal', goalId: 'g', from: { screen: 'day', date: '2026-12-02', from: { screen: 'comingUp', from: { screen: 'today' } } } }, 'today'],
   ])('counts %o as the %s tab', (opened, tab) => {
     expect(tabOf(opened)).toBe(tab)
   })
