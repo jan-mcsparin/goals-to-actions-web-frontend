@@ -433,7 +433,7 @@ describe('goalConfirmation', () => {
     const weeklyTarget = { kind: 'count', sessions: 3, amount: null, unit: 'lifting sessions', effectiveFrom: '2026-11-16' } as const
 
     expect(goalConfirmation({ type: 'building', weeklyTarget, sessionsThisWeek: 2 })).toBe(
-      "Saved. 2 of 3 fit in what's left of this week, one a day. All 3 start Monday.",
+      "Saved. 2 of 3 fit in what's left of this week, one a day. All 3 start Monday. Add milestones when you're ready.",
     )
     expect(goalConfirmation({ type: 'building', weeklyTarget, sessionsThisWeek: 3 })).toBe("Saved. Add milestones when you're ready.")
   })

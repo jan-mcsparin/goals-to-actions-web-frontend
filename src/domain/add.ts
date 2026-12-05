@@ -185,7 +185,8 @@ export function goalInput(draft: GoalDraft & { type: GoalType }, today: string):
 // Shown over the new goal's page, where milestones (steps, for one-off) are added. A building goal
 // added late in the week says first how many of its sessions fit.
 export function goalConfirmation(saved: Pick<SavedGoal, 'type' | 'weeklyTarget' | 'sessionsThisWeek'>): string {
-  return savedTargetLine(saved) ?? `Saved. Add ${saved.type === 'oneOff' ? 'steps' : 'milestones'} when you're ready.`
+  const saying = savedTargetLine(saved) ?? 'Saved.'
+  return `${saying} Add ${saved.type === 'oneOff' ? 'steps' : 'milestones'} when you're ready.`
 }
 
 export type AspirationDraft = { name: string; why: string }
