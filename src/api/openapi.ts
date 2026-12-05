@@ -789,8 +789,8 @@ export interface paths {
         put?: never;
         /**
          * Move Task To Bank
-         * @description Back to the bank: the day is cleared, and nothing else changes. A waiting task (a
-         *     one-off goal's step with no week) goes in the current week's bank.
+         * @description Back to the bank: the day is cleared, and nothing else changes. A waiting task added
+         *     by hand (with no week, such as a one-off goal's step) goes in the current week's bank.
          */
         post: operations["moveTaskToBank"];
         delete?: never;
