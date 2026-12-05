@@ -57,8 +57,8 @@ export function offers(task: Task, { today, weekStatus, swapSources }: SheetCont
     return {
       ...base,
       editable: false,
-      canTick: task.state !== 'dropped' && (isDone(task) || past || !notComeYet(task, today, weekStatus)),
-      ...(past && { note: PAST_DAY_NOTE }),
+      canTick: task.state !== 'dropped' && (isDone(task) || dayHasCome(task, today)),
+      ...(task.plannedDay !== null && task.plannedDay < today && { note: PAST_DAY_NOTE }),
       when: null,
       swap: [],
       drop: null,
@@ -105,7 +105,8 @@ export function changesFor(task: Task, draft: Draft, today: string): { changes: 
       edit: { title, dueDate: draft.dueDate, timeOfDay: draft.timeOfDay },
     })
   }
-  const move = moveFor(task, draft, today)
+  const edited = { ...task, title, dueDate: draft.dueDate, timeOfDay: draft.timeOfDay }
+  const move = moveFor(edited, draft, today)
   if (move) changes.push(move.change)
   return { changes, message: move?.message ?? (changes.length > 0 ? 'Saved.' : undefined) }
 }
@@ -163,6 +164,11 @@ function fixedDayNote(task: Task): string {
   if (task.placedByHand || task.plannedDay === null) return 'Moves this week only; it stays on its usual day.'
   const weekday = fromLocalDay(task.plannedDay).toLocaleDateString('en-US', { weekday: 'long' })
   return `Moves this week only; it stays on ${weekday}s.`
+}
+
+// A week wrapped up early is closed, yet its later days haven't come.
+function dayHasCome(task: Task, today: string): boolean {
+  return task.plannedDay === null || task.plannedDay <= today
 }
 
 // A day that hasn't come, or a week not yet open, can't be ticked (the brief, part A).

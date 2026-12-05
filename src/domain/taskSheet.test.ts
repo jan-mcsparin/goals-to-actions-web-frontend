@@ -71,7 +71,7 @@ describe('offers', () => {
 
   it.each([
     ['a past day', { ...haircut, plannedDay: '2026-11-10' }, open],
-    ['a closed week', { ...haircut, plannedDay: TODAY }, { ...open, weekStatus: 'closed' as const }],
+    ['a closed week', { ...haircut, plannedDay: '2026-11-09' }, { ...open, weekStatus: 'closed' as const }],
   ])('%s: tick only, with the note', (_, task, context) => {
     expect(offers(task, context)).toMatchObject({
       editable: false,
@@ -82,6 +82,17 @@ describe('offers', () => {
       canDelete: false,
       note: 'This day has passed. Tick it off if you did it.',
     })
+  })
+
+  it("a week wrapped up early: today's and later days aren't past, and later days can't be ticked", () => {
+    const closed = { ...open, weekStatus: 'closed' as const }
+    const saturday = offers({ ...haircut, plannedDay: '2026-11-14' }, closed)
+    const today = offers({ ...haircut, plannedDay: TODAY }, closed)
+
+    expect(saturday).toMatchObject({ editable: false, canTick: false, when: null })
+    expect(saturday.note).toBeUndefined()
+    expect(today).toMatchObject({ editable: false, canTick: true })
+    expect(today.note).toBeUndefined()
   })
 
   it("a day that hasn't come can't be ticked", () => {
@@ -157,6 +168,18 @@ describe('changesFor', () => {
     })
     const next = { ...haircut, week: NEXT, plannedDay: '2026-11-17' }
     expect(changesFor(next, { ...draftOf(next), when: 'bank' }, TODAY).message).toBe("In next week's bank.")
+  })
+
+  it('a rename and a move to another week carry the new name', () => {
+    const draft = { ...draftOf(haircut), title: 'Fold laundry', day: '2026-11-25' }
+
+    expect(changesFor(haircut, draft, TODAY).changes[1]).toEqual({
+      kind: 'place',
+      taskId: 'haircut',
+      week: WEEK,
+      day: '2026-11-25',
+      task: { ...haircut, title: 'Fold laundry' },
+    })
   })
 
   it('a bank task onto a day', () => {
