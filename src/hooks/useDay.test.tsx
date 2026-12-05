@@ -1,7 +1,7 @@
 import { act, renderHook, waitFor } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { addTask, checkOffTask, dropTask, getWeek, placeTask, moveTaskToBank, setWeeklyTarget, swapTasks, uncheckTask } from '../api/client.ts'
+import { addTask, checkOffTask, dropTask, getWeek, placeTask, moveTaskToBank, setWeeklyTarget, swapTasks, uncheckTask, updateTask } from '../api/client.ts'
 import { resetStore } from '../api/mockStore.ts'
 import type { Week } from '../api/types.ts'
 import { queued, waitingCount } from '../api/queue.ts'
@@ -9,6 +9,8 @@ import { DataRevision } from './dataRevision.ts'
 import { useDay, type UseDay } from './useDay.ts'
 import { whereIs } from '../test/tasks.ts'
 import { checkOffAt } from '../domain/tasks.ts'
+import { draftOf } from '../domain/taskSheet.ts'
+import type { Task } from '../api/types.ts'
 
 vi.mock('../domain/tasks.ts', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../domain/tasks.ts')>()
@@ -26,6 +28,7 @@ vi.mock('../api/client.ts', async (importOriginal) => {
     moveTaskToBank: vi.fn(actual.moveTaskToBank),
     swapTasks: vi.fn(actual.swapTasks),
     dropTask: vi.fn(actual.dropTask),
+    updateTask: vi.fn(actual.updateTask),
   }
 })
 
@@ -213,16 +216,29 @@ describe('useDay pull', () => {
   })
 })
 
+function taskOf(state: UseDay, taskId: string): Task {
+  const onDay = state.day?.sections.flatMap((section) => section.rows).find((row) => row.task.id === taskId)
+  const row = onDay ?? state.bankRows?.find((each) => each.task.id === taskId)
+  if (!row) throw new Error(`No task ${taskId}`)
+  return row.task
+}
+
+// The sheet's Save, with the fields changed.
+function saveIn(state: UseDay, taskId: string, fields: Partial<ReturnType<typeof draftOf>>) {
+  const task = taskOf(state, taskId)
+  state.save(task, { ...draftOf(task), ...fields })
+}
+
 function taskIdsInOrder(state: UseDay) {
   return state.day?.sections.flatMap((section) => section.rows.map((row) => row.task.id))
 }
 
-describe('useDay sendToBank', () => {
+describe('useDay save: to the bank', () => {
   it('takes the task off today at once', async () => {
     vi.mocked(moveTaskToBank).mockReturnValueOnce(new Promise(() => {}))
     const { result } = await renderLoaded()
 
-    act(() => result.current.sendToBank('task-laundry'))
+    act(() => saveIn(result.current, 'task-laundry', { when: 'bank' }))
 
     expect(statusOf(result.current, 'task-laundry')).toBeUndefined()
     expect(result.current.day?.progress).toEqual({ done: 0, total: 3 })
@@ -232,7 +248,7 @@ describe('useDay sendToBank', () => {
     vi.mocked(moveTaskToBank).mockReturnValueOnce(new Promise(() => {}))
     const { result } = await renderLoaded()
 
-    act(() => result.current.sendToBank('task-laundry'))
+    act(() => saveIn(result.current, 'task-laundry', { when: 'bank' }))
 
     await waitFor(() => expect(moveTaskToBank).toHaveBeenCalledWith('task-laundry', '2026-11-09'))
   })
@@ -241,20 +257,20 @@ describe('useDay sendToBank', () => {
     vi.mocked(moveTaskToBank).mockRejectedValueOnce(new Error('offline'))
     const { result } = await renderLoaded()
 
-    act(() => result.current.sendToBank('task-laundry'))
+    act(() => saveIn(result.current, 'task-laundry', { when: 'bank' }))
 
     await waitFor(() => expect(moveTaskToBank).toHaveBeenCalled())
     expect(statusOf(result.current, 'task-laundry')).toBeUndefined()
-    expect(result.current.message).toBeUndefined()
+    expect(result.current.message).toBe("In this week's bank.")
   })
 })
 
-describe('useDay move', () => {
+describe('useDay save: to another day', () => {
   it('moves a task to another day of its week at once, and says where it went', async () => {
     vi.mocked(placeTask).mockReturnValueOnce(new Promise(() => {}))
     const { result } = await renderLoaded()
 
-    act(() => result.current.move('task-move-car', '2026-11-14'))
+    act(() => saveIn(result.current, 'task-move-car', { day: '2026-11-14' }))
 
     expect(statusOf(result.current, 'task-move-car')).toBeUndefined()
     expect(result.current.message).toBe('Moved to Sat, Nov 14.')
@@ -265,12 +281,27 @@ describe('useDay move', () => {
     vi.mocked(placeTask).mockReturnValueOnce(new Promise(() => {}))
     const { result } = await renderLoaded()
 
-    act(() => result.current.move('task-move-car', '2026-12-19'))
+    act(() => saveIn(result.current, 'task-move-car', { day: '2026-12-19' }))
 
     expect(statusOf(result.current, 'task-move-car')).toBeUndefined()
     expect(result.current.message).toBe('Moved to Sat, Dec 19.')
     await waitFor(() => expect(placeTask).toHaveBeenCalledWith('task-move-car', '2026-11-09', '2026-12-19'))
     expect(queued()).toEqual([expect.objectContaining({ kind: 'place', task: expect.objectContaining({ id: 'task-move-car' }) })])
+  })
+})
+
+describe('useDay save: an edit', () => {
+  it('shows the new name at once, queued before a move, and says Saved.', async () => {
+    vi.mocked(updateTask).mockReturnValueOnce(new Promise(() => {}))
+    const { result } = await renderLoaded()
+
+    act(() => saveIn(result.current, 'task-laundry', { title: 'Fold the laundry' }))
+
+    expect(taskOf(result.current, 'task-laundry').title).toBe('Fold the laundry')
+    expect(result.current.message).toBe('Saved.')
+    await waitFor(() =>
+      expect(updateTask).toHaveBeenCalledWith('task-laundry', { title: 'Fold the laundry', dueDate: null, timeOfDay: null }),
+    )
   })
 })
 
@@ -315,7 +346,7 @@ describe('useDay swap', () => {
     const { result } = await renderLoaded()
     const before = taskIdsInOrder(result.current)
 
-    act(() => result.current.swap('task-ballot', 'task-dentist'))
+    act(() => result.current.swapWith(taskOf(result.current, 'task-ballot'), taskOf(result.current, 'task-dentist')))
 
     expect(taskIdsInOrder(result.current)).toEqual(before?.map((id) => (id === 'task-ballot' ? 'task-dentist' : id)))
     expect(result.current.bankRows?.map((row) => row.task.id)).not.toContain('task-dentist')
@@ -325,7 +356,7 @@ describe('useDay swap', () => {
     vi.mocked(swapTasks).mockReturnValueOnce(new Promise(() => {}))
     const { result } = await renderLoaded()
 
-    act(() => result.current.swap('task-laundry', 'task-dentist'))
+    act(() => result.current.swapWith(taskOf(result.current, 'task-laundry'), taskOf(result.current, 'task-dentist')))
 
     await waitFor(() =>
       expect(swapTasks).toHaveBeenCalledWith('task-laundry', {
@@ -340,12 +371,12 @@ describe('useDay swap', () => {
     vi.mocked(swapTasks).mockRejectedValueOnce(new Error('offline'))
     const { result } = await renderLoaded()
 
-    act(() => result.current.swap('task-laundry', 'task-dentist'))
+    act(() => result.current.swapWith(taskOf(result.current, 'task-laundry'), taskOf(result.current, 'task-dentist')))
 
     await waitFor(() => expect(swapTasks).toHaveBeenCalled())
     expect(statusOf(result.current, 'task-dentist')).toBe('planned')
     expect(statusOf(result.current, 'task-laundry')).toBeUndefined()
-    expect(result.current.message).toBeUndefined()
+    expect(result.current.message).toBe('Swapped: Call the dentist is on Wed, Nov 11.')
   })
 })
 
@@ -423,8 +454,9 @@ describe('a past day (spec 081)', () => {
   it("shows a closed week's day as past, with its ended tasks and nothing but ticking", async () => {
     const { result } = await renderDay('2026-11-05')
 
-    expect(result.current.day).toMatchObject({ isPast: true, offersMenu: false, canCheckOff: true })
+    expect(result.current.day).toMatchObject({ isPast: true, canCheckOff: true })
     const rows = result.current.day!.sections.flatMap((section) => section.rows)
+    expect(result.current.offerFor(rows[0].task)).toMatchObject({ editable: false, note: 'This day has passed. Tick it off if you did it.' })
     expect(rows.find((row) => row.task.id === 'task-dentist')?.outcome).toBe('Moved on to the next week · tap if you did it')
     expect(rows.find((row) => row.task.id === 'task-last-lift')?.outcome).toBe('Tap if you did it')
   })
@@ -440,11 +472,12 @@ describe('a past day (spec 081)', () => {
     expect(statusOf(result.current, 'task-last-lift')).toBe('done')
   })
 
-  it("keeps this week's past day's menu, and sends its day too", async () => {
+  it("ticks a task off on this week's past day, sending its day too; its sheet only ticks", async () => {
     const { result } = await renderDay('2026-11-10')
 
-    expect(result.current.day).toMatchObject({ isPast: true, offersMenu: true })
+    expect(result.current.day).toMatchObject({ isPast: true })
     const open = result.current.day!.sections.flatMap((section) => section.rows).find((row) => row.task.state === 'open')!
+    expect(result.current.offerFor(open.task)).toMatchObject({ editable: false, canTick: true })
     act(() => result.current.toggleDone(open.task.id))
     await waitFor(() =>
       expect(vi.mocked(checkOffTask)).toHaveBeenLastCalledWith(open.task.id, expect.objectContaining({ completedOn: '2026-11-10' })),

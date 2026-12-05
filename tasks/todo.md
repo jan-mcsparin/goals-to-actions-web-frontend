@@ -3,8 +3,8 @@
 - [x] 1. Client and types
 - [x] 2. Queue and replay
 - [x] 3. What the sheet offers (`domain/taskSheet.ts`)
-- [ ] 4. The row and the sheet
-- [ ] 5. Today and any day
+- [x] 4. The row and the sheet
+- [x] 5. Today and any day
 - [ ] 6. Week's bank
 - [ ] Checkpoint: tests, lint, build by a Sonnet agent
 - [ ] 7. Docs (this repo and parent repo)

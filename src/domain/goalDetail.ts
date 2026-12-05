@@ -399,11 +399,20 @@ function withMilestoneChanged(
 // Where back goes, named only when sure: the tab, or the aspiration the goal
 // was opened from while it's still the goal's own.
 export function backLabel(
-  from: { screen: 'aspirations' } | { screen: 'aspiration'; aspirationId: string } | { screen: 'comingUp' },
+  from:
+    | { screen: 'aspirations' }
+    | { screen: 'aspiration'; aspirationId: string }
+    | { screen: 'comingUp' }
+    | { screen: 'today' }
+    | { screen: 'day'; date: string }
+    | { screen: 'week' },
   aspiration: AspirationRef | null | undefined,
 ): string | undefined {
   if (from.screen === 'aspirations') return 'Aspirations'
   if (from.screen === 'comingUp') return 'Coming up'
+  if (from.screen === 'today') return 'Today'
+  if (from.screen === 'week') return 'Week'
+  if (from.screen === 'day') return fromLocalDay(from.date).toLocaleDateString('en-US', { weekday: 'long' })
   return aspiration?.id === from.aspirationId ? aspiration.name : undefined
 }
 

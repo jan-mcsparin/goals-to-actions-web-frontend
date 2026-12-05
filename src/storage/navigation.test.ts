@@ -56,6 +56,9 @@ describe('current screen', () => {
     { screen: 'comingUp', from: { screen: 'week', week: '2026-12-07' } },
     { screen: 'day', date: '2026-12-02', from: { screen: 'comingUp', from: { screen: 'today' } } },
     { screen: 'goal', goalId: 'goal-strong', from: { screen: 'comingUp', from: { screen: 'week', week: '2026-12-07' } } },
+    { screen: 'goal', goalId: 'goal-strong', from: { screen: 'today' } },
+    { screen: 'goal', goalId: 'goal-strong', from: { screen: 'day', date: '2026-12-02' } },
+    { screen: 'goal', goalId: 'goal-strong', from: { screen: 'week', week: '2026-12-07' } },
   ])('remembers $screen', (opened) => {
     vi.stubGlobal('localStorage', memoryStorage())
 
@@ -75,7 +78,8 @@ describe('current screen', () => {
     '{"screen":"goal","goalId":"","from":{"screen":"aspirations"}}',
     '{"screen":"goal","from":{"screen":"aspirations"}}',
     '{"screen":"goal","goalId":"goal-strong"}',
-    '{"screen":"goal","goalId":"goal-strong","from":{"screen":"week"}}',
+    '{"screen":"goal","goalId":"goal-strong","from":{"screen":"day"}}',
+    '{"screen":"goal","goalId":"goal-strong","from":{"screen":"week","week":"next"}}',
     '{"screen":"goal","goalId":"goal-strong","from":{"screen":"aspiration"}}',
     '{"screen":"comingUp"}',
     '{"screen":"comingUp","from":{"screen":"aspirations"}}',
@@ -123,6 +127,8 @@ describe('tabOf', () => {
     [{ screen: 'comingUp', from: { screen: 'week', week: '2026-12-07' } }, 'week'],
     [{ screen: 'day', date: '2026-12-02', from: { screen: 'comingUp', from: { screen: 'today' } } }, 'today'],
     [{ screen: 'goal', goalId: 'g', from: { screen: 'comingUp', from: { screen: 'week' } } }, 'week'],
+    [{ screen: 'goal', goalId: 'g', from: { screen: 'today' } }, 'today'],
+    [{ screen: 'goal', goalId: 'g', from: { screen: 'day', date: '2026-12-02' } }, 'week'],
   ])('counts %o as the %s tab', (opened, tab) => {
     expect(tabOf(opened)).toBe(tab)
   })

@@ -678,6 +678,9 @@ describe('backLabel', () => {
     expect(backLabel({ screen: 'aspirations' }, BE_FIT)).toBe('Aspirations')
     expect(backLabel({ screen: 'aspiration', aspirationId: 'fit' }, BE_FIT)).toBe('Be fit')
     expect(backLabel({ screen: 'comingUp' }, BE_FIT)).toBe('Coming up')
+    expect(backLabel({ screen: 'today' }, BE_FIT)).toBe('Today')
+    expect(backLabel({ screen: 'week' }, BE_FIT)).toBe('Week')
+    expect(backLabel({ screen: 'day', date: '2026-11-12' }, BE_FIT)).toBe('Thursday')
   })
 
   it('says nothing it can’t be sure of', () => {

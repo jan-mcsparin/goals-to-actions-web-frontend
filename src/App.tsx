@@ -83,6 +83,7 @@ function App() {
               today={today}
               signedOut={session.status !== 'signedIn'}
               onOpenComingUp={() => goTo({ screen: 'comingUp', from: { screen: 'today' } })}
+              onOpenGoal={(goalId) => goTo({ screen: 'goal', goalId, from: { screen: 'today' } })}
             />
           )}
           {current.screen === 'week' && (
@@ -101,6 +102,7 @@ function App() {
               today={today}
               backLabel={current.from && 'Coming up'}
               onBack={() => goTo(current.from ?? { screen: 'week', week: mondayOfDay(current.date) })}
+              onOpenGoal={(goalId) => goTo({ screen: 'goal', goalId, from: { screen: 'day', date: current.date } })}
             />
           )}
           {current.screen === 'comingUp' && (

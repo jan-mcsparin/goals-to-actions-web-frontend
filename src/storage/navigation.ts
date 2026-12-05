@@ -6,8 +6,15 @@
 export type ComingUpOrigin = { screen: 'today' } | { screen: 'week'; week?: string }
 export type ComingUpScreen = { screen: 'comingUp'; from: ComingUpOrigin }
 
-// Where a goal was opened from, so back returns there.
-export type GoalOrigin = { screen: 'aspirations' } | { screen: 'aspiration'; aspirationId: string } | ComingUpScreen
+// Where a goal was opened from, so back returns there. Today, a day and Week open one from the
+// task sheet's link (spec 112).
+export type GoalOrigin =
+  | { screen: 'aspirations' }
+  | { screen: 'aspiration'; aspirationId: string }
+  | ComingUpScreen
+  | { screen: 'today' }
+  | { screen: 'day'; date: string }
+  | { screen: 'week'; week?: string }
 
 export type Screen =
   | { screen: 'today' }
@@ -49,11 +56,13 @@ export function saveScreen(screen: Screen): void {
 
 // An opened day counts as Week; an opened aspiration, goal, Keep life running
 // or Settings counts as Aspirations. Coming up counts as where it was opened
-// from, and so does a day or goal opened from it.
+// from, and so does a day or goal opened from it; a goal opened from a task's sheet counts as
+// the tab the task was on.
 export function tabOf(screen: Screen): Tab {
   if (screen.screen === 'comingUp') return screen.from.screen
   const comingUp = openedFromComingUp(screen)
   if (comingUp) return tabOf(comingUp)
+  if (screen.screen === 'goal' && ['today', 'day', 'week'].includes(screen.from.screen)) return tabOf(screen.from)
   if (screen.screen === 'today') return 'today'
   if (screen.screen === 'week' || screen.screen === 'day') return 'week'
   return 'aspirations'
@@ -85,9 +94,14 @@ function parseScreen(value: unknown): Screen | undefined {
 
 function parseGoalOrigin(value: unknown): GoalOrigin | undefined {
   if (!isRecord(value)) return undefined
-  const { screen, aspirationId } = value
-  if (screen === 'aspirations') return { screen }
+  const { screen, aspirationId, date, week } = value
+  if (screen === 'aspirations' || screen === 'today') return { screen }
   if (screen === 'aspiration' && isId(aspirationId)) return { screen, aspirationId }
+  if (screen === 'day') return typeof date === 'string' && LOCAL_DAY.test(date) ? { screen, date } : undefined
+  if (screen === 'week') {
+    if (week === undefined) return { screen }
+    return typeof week === 'string' && LOCAL_DAY.test(week) ? { screen, week } : undefined
+  }
   return parseComingUp(value)
 }
 
