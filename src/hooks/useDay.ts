@@ -190,10 +190,15 @@ export function useDay(date: string, today: string, { signedOut = false }: { sig
     void enqueue({ ...change, id: newDeviceId() } as Change)
   }
 
-  // Its week's bank first; a task in next week can also take one you added from this week's.
+  // Its week's bank first; a task in next week can also take one you added from this week's,
+  // while this week is open. Wrapped up, its bank has moved on to next week's.
   function swapSources(task: Task): Task[] {
     const own = (bank ?? []).filter((candidate) => candidate.id !== task.id)
-    const fromThisWeek = (thisWeek && bankOf(thisWeek).filter((candidate) => candidate.origin === 'byHand')) ?? []
+    if (thisWeek?.status !== 'open') return own
+    const ownIds = new Set(own.map((candidate) => candidate.id))
+    const fromThisWeek = bankOf(thisWeek).filter(
+      (candidate) => candidate.origin === 'byHand' && !ownIds.has(candidate.id),
+    )
     return [...own, ...fromThisWeek]
   }
 

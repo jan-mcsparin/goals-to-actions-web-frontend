@@ -796,6 +796,20 @@ describe('Day in next week', () => {
     )
   })
 
+  it("offers this week's bank no more once it's wrapped up: what you added has moved on to next week's", async () => {
+    await placeTask('task-next-lift', '2026-11-16', TUESDAY_AFTER)
+    await wrapUpWeek('2026-11-09')
+    const user = userEvent.setup()
+    render(<Day date={TUESDAY_AFTER} today="2026-11-15" />)
+
+    const sheet = await openSheet(user, 'Lift: squat day')
+    await user.click(within(sheet).getByRole('button', { name: 'Swap' }))
+
+    expect(within(sheet).getAllByRole('button', { name: 'Call the dentist' })).toHaveLength(1)
+    await user.click(within(sheet).getByRole('button', { name: 'Call the dentist' }))
+    await waitFor(() => expect(swapTasks).toHaveBeenLastCalledWith('task-next-lift', expect.not.objectContaining({ bankWeek: expect.anything() })))
+  })
+
   it("pulls from next week's bank, not this week's", async () => {
     render(<Day date={TUESDAY_AFTER} today="2026-11-15" />)
     await userEvent.click(await screen.findByRole('button', { name: 'Pull from bank' }))
