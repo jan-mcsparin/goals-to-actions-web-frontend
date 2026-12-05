@@ -13,11 +13,9 @@ type DayPickerSheetProps = {
   days: PickableDay[]
   onPick: (date: string) => void
   onClose: () => void
-  // A bank task made by mistake (spec 038): offered under the days.
-  onDelete?: () => void
 }
 
-export function DayPickerSheet({ open, title = 'Put on a day', taskTitle, days, onPick, onClose, onDelete }: DayPickerSheetProps) {
+export function DayPickerSheet({ open, title = 'Put on a day', taskTitle, days, onPick, onClose }: DayPickerSheetProps) {
   const dialog = useModalDialog(open)
   const backdropClose = useBackdropClose(onClose)
   const titleId = useId()
@@ -40,11 +38,6 @@ export function DayPickerSheet({ open, title = 'Put on a day', taskTitle, days, 
           </li>
         ))}
       </ul>
-      {onDelete && (
-        <button type="button" className="sheet-delete" onClick={onDelete}>
-          Delete (made by mistake)
-        </button>
-      )}
     </dialog>
   )
 }

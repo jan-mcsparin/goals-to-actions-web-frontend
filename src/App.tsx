@@ -93,6 +93,9 @@ function App() {
               onShowWeek={(week) => goTo(week ? { screen: 'week', week } : { screen: 'week' })}
               onOpenDay={(date) => goTo({ screen: 'day', date })}
               onOpenComingUp={(week) => goTo({ screen: 'comingUp', from: week ? { screen: 'week', week } : { screen: 'week' } })}
+              onOpenGoal={(goalId) =>
+                goTo({ screen: 'goal', goalId, from: current.week ? { screen: 'week', week: current.week } : { screen: 'week' } })
+              }
             />
           )}
           {current.screen === 'day' && (

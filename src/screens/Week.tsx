@@ -1,8 +1,8 @@
 import { useState, type ReactNode } from 'react'
 import type { Task } from '../api/types.ts'
-import { DayPickerSheet } from '../components/DayPickerSheet.tsx'
 import { DeleteSheet } from '../components/DeleteSheet.tsx'
-import { deleteTaskLine } from '../domain/deleting.ts'
+import { TaskSheet } from '../components/TaskSheet.tsx'
+import { deleteTaskLine, dropTaskLine } from '../domain/deleting.ts'
 import { ScreenMessage } from '../components/ScreenMessage.tsx'
 import { CountsLine } from '../components/CountsLine.tsx'
 import { FullnessBar } from '../components/FullnessBar.tsx'
@@ -21,15 +21,27 @@ type WeekProps = {
   onOpenDay: (date: string) => void
   // Opened from the week on show, so back returns to it.
   onOpenComingUp: (week?: string) => void
+  // The task sheet's link to the goal a bank task came from.
+  onOpenGoal?: (goalId: string) => void
 }
 
-export function Week({ today, week: shown, onShowWeek, onOpenDay, onOpenComingUp }: WeekProps) {
+export function Week({ today, week: shown, onShowWeek, onOpenDay, onOpenComingUp, onOpenGoal }: WeekProps) {
   const stepping = useWeek(today, shown, onShowWeek)
-  const { week, message, clearMessage, place, deleting, wrapUp } = stepping
+  const { week, message, clearMessage, offerFor, save, deleting, removing, wrapUp } = stepping
   const [wrapping, setWrapping] = useState(false)
-  const [placing, setPlacing] = useState<Task>()
+  // The bank task whose sheet is open (spec 112).
+  const [opened, setOpened] = useState<Task>()
   // With nothing loaded, the message is all there is, so it stays.
   const shownMessage = useFleetingMessage(message, { sticky: !week, onGone: clearMessage })
+
+  const offer = opened && offerFor(opened)
+  const dropping = removing.asking && offerFor(removing.asking)?.drop
+
+  // Each of the sheet's actions closes it.
+  function sheetAction(action: (task: Task) => void) {
+    if (opened) action(opened)
+    setOpened(undefined)
+  }
 
   if (!week) {
     return (
@@ -95,7 +107,7 @@ export function Week({ today, week: shown, onShowWeek, onOpenDay, onOpenComingUp
               <ul className="week-bank">
                 {week.bank.map((task) => (
                   <li key={task.id}>
-                    <button type="button" className="week-chip" onClick={() => setPlacing(task)}>
+                    <button type="button" className="week-chip" onClick={() => setOpened(task)}>
                       {task.title}
                     </button>
                   </li>
@@ -124,19 +136,25 @@ export function Week({ today, week: shown, onShowWeek, onOpenDay, onOpenComingUp
         onClose={() => setWrapping(false)}
       />
 
-      <DayPickerSheet
-        open={placing !== undefined}
-        taskTitle={placing?.title}
-        days={week.pickableDays}
-        onPick={(date) => {
-          if (placing) place(placing.id, date)
-          setPlacing(undefined)
-        }}
-        onClose={() => setPlacing(undefined)}
-        onDelete={() => {
-          if (placing) deleting.ask(placing)
-          setPlacing(undefined)
-        }}
+      <TaskSheet
+        open={offer !== undefined}
+        task={opened}
+        offer={offer}
+        onTick={() => setOpened(undefined)}
+        onSave={(draft) => sheetAction((task) => save(task, draft))}
+        onSwap={() => setOpened(undefined)}
+        onDrop={() => sheetAction(removing.ask)}
+        onDelete={() => sheetAction(deleting.ask)}
+        onOpenGoal={onOpenGoal}
+        onClose={() => setOpened(undefined)}
+      />
+
+      <DeleteSheet
+        open={removing.asking !== undefined}
+        question={removing.asking && dropping ? dropTaskLine(removing.asking.title, dropping) : ''}
+        confirmLabel={dropping ?? 'Not doing it'}
+        onDelete={() => void removing.confirm()}
+        onClose={removing.cancel}
       />
 
       <DeleteSheet

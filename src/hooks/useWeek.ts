@@ -1,32 +1,33 @@
 // Any week, ready to render: progress per goal, a line per day, and the bank. The current week
 // and an open next week are drawn from the weeks the phone stored, then the fresh read, with the
 // queue's changes replayed on top (ADR-010). Every other week is read when shown, online only.
-// The arrows go back to the first week with rows and forward 12 weeks. Placing a task is queued
-// and shows at once; wrapping up needs a connection, and its answer is kept. Rules come from
+// The arrows go back to the first week with rows and forward 12 weeks. A bank task opens the
+// task sheet; its Save is queued and shows at once; wrapping up needs a connection, and its answer is kept. Rules come from
 // domain/week.ts.
 import { useMemo } from 'react'
-import { deleteTask, getWeek, wrapUpWeek } from '../api/client.ts'
+import { deleteTask, dropTask, getWeek, wrapUpWeek } from '../api/client.ts'
 import { addDays, fromLocalDay, mondayOfDay, toLocalDay, weekAfter } from '../api/dates.ts'
 import { newDeviceId } from '../api/ids.ts'
 import { enqueue } from '../api/queue.ts'
 import type { Task, Week, WeekCounts } from '../api/types.ts'
+import { REMOVE_FAILED } from '../domain/deleting.ts'
+import type { Change } from '../domain/replay.ts'
+import { changesFor, offers, type Draft, type SheetOffer } from '../domain/taskSheet.ts'
 import {
   daySummaries,
   knownDaySummaries,
-  pickableDays,
   weekLimits,
   weekProgress,
   weekRange,
   weekTitle,
   type DaySummary,
-  type PickableDay,
   wrapUpLists,
   type ProgressRow,
 } from '../domain/week.ts'
 import { storedCurrentAndNext } from '../storage/currentWeek.ts'
 import { useDelete, type UseDelete } from './useDelete.ts'
 import { useStoredWeeks, type WeeksRead } from './useStoredWeeks.ts'
-import { isInBank, weekOf } from '../domain/tasks'
+import { isInBank } from '../domain/tasks'
 
 const LOAD_FAILED = "Couldn't load this week. Try again in a moment."
 const OTHER_FAILED = "Other weeks need a connection. They'll show once you're back online."
@@ -40,7 +41,6 @@ export type WeekView = {
   progress: ProgressRow[]
   days: DaySummary[]
   bank: Task[]
-  pickableDays: PickableDay[]
 }
 
 export type UseWeek = {
@@ -58,9 +58,14 @@ export type UseWeek = {
   step: (weeks: -1 | 1) => void
   // Shown when the week on show isn't this one.
   toThisWeek?: () => void
-  place: (bankTaskId: string, date: string) => void
+  // What the task sheet offers for a bank task (spec 112).
+  offerFor: (task: Task) => SheetOffer | undefined
+  // The sheet's Save: queued, and shown at once; the line says where it went.
+  save: (task: Task, draft: Draft) => void
   // A bank task made by mistake: asked once, then sent; the week is read again once it's gone.
   deleting: UseDelete<Task>
+  // Not this time, or Not doing it: a drop, asked once and sent as Delete is.
+  removing: UseDelete<Task>
   // What the wrap-up sheet lists (titles), and the wrap-up itself. Offered on an open next week.
   wrapUp?: { carriesOver: string[]; ends: string[]; confirm: () => void }
 }
@@ -99,14 +104,23 @@ export function useWeek(today: string, shown: string | undefined, onShowWeek: (w
   const source = isStored ? stored : other
   const plan = isStored ? (monday === thisWeek ? current : next) : other.weeks?.[0]
   const deleting = useDelete<Task>({ send: (task) => deleteTask(task.id), done: source.reload, failed: source.setMessage })
+  const removing = useDelete<Task>({
+    send: (task) => dropTask(task.id),
+    done: source.reload,
+    failed: source.setMessage,
+    failure: REMOVE_FAILED,
+  })
+
+  // A bank task has no day, so nothing to swap it with, and it's ticked off from a day.
+  function offerFor(task: Task): SheetOffer | undefined {
+    return plan && { ...offers(task, { today, weekStatus: plan.status, swapSources: [] }), canTick: false }
+  }
 
   // Queued: the task shows on its new day at once, and waits there if it can't be sent.
-  function place(bankTaskId: string, date: string) {
-    const task = plan?.tasks.find((candidate) => candidate.id === bankTaskId)
-    const week = task && weekOf(task)
-    if (!week) return
-    source.setMessage(undefined)
-    void enqueue({ kind: 'place', id: newDeviceId(), taskId: bankTaskId, week, day: date })
+  function save(task: Task, draft: Draft) {
+    const { changes, message } = changesFor(task, draft, today)
+    for (const change of changes) void enqueue({ ...change, id: newDeviceId() } as Change)
+    source.setMessage(message)
   }
 
   // No undo, so nothing changes on screen until the API says it's done. It waits for the
@@ -131,8 +145,10 @@ export function useWeek(today: string, shown: string | undefined, onShowWeek: (w
     canGoForward: limits !== undefined && monday < limits.last,
     step: (weeks) => onShowWeek(toLocalDay(addDays(fromLocalDay(monday), weeks * 7))),
     toThisWeek: monday === thisWeek ? undefined : () => onShowWeek(undefined),
-    place,
+    offerFor,
+    save,
     deleting,
+    removing,
     wrapUp: isOpenNext
       ? {
           carriesOver: lists.carriesOver.map((task) => task.title),
@@ -147,7 +163,7 @@ function viewOf(plan: Week, today: string): WeekView {
   // A week stored before weeks had a status is the current one or next, both open.
   const status = plan.status ?? 'open'
   if (status === 'notOpen') {
-    return { status, counts: plan.counts, progress: [], days: knownDaySummaries(plan, today), bank: [], pickableDays: [] }
+    return { status, counts: plan.counts, progress: [], days: knownDaySummaries(plan, today), bank: [] }
   }
   return {
     status,
@@ -155,6 +171,5 @@ function viewOf(plan: Week, today: string): WeekView {
     progress: weekProgress(plan, today),
     days: daySummaries(plan, today),
     bank: plan.tasks.filter(isInBank),
-    pickableDays: pickableDays(plan.week, today),
   }
 }
