@@ -68,7 +68,7 @@ function TaskForm({ task, offer, onTick, onSave, onSwap, onDrop, onDelete, onOpe
           type="button"
           role="checkbox"
           aria-checked={done}
-          aria-label={done ? `Not done: ${task.title}` : `Done: ${task.title}`}
+          aria-label={task.title}
           className={offer.canTick ? 'task-tick' : 'task-tick is-later'}
           disabled={!offer.canTick}
           onClick={onTick}
@@ -219,9 +219,9 @@ function SwapList({ tasks, onPick }: { tasks: Task[]; onPick: (task: Task) => vo
     <div className="task-sheet-swap">
       <p className="edit-form-note">Do one of these instead. This one goes back to the bank.</p>
       <ul>
-        {tasks.map((task) => (
+        {tasks.map((task, index) => (
           <li key={task.id}>
-            <button type="button" className="task-sheet-chip" onClick={() => onPick(task)}>
+            <button type="button" className="task-sheet-chip" autoFocus={index === 0} onClick={() => onPick(task)}>
               {task.title}
             </button>
           </li>

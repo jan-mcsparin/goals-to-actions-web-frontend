@@ -46,6 +46,7 @@ export function TaskRow({ row, onToggle, onOpen, canCheck = true, onLogValue }: 
       <button
         type="button"
         className="task-row"
+        aria-haspopup="dialog"
         aria-labelledby={titleId}
         aria-describedby={describedBy || undefined}
         disabled={!onOpen}

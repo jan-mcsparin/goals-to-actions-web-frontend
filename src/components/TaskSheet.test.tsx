@@ -87,14 +87,14 @@ describe('TaskSheet', () => {
     expect(screen.getByText('This day has passed. Tick it off if you did it.')).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Save' })).toBeNull()
     expect(screen.queryByText('When')).toBeNull()
-    await userEvent.click(screen.getByRole('checkbox', { name: 'Done: Haircut' }))
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Haircut' }))
     expect(onTick).toHaveBeenCalled()
   })
 
   it("a day that hasn't come: the circle can't tick", () => {
     show({ ...haircut, plannedDay: '2026-11-13' })
 
-    expect(screen.getByRole('checkbox', { name: 'Done: Haircut' })).toHaveProperty('disabled', true)
+    expect(screen.getByRole('checkbox', { name: 'Haircut' })).toHaveProperty('disabled', true)
   })
 
   it('a time is set by or at, and cleared to none', async () => {

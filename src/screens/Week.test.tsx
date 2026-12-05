@@ -182,7 +182,7 @@ describe('Week', () => {
     const sheet = await screen.findByRole('dialog', { name: 'Goal session' })
 
     expect(within(sheet).queryByRole('button', { name: 'Swap' })).toBeNull()
-    expect(within(sheet).getByRole('checkbox', { name: 'Done: Lift: deadlift day' })).toHaveProperty('disabled', true)
+    expect(within(sheet).getByRole('checkbox', { name: 'Lift: deadlift day' })).toHaveProperty('disabled', true)
     await user.click(within(sheet).getByRole('button', { name: /weekly target ›$/ }))
     expect(onOpenGoal).toHaveBeenCalled()
   })

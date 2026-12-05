@@ -399,7 +399,8 @@ describe('Day', () => {
 
     await openSheet(user, 'Fill out my ballot')
 
-    expect(screen.getByRole('checkbox', { name: 'Fill out my ballot' }).getAttribute('aria-checked')).toBe('false')
+    const circles = screen.getAllByRole('checkbox', { name: 'Fill out my ballot' })
+    expect(circles.map((circle) => circle.getAttribute('aria-checked'))).toEqual(['false', 'false'])
     expect(screen.getByText('0 of 4 done')).toBeDefined()
     expect(screen.queryByRole('button', { name: /^More for/ })).toBeNull()
   })
