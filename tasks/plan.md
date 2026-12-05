@@ -1,35 +1,36 @@
-# Implementation Plan: Keep a reached goal's practice going (#54)
+# Implementation Plan: One task sheet (#112)
 
-Issue: [#54](https://github.com/jan-mcsparin/goals-to-actions-web-frontend/issues/54). No spec: the issue's acceptance criteria are the spec (`specs/README.md`). Tasks: [`todo.md`](todo.md). (Plans for earlier work are in git history.)
+Spec: [`specs/112-task-sheet.md`](../specs/112-task-sheet.md). Tasks: [`todo.md`](todo.md). (Plans for earlier work are in git history.)
 
 ## Overview
 
-A reached goal's page offers **Keep it going** beside "What's next for …?" and Reopen. It opens the Add sheet on Recurring with the goal's label as the name and its aspiration selected, both editable; the saved item has `fromGoalId` set. The API and the mock already take `fromGoalId`, so no type regeneration. One PR, branch `keep-it-going`, closes #54; the screens doc in a parent-repo PR, branch `keep-it-going-docs`.
+The circle checks a task off; its name opens one task sheet that renames, sets the time, moves to a day or the bank, swaps, drops and deletes. The ⋯ menu, `TaskMenu` and `MoveSheet` go. Built after API #72 (`updateTask` queueable, `Swap.bankWeek`).
+
+One PR, branch `task-sheet` (stacked on the spec PR #126), closes #112. Parent-repo docs and checks in their own PR.
 
 ## Architecture decisions
 
-- **The Add sheet's origin carries the preset.** `AddOrigin` gains `recurring?: { name: string; fromGoalId: string }`; `useAdd` starts the Recurring draft from it. `RecurringDraft` gains `fromGoalId?`, and `recurringInput` sends it (null otherwise). Not editable in the form; nothing shown for it.
-- **The page model says whether to offer it.** `ReachedPage` gains `keepGoing?: { name, aspirationId? }`, set for a building goal only (decision 1). `GoalDetail` renders the button and calls a new `onKeepGoing` prop; `App.tsx` opens the sheet with `{ tab: 'recurring', aspirationId, recurring }`.
-- **After saving** the sheet closes with the usual "Saved." line and the goal page stays open. The button stays too: the goal page's read doesn't say whether an item was kept from it, and checking would need another read (decision 2).
+- **Decisions 1 and 2 settled with Jan, 2026-12-05.** 3 to 5 taken as recommended: Not this time asks once and needs a connection; picking a swap acts at once; a late rename refused with 409 is dropped quietly.
+- **Three choices the spec doesn't make, for approval here:**
+  1. **Time:** a native time input (clearable) with an **at / by** choice beside it, kept from the task's current kind; "at" for a new time. The prototype's fixed list was a stand-in.
+  2. **Week's bank chips open the task sheet** (as the prototype does), in place of the day picker. `DayPickerSheet` stays only for "Still matter?" → another day.
+  3. **The fixed-day note** ("Moves this week only; it stays on Tuesdays.") names the weekday of the task's planned day when it hasn't been moved, and reads "it stays on its usual day" once it has; the task doesn't carry its item's weekday, and adding it to the API isn't worth it for this line.
+- **`domain/taskSheet.ts` decides, the sheet renders.** `offers(task, context)` returns what the sheet shows (name editable, origin line and link, when choices and allowed days, swap sources, drop wording, delete, read-only note); `changesFor(task, draft)` returns the queued changes Save sends, in order (`edit`, then `place` or `toBank`), and the toast.
+- **Swap sources.** A task on today or a later day of an open week: its week's bank. A task in next week: next week's bank, then this week's tasks added by hand, read from the stored current week (`planStore`). A swap across weeks carries the bank task, so next week's stored copy shows it on the day at once.
+- **The queue gains `edit`** (`updateTask`, sent whole); `swap` gains an optional `bankWeek` and the bank task. Replay: `edit` changes title, time, due date on the task in any stored week; a cross-week swap puts the bank task on the day in `week` and takes it out of `bankWeek`.
 
 ## Tasks
 
-1. **The draft remembers its goal.** `RecurringDraft.fromGoalId`, `recurringInput` sends it; `useAdd` starts from `origin.recurring`. Tests: `add.test.ts`, `useAdd.test.tsx` (the saved mock item has `fromGoalId`). (S)
-2. **Keep it going on the page.** `keepGoing` on `ReachedPage`; the button in `Outcome`; `onKeepGoing` wired in `App.tsx`. Tests: `goalDetail.test.ts`, `GoalDetail.test.tsx` (building reached: shown, calls back with name and aspiration; quitting / one-off / current: not shown), and the flow through `App` if an App test covers the Add sheet already. (S–M)
-3. **Docs.** `../docs/screens/README.md` (the reached goal's line), parent PR; `CLAUDE.md` only if a rule changes. (S)
-4. **The check.** A Sonnet agent at 390 px against the local API: reach "Verification: keep going" (a building goal under an aspiration), tap Keep it going, see name and aspiration filled, change the repeat, save; the item shows on the aspiration's page and has `fromGoalId` in the API's answer. (S)
+1. **Client and types.** `npm run api:types`; `updateTask` in `client.ts` and `realPlan.ts`; the mock's `updateTask` (409 for a task that isn't open) and its swap across weeks (by-hand bank tasks only). Tests: `api/` tests for both. (S)
+2. **Queue and replay.** `edit` change; `swap` with `bankWeek`; `send` maps both. Tests: `replay.test.ts` (edit in the week; cross-week swap in both stored weeks), `queue.test.ts` (edit sent; a 409 dropped). (M)
+3. **What the sheet offers.** `domain/taskSheet.ts` with `offers` and `changesFor`, and the toasts. Table tests: goal session (link, Not this time, no Delete), recurring task, task you added (Not doing it, Delete), fixed-day (days of its week from today, no bank, no swap, the note), past day and closed week (tick only, the note), not-open day (When, Not doing it, Delete; no swap, no tick), swap sources this week and next week, an empty bank (no Swap). (M)
+4. **The row and the sheet.** `TaskRow`: circle (a checkbox) and name (a button), dashed circle on a day that hasn't come, no menu. `TaskSheet.tsx` and `TaskSheet.css` at 390 px, matching `a2`–`a9`. Tests: `TaskSheet.test.tsx` (renders what `offers` says; Save on once changed; swap list picks). (M)
+5. **Today and any day.** `useDay`: `openSheet(task)`, `save(task, draft)` (enqueue, toast), `swapWith`, drop and delete through `useDelete`; `Day.tsx` uses it; `TaskMenu`, `MoveSheet` and their props removed. Tests: `Day.test.tsx` (name opens the sheet, never checks off; save moves and renames at once; fixed-day; past day; not-open day; swap across weeks). (M–L)
+6. **Week's bank.** Chips open the task sheet; `useWeek.edit`. Tests: `Week.test.tsx`. (S)
+7. **Docs.** This repo's `CLAUDE.md` (queued writes gain edit), `specs/README.md`; parent repo: `docs/screens/README.md` (Today's row; the ⋯ menu section becomes the task sheet), `docs/flows.md` flows 3 and 5, `docs/checks/` (menu checks become sheet checks), the brief's status line. (S)
+8. **The check.** A Sonnet agent at 390 px against the local API: rename and time on Today, move to a day and to the bank, swap this week and from next week, a fixed-day task, a past day, Not this time, Delete on a task you added; offline rename shows at once. Things it makes are named "Verification: …". (S)
 
-Checkpoint after 2: `npm test`, `npm run lint`, `npm run build` (through a Sonnet agent).
+## Checkpoints
 
-## Decisions (recommended; say if not)
-
-1. **Building goals only.** A quitting goal has no practice to repeat, and a one-off goal's steps are done once.
-2. **The button stays after an item is kept.** Hiding it needs another read for little gain; a second item is harmless and deletable.
-3. **The repeat isn't pre-filled** from the weekly target: the issue asks for name and aspiration only, and the form's default (Fixed day, Monday) is one tap from Flexible.
-4. **A goal with no aspiration** opens the form with none selected (Keep life running).
-
-## Risks
-
-| Risk | Impact | Mitigation |
-|---|---|---|
-| The Add sheet's autofocus lands on Fixed day, so the filled name isn't seen as editable | Low | It's the first field, visible above; checked at 390 px in task 4 |
+- After each task: `source ~/.nvm/nvm.sh && nvm use >/dev/null && npm test && npm run lint && npm run build`, checking every test file ran.
+- After task 6: the full checks by a Sonnet agent. After 7: review, and its fixes; then 8 checks the reviewed code, then the PRs.

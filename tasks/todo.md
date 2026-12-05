@@ -1,8 +1,12 @@
-# 054: Keep a reached goal's practice going
+# 112: One task sheet
 
-- [x] 1. The draft remembers its goal
-- [x] 2. Keep it going on the page
-- [x] Checkpoint: tests, lint, build
-- [x] 3. Docs
-- [x] 4. The check
-- [x] Review, then the PR
+- [ ] 1. Client and types
+- [ ] 2. Queue and replay
+- [ ] 3. What the sheet offers (`domain/taskSheet.ts`)
+- [ ] 4. The row and the sheet
+- [ ] 5. Today and any day
+- [ ] 6. Week's bank
+- [ ] Checkpoint: tests, lint, build by a Sonnet agent
+- [ ] 7. Docs (this repo and parent repo)
+- [ ] Review (fixes before the check)
+- [ ] 8. The check at 390 px, then the PRs
