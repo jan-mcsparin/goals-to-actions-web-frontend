@@ -65,6 +65,43 @@ describe('replay', () => {
     expect(where(shown)).toEqual({ ballot: TODAY, lift: '2026-11-12', laundry: 'bank' })
   })
 
+  it('edits what was typed, leaving the task where it is', () => {
+    const edit = { title: 'Wash the towels', dueDate: '2026-11-13', timeOfDay: { kind: 'by' as const, time: '09:00' } }
+
+    const shown = replay(weekOf([laundry, ballot]), [{ kind: 'edit', id: 'c1', taskId: 'laundry', edit }])
+
+    expect(shown.tasks[0]).toEqual({ ...laundry, ...edit })
+    expect(shown.tasks[1]).toBe(ballot)
+  })
+
+  describe("a swap with this week's bank, from next week (API #72)", () => {
+    const tire = aTask('tire', { week: NEXT, plannedDay: '2026-11-17', placedByHand: true })
+    const passes = aTask('passes', { week: WEEK, plannedDay: null })
+    const change: Change = {
+      kind: 'swap',
+      id: 'c1',
+      taskId: 'tire',
+      week: NEXT,
+      bankWeek: WEEK,
+      bankTaskId: 'passes',
+      day: '2026-11-17',
+      bankTask: passes,
+    }
+
+    it("puts the bank task on next week's day, and the other in next week's bank", () => {
+      const shown = replay(aWeekRead({ week: NEXT, tasks: [tire] }), [change])
+
+      expect(shown.tasks.map((task) => [task.id, task.week, task.plannedDay])).toEqual([
+        ['tire', NEXT, null],
+        ['passes', NEXT, '2026-11-17'],
+      ])
+    })
+
+    it("takes the bank task out of this week's bank", () => {
+      expect(where(replay(weekOf([laundry, passes]), [change]))).toEqual({ laundry: TODAY })
+    })
+  })
+
   it('does nothing for a task not in the week, or a change made in another week', () => {
     const stored = weekOf([laundry, ballot])
 

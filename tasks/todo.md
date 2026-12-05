@@ -1,7 +1,7 @@
 # 112: One task sheet
 
 - [x] 1. Client and types
-- [ ] 2. Queue and replay
+- [x] 2. Queue and replay
 - [ ] 3. What the sheet offers (`domain/taskSheet.ts`)
 - [ ] 4. The row and the sheet
 - [ ] 5. Today and any day
