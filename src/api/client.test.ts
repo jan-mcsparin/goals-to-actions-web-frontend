@@ -989,6 +989,13 @@ describe('setWeeklyTarget', () => {
     expect(sessionsThisWeek).toBe(4)
   })
 
+  it('has no count for a goal that is not active', async () => {
+    await pauseGoal('goal-strong')
+
+    expect((await setWeeklyTarget('goal-strong', countOf(5, 'lifting sessions'))).sessionsThisWeek).toBeNull()
+    expect((await getGoal('goal-strong')).sessionsThisWeek).toBeNull()
+  })
+
   it('says how many sessions fit in the days left, one a day', async () => {
     vi.setSystemTime(new Date(2026, 10, 14, 10, 0)) // Saturday
 

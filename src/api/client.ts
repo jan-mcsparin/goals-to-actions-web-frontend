@@ -341,10 +341,11 @@ function savedGoal(goal: StoredGoal): SavedGoal {
 }
 
 // The API places one session a day (#70), so a target this week has as many as days are left,
-// today included, up to the target; a week wrapped up early has its whole week. Null without one.
+// today included, up to the target; a week wrapped up early has its whole week. Null without one,
+// or for a goal that isn't active.
 function sessionsThisWeekOf(goalId: string): number | null {
   const week = thisWeek()
-  const target = targetIn(goalId, week)
+  const target = findGoal(goalId).status === 'active' ? targetIn(goalId, week) : undefined
   return target ? Math.min(target.sessions, daysLeftIn(week)) : null
 }
 
