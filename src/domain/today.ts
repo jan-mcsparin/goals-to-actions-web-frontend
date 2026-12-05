@@ -103,8 +103,9 @@ export function goalSubline(task: Pick<Task, 'goalLabel' | 'aspiration'>): strin
   return task.aspiration ? `${task.goalLabel} · ${task.aspiration.name}` : task.goalLabel
 }
 
-// A task row's second line. A goal's session is titled with the goal, so the line doesn't name
-// it again: only the aspiration, and nothing without one. Otherwise it's goalSubline.
+// A task row's second line. A count goal's session is named after its unit ("Lifting session"), so
+// the line names the goal and its aspiration. An amount goal's session is titled with the goal, so
+// the line doesn't name it again: only the aspiration, and nothing without one.
 export function rowSubline(task: Pick<Task, 'title' | 'goalLabel' | 'aspiration'>): string | undefined {
   if (task.goalLabel && task.title === task.goalLabel) return task.aspiration?.name
   return goalSubline(task)
