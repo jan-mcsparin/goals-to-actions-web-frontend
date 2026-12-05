@@ -11,11 +11,13 @@ import type {
   NewTask,
   RecurringItem,
   RecurringItemEdit,
+  SavedGoal,
   Schedule,
   Task,
 } from '../api/types.ts'
 import { dayLabel, EMPTY_TARGET, isWithinGoal, parsedTarget, type TargetDraft } from './goalDetail.ts'
 import { ordinal, repeatText, weekdayName, type Weekday } from './recurring.ts'
+import { savedTargetLine } from './targets.ts'
 import { isPlanned, weekOf } from './tasks'
 
 // As the server placed it. One due beyond the open weeks waits with no week until its week opens.
@@ -180,9 +182,11 @@ export function goalInput(draft: GoalDraft & { type: GoalType }, today: string):
   return input
 }
 
-// Shown over the new goal's page, where milestones (steps, for one-off) are added.
-export function goalConfirmation(type: GoalType): string {
-  return `Saved. Add ${type === 'oneOff' ? 'steps' : 'milestones'} when you're ready.`
+// Shown over the new goal's page, where milestones (steps, for one-off) are added. A building goal
+// added late in the week says first how many of its sessions fit.
+export function goalConfirmation(saved: Pick<SavedGoal, 'type' | 'weeklyTarget' | 'sessionsThisWeek'>): string {
+  const saying = savedTargetLine(saved) ?? 'Saved.'
+  return `${saying} Add ${saved.type === 'oneOff' ? 'steps' : 'milestones'} when you're ready.`
 }
 
 export type AspirationDraft = { name: string; why: string }

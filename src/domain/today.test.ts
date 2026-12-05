@@ -153,7 +153,11 @@ describe('goalSubline', () => {
 })
 
 describe('rowSubline', () => {
-  it('is only the aspiration for a goal session, which is titled with the goal', () => {
+  it('is the goal and its aspiration for a session named after its unit (API #71)', () => {
+    expect(rowSubline(task('Lifting session', { goalId: 'goal-strong' }))).toBe('Be strong · Be fit')
+  })
+
+  it("is only the aspiration for an amount goal's session, which is titled with the goal", () => {
     expect(rowSubline(task('Be strong', { goalId: 'goal-strong' }))).toBe('Be fit')
   })
 

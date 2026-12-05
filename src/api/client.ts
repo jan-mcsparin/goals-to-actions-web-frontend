@@ -41,6 +41,7 @@ import type {
   NewTask,
   RecurringItem,
   RecurringItemEdit,
+  SavedGoal,
   Settings,
   StillMattersAnswer,
   Task,
@@ -313,6 +314,7 @@ export async function getGoal(goalId: string): Promise<GoalDetail> {
     milestones: milestonesOf(goalId).map(milestoneOut),
     progress: progressOf(goal),
     weekProgress: weekProgressOf(goal),
+    sessionsThisWeek: sessionsThisWeekOf(goalId),
     steps: stepsOf(goal).map(taskOut),
     latest: latestResult(goalId),
     quitRecord: quitRecordOf(goal),
@@ -321,7 +323,7 @@ export async function getGoal(goalId: string): Promise<GoalDetail> {
 
 // A target, from this week. A second change in the same week updates
 // that week's row, so earlier weeks keep the target they had.
-export async function setWeeklyTarget(goalId: string, target: WeeklyTargetInput): Promise<Goal> {
+export async function setWeeklyTarget(goalId: string, target: WeeklyTargetInput): Promise<SavedGoal> {
   if (realApi) return realGoals.setWeeklyTarget(goalId, target)
   const goal = findCurrentGoal(goalId)
   const checked = checkedTarget(goal.type, target)
@@ -330,7 +332,39 @@ export async function setWeeklyTarget(goalId: string, target: WeeklyTargetInput)
   const row = store.weeklyTargets.find((candidate) => candidate.goalId === goalId && candidate.effectiveFrom === weekOf)
   if (row) Object.assign(row, checked)
   else store.weeklyTargets.push({ goalId, ...checked, effectiveFrom: weekOf })
-  return structuredClone(goalOut(goal))
+  return structuredClone(savedGoal(goal))
+}
+
+// As the API answers adding a goal or changing its target.
+function savedGoal(goal: StoredGoal): SavedGoal {
+  return { ...goalOut(goal), sessionsThisWeek: sessionsThisWeekOf(goal.id) }
+}
+
+// The API places one session a day (#70), so a target this week has as many as days are left,
+// today included, up to the target; a week wrapped up early has its whole week. Null without one,
+// or for a goal that isn't active.
+function sessionsThisWeekOf(goalId: string): number | null {
+  const week = thisWeek()
+  const target = findGoal(goalId).status === 'active' ? targetIn(goalId, week) : undefined
+  return target ? Math.min(target.sessions, daysLeftIn(week)) : null
+}
+
+function daysLeftIn(week: string): number {
+  const today = toLocalDay(new Date())
+  return weekDays(week).filter((day) => day >= today).length
+}
+
+// As the API names a goal's sessions (API #71): a count's unit in the singular ("lifting
+// sessions" is "Lifting session"); an amount's sessions keep the goal's label.
+function sessionTitle(target: Pick<WeeklyTarget, 'kind' | 'unit'>, label: string): string {
+  if (target.kind !== 'count') return label
+  const unit = target.unit
+  const single =
+    (unit.endsWith('ies') ? `${unit.slice(0, -3)}y`
+    : /(sses|ches|shes|xes)$/.test(unit) ? unit.slice(0, -2)
+    : unit.endsWith('s') && !unit.endsWith('ss') ? unit.slice(0, -1)
+    : unit) || unit
+  return single.charAt(0).toUpperCase() + single.slice(1)
 }
 
 // Goes after the goal's last milestone, upcoming, never past the deadline.
@@ -706,14 +740,10 @@ function taskWeek(dueDate: string | null | undefined): string {
   return dueWeek > current ? dueWeek : current
 }
 
-// The planner's stand-in adds no more than one task a day, so a typo in a
-// weekly target can't flood the bank.
-const MOST_STAND_IN_TASKS = 7
-
 // Its id is made here, on the device. Everything is checked before anything
 // is stored. A weekly target's tasks stand in for the planner, so the new
 // goal can be followed into the week.
-export async function createGoal(goal: NewGoal): Promise<Goal> {
+export async function createGoal(goal: NewGoal): Promise<SavedGoal> {
   if (realApi) return realGoals.createGoal(goal)
   const label = goal.label.trim()
   const measurableLine = goal.measurableLine.trim()
@@ -740,11 +770,11 @@ export async function createGoal(goal: NewGoal): Promise<Goal> {
   if (target) {
     const weekOf = thisWeek()
     store.weeklyTargets.push({ goalId: added.id, ...target, effectiveFrom: weekOf })
-    for (let count = 0; count < Math.min(target.sessions, MOST_STAND_IN_TASKS); count++) {
-      store.tasks.push(newStoredTask({ title: label, origin: 'weeklyTarget', week: weekOf, goalId: added.id }))
+    for (let count = 0; count < Math.min(target.sessions, daysLeftIn(weekOf)); count++) {
+      store.tasks.push(newStoredTask({ title: sessionTitle(target, label), origin: 'weeklyTarget', week: weekOf, goalId: added.id }))
     }
   }
-  return structuredClone(goalOut(added))
+  return structuredClone(savedGoal(added))
 }
 
 // Last in priority; it can be moved up on its page. Its id is made here, on

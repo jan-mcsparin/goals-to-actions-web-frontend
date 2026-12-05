@@ -26,6 +26,10 @@ export type Goal = Schemas['Goal']
 export type GoalType = Goal['type']
 export type GoalStatus = Goal['status']
 
+// What adding a goal or changing its target returns: the goal, and how many of its sessions the
+// target's week has (one a day, so fewer than the target late in the week).
+export type SavedGoal = Schemas['SavedGoal']
+
 // A goal's edit, sent whole: what the person typed and its deadline. Type and start don't change.
 export type GoalEdit = Schemas['GoalEdit']
 

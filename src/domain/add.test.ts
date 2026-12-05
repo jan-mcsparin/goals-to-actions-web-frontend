@@ -426,7 +426,16 @@ describe('goalConfirmation', () => {
     ['quitting', "Saved. Add milestones when you're ready."],
     ['oneOff', "Saved. Add steps when you're ready."],
   ] as const)('confirms a %s goal', (type, line) => {
-    expect(goalConfirmation(type)).toBe(line)
+    expect(goalConfirmation({ type, weeklyTarget: null, sessionsThisWeek: null })).toBe(line)
+  })
+
+  it('says how many sessions fit when a building goal starts late in the week', () => {
+    const weeklyTarget = { kind: 'count', sessions: 3, amount: null, unit: 'lifting sessions', effectiveFrom: '2026-11-16' } as const
+
+    expect(goalConfirmation({ type: 'building', weeklyTarget, sessionsThisWeek: 2 })).toBe(
+      "Saved. 2 of 3 fit in what's left of this week, one a day. All 3 start Monday. Add milestones when you're ready.",
+    )
+    expect(goalConfirmation({ type: 'building', weeklyTarget, sessionsThisWeek: 3 })).toBe("Saved. Add milestones when you're ready.")
   })
 })
 

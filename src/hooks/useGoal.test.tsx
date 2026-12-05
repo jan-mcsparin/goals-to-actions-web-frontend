@@ -17,7 +17,7 @@ import {
 } from '../api/client.ts'
 import { resetStore, store } from '../api/mockStore.ts'
 import { flush, queued, resetQueue } from '../api/queue.ts'
-import type { Goal, GoalDetail } from '../api/types.ts'
+import type { GoalDetail, SavedGoal } from '../api/types.ts'
 import type { CurrentPage } from '../domain/goalDetail.ts'
 import { useGoal } from './useGoal.ts'
 
@@ -154,7 +154,7 @@ describe('useGoal, saving', () => {
     const { result } = await loaded()
     const { goal } = await getGoal('goal-strong')
     const asSaved = { ...goal.weeklyTarget!, sessions: 6, effectiveFrom: '2026-11-16' }
-    vi.mocked(setWeeklyTarget).mockResolvedValueOnce({ ...goal, weeklyTarget: asSaved })
+    vi.mocked(setWeeklyTarget).mockResolvedValueOnce({ ...goal, weeklyTarget: asSaved, sessionsThisWeek: null })
 
     act(() => result.current.setTarget({ kind: 'count', amount: '', sessions: '4', unit: 'lifting sessions' }))
 
@@ -162,16 +162,53 @@ describe('useGoal, saving', () => {
     await waitFor(() => expect(targetLine(result.current.page)).toBe('6 lifting sessions'))
   })
 
+  it('says how many sessions fit when a raise comes late in the week', async () => {
+    const { result } = await loaded()
+    const { goal } = await getGoal('goal-strong')
+    vi.mocked(setWeeklyTarget).mockResolvedValueOnce({ ...goal, weeklyTarget: { ...goal.weeklyTarget!, sessions: 5 }, sessionsThisWeek: 3 })
+
+    act(() => result.current.setTarget({ kind: 'count', amount: '', sessions: '5', unit: 'lifting sessions' }))
+
+    await waitFor(() => expect(result.current.message).toBe("Saved. 3 of 5 fit in what's left of this week, one a day. All 5 start Monday."))
+    expect(result.current.page?.kind === 'current' && result.current.page.target).toMatchObject({ week: expect.stringContaining("· 3 fit in what's left") })
+  })
+
+  it("says nothing of a save that a later one has replaced", async () => {
+    const { result } = await loaded()
+    let firstDone: (goal: SavedGoal) => void = () => {}
+    vi.mocked(setWeeklyTarget).mockImplementationOnce(() => new Promise((resolve) => (firstDone = resolve)))
+    const { goal } = await getGoal('goal-strong')
+    vi.mocked(setWeeklyTarget).mockResolvedValueOnce({ ...goal, weeklyTarget: { ...goal.weeklyTarget!, sessions: 3 }, sessionsThisWeek: 3 })
+
+    act(() => result.current.setTarget({ kind: 'count', amount: '', sessions: '5', unit: 'lifting sessions' }))
+    act(() => result.current.setTarget({ kind: 'count', amount: '', sessions: '3', unit: 'lifting sessions' }))
+    await waitFor(() => expect(setWeeklyTarget).toHaveBeenCalledTimes(2))
+    await act(async () => firstDone({ ...goal, weeklyTarget: { ...goal.weeklyTarget!, sessions: 5 }, sessionsThisWeek: 3 }))
+
+    expect(result.current.message).toBeUndefined()
+  })
+
+  it('says nothing more when every session fits', async () => {
+    const { result } = await loaded()
+    const { goal } = await getGoal('goal-strong')
+    vi.mocked(setWeeklyTarget).mockResolvedValueOnce({ ...goal, weeklyTarget: { ...goal.weeklyTarget!, sessions: 4 }, sessionsThisWeek: 4 })
+
+    act(() => result.current.setTarget({ kind: 'count', amount: '', sessions: '4', unit: 'lifting sessions' }))
+
+    await waitFor(() => expect(targetLine(result.current.page)).toBe('4 lifting sessions'))
+    expect(result.current.message).toBeUndefined()
+  })
+
   it('shows only the latest save, whichever comes back first', async () => {
     const { result } = await loaded()
-    let firstDone: (goal: Goal) => void = () => {}
+    let firstDone: (goal: SavedGoal) => void = () => {}
     vi.mocked(setWeeklyTarget).mockImplementationOnce(() => new Promise((resolve) => (firstDone = resolve)))
 
     act(() => result.current.setTarget({ kind: 'count', amount: '', sessions: '4', unit: 'lifting sessions' }))
     act(() => result.current.setTarget({ kind: 'count', amount: '', sessions: '5', unit: 'lifting sessions' }))
     await waitFor(() => expect(setWeeklyTarget).toHaveBeenCalledTimes(2))
     const { goal } = await getGoal('goal-strong')
-    await act(async () => firstDone({ ...goal, weeklyTarget: { ...goal.weeklyTarget!, sessions: 4 } }))
+    await act(async () => firstDone({ ...goal, weeklyTarget: { ...goal.weeklyTarget!, sessions: 4 }, sessionsThisWeek: 3 }))
 
     expect(targetLine(result.current.page)).toBe('5 lifting sessions')
   })

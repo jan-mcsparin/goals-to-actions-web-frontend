@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatNumber, parsedValue, progressLine, sessionsWorth, targetLine, unitLabel } from './targets.ts'
+import { fitLine, formatNumber, parsedValue, progressLine, savedTargetLine, sessionsWorth, targetLine, unitLabel } from './targets.ts'
 
 const LIFTS = { kind: 'count', sessions: 3, amount: null, unit: 'lifting sessions' } as const
 const MILES = { kind: 'amount', sessions: 4, amount: 25, unit: 'miles' } as const
@@ -67,5 +67,32 @@ describe('unitLabel', () => {
   it('capitalizes the unit for a field label', () => {
     expect(unitLabel('miles')).toBe('Miles')
     expect(unitLabel('km')).toBe('Km')
+  })
+})
+
+describe('fitLine', () => {
+  it('says how many of the sessions fit in what is left of the week', () => {
+    expect(fitLine(3, 2)).toBe("2 of 3 fit in what's left of this week, one a day. All 3 start Monday.")
+  })
+
+  it('says nothing when they all fit, or without a count', () => {
+    expect(fitLine(3, 3)).toBeUndefined()
+    expect(fitLine(1, 3)).toBeUndefined() // lowered below the sessions already done
+    expect(fitLine(3, null)).toBeUndefined()
+  })
+})
+
+describe('savedTargetLine', () => {
+  const target = { kind: 'count', sessions: 3, amount: null, unit: 'lifting sessions', effectiveFrom: '2026-11-16' } as const
+
+  it('confirms the save with the fit line when not every session fits', () => {
+    expect(savedTargetLine({ weeklyTarget: target, sessionsThisWeek: 2 })).toBe(
+      "Saved. 2 of 3 fit in what's left of this week, one a day. All 3 start Monday.",
+    )
+  })
+
+  it('has nothing to add when they all fit or there is no target', () => {
+    expect(savedTargetLine({ weeklyTarget: target, sessionsThisWeek: 3 })).toBeUndefined()
+    expect(savedTargetLine({ weeklyTarget: null, sessionsThisWeek: null })).toBeUndefined()
   })
 })

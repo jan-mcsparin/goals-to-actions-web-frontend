@@ -648,7 +648,7 @@ describe('the Add sheet', () => {
       expect(await screen.findByRole('heading', { level: 1, name: 'Aspirations' })).toBeDefined()
     })
 
-    it("shows a building goal's weekly target on its page, and its tasks in Week's bank", async () => {
+    it("shows a building goal's weekly target on its page, and its sessions, named after the unit, in Week's bank", async () => {
       const user = await addGoal(async (user) => {
         await user.click(screen.getByRole('button', { name: 'Building' }))
         await user.type(screen.getByRole('textbox', { name: 'Goal' }), 'Be strong 2: bench 185')
@@ -660,7 +660,7 @@ describe('the Add sheet', () => {
       expect(target.textContent).toContain('3 lifting sessions')
       await user.click(screen.getByRole('button', { name: 'Week' }))
       const bank = await screen.findByRole('region', { name: /^Bank/ })
-      expect(await within(bank).findAllByText('Be strong 2')).toHaveLength(3)
+      expect(await within(bank).findAllByText('Lifting session')).toHaveLength(3)
     })
   })
 

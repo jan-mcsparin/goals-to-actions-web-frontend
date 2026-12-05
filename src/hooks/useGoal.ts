@@ -24,7 +24,7 @@ import {
 import { mondayOfDay } from '../api/dates.ts'
 import { newDeviceId } from '../api/ids.ts'
 import { enqueue, onEmptied } from '../api/queue.ts'
-import type { Goal, GoalDetail, GoalEdit, UrgeLevel } from '../api/types.ts'
+import type { Goal, GoalDetail, GoalEdit, SavedGoal, UrgeLevel } from '../api/types.ts'
 import {
   backLabel,
   canCondense,
@@ -39,6 +39,7 @@ import {
   withCheckIn,
   withMilestone,
   withReopened,
+  withSavedTarget,
   withTarget,
   type GoalPage,
   type Timeline,
@@ -48,6 +49,7 @@ import {
   type TargetDraft,
 } from '../domain/goalDetail.ts'
 import { withQueuedQuitDays } from '../domain/quitting.ts'
+import { savedTargetLine } from '../domain/targets.ts'
 import type { Change } from '../domain/replay.ts'
 import { replaySteps } from '../domain/steps.ts'
 import { checkOffAt } from '../domain/tasks.ts'
@@ -210,19 +212,24 @@ export function useGoal(goalId: string, from: GoalOrigin, today: string): UseGoa
   // the latest save is shown, so a slow first save can't flash over a quick
   // second one. If a save fails, the message shows, whichever save it was, and
   // the goal is read again once no saves are on their way (useSavesOnTheirWay);
-  // with `readAfter`, so it is when the save works.
+  // with `readAfter`, so it is when the save works. `said` is what the latest save's answer says.
   function saveOptimistically<T>(
     change: (before: GoalDetail) => GoalDetail,
     save: () => Promise<T>,
     settle: (shown: GoalDetail, saved: T) => GoalDetail,
-    { readAfter = false } = {},
+    { readAfter = false, said }: { readAfter?: boolean; said?: (saved: T) => string | undefined } = {},
   ) {
     const thisSave = ++lastSave.current
     setDetail((before) => before && change(before))
     const saving = save()
     track(saving, { readAfter })
     saving.then(
-      (saved) => thisSave === lastSave.current && setDetail((shown) => shown && settle(shown, saved)),
+      (saved) => {
+        if (thisSave !== lastSave.current) return
+        setDetail((shown) => shown && settle(shown, saved))
+        const line = said?.(saved)
+        if (line) setMessage(line)
+      },
       () => setJustHit(undefined),
     )
   }
@@ -238,8 +245,9 @@ export function useGoal(goalId: string, from: GoalOrigin, today: string): UseGoa
     saveOptimistically(
       (before) => withTarget(before, target, today),
       () => setWeeklyTarget(goalId, target),
-      (shown, goal: Goal) => ({ ...shown, goal }),
-      { readAfter: kindChanges },
+      (shown, saved: SavedGoal) => withSavedTarget(shown, saved, today),
+      // A target raised late in the week says how many of its sessions fit.
+      { readAfter: kindChanges, said: savedTargetLine },
     )
   }
 
