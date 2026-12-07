@@ -170,6 +170,11 @@ describe('changesFor', () => {
     expect(changesFor(next, { ...draftOf(next), when: 'bank' }, TODAY).message).toBe("In next week's bank.")
   })
 
+  it("once this week is wrapped up early, next week is this week's", () => {
+    const next = { ...haircut, week: NEXT, plannedDay: '2026-11-17' }
+    expect(changesFor(next, { ...draftOf(next), when: 'bank' }, TODAY, NEXT).message).toBe("In this week's bank.")
+  })
+
   it('a rename and a move to another week carry the new name', () => {
     const draft = { ...draftOf(haircut), title: 'Fold laundry', day: '2026-11-25' }
 

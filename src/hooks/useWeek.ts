@@ -118,7 +118,7 @@ export function useWeek(today: string, shown: string | undefined, onShowWeek: (w
 
   // Queued: the task shows on its new day at once, and waits there if it can't be sent.
   function save(task: Task, draft: Draft) {
-    const { changes, message } = changesFor(task, draft, today)
+    const { changes, message } = changesFor(task, draft, today, thisWeek)
     for (const change of changes) void enqueue({ ...change, id: newDeviceId() } as Change)
     source.setMessage(message)
   }

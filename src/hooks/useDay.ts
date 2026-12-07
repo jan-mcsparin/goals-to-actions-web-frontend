@@ -208,7 +208,7 @@ export function useDay(date: string, today: string, { signedOut = false }: { sig
   }
 
   function save(task: Task, draft: Draft) {
-    const { changes, message } = changesFor(task, draft, today)
+    const { changes, message } = changesFor(task, draft, today, currentWeek(monday, week, today))
     changes.forEach(queueChange)
     setMessage(message)
   }

@@ -95,7 +95,14 @@ export function draftOf(task: Task): Draft {
 }
 
 // What Save sends, in order: the edit, then the move. And the line that says where it went.
-export function changesFor(task: Task, draft: Draft, today: string): { changes: SheetChange[]; message?: string } {
+// `thisWeek` is the current week as Week counts it: the phone's, or the one after once the
+// phone's week has been wrapped up early.
+export function changesFor(
+  task: Task,
+  draft: Draft,
+  today: string,
+  thisWeek = mondayOfDay(today),
+): { changes: SheetChange[]; message?: string } {
   const changes: SheetChange[] = []
   const title = draft.title.trim() || task.title
   if (title !== task.title || draft.dueDate !== task.dueDate || !sameTime(draft.timeOfDay, task.timeOfDay)) {
@@ -106,7 +113,7 @@ export function changesFor(task: Task, draft: Draft, today: string): { changes: 
     })
   }
   const edited = { ...task, title, dueDate: draft.dueDate, timeOfDay: draft.timeOfDay }
-  const move = moveFor(edited, draft, today)
+  const move = moveFor(edited, draft, today, thisWeek)
   if (move) changes.push(move.change)
   return { changes, message: move?.message ?? (changes.length > 0 ? 'Saved.' : undefined) }
 }
@@ -130,12 +137,17 @@ export function swapFor(task: Task, bankTask: Task, today: string): { change: Sh
   }
 }
 
-function moveFor(task: Task, draft: Draft, today: string): { change: SheetChange; message: string } | undefined {
+function moveFor(
+  task: Task,
+  draft: Draft,
+  today: string,
+  thisWeek: string,
+): { change: SheetChange; message: string } | undefined {
   const week = task.week
   if (week === null) return undefined
   if (draft.when === 'bank') {
     if (task.plannedDay === null) return undefined
-    const which = week === mondayOfDay(today) ? 'this' : 'next'
+    const which = week === thisWeek ? 'this' : 'next'
     return { change: { kind: 'toBank', taskId: task.id, week }, message: `In ${which} week's bank.` }
   }
   if (draft.day === null || draft.day === task.plannedDay) return undefined
