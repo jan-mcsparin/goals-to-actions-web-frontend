@@ -1,8 +1,8 @@
 // A day's plan, ready to render, plus the actions the screen offers. The day, its "Still
 // matter?" cards and the bank are all drawn from the day's week (ADR-010): the week the phone
 // stored, then the fresh read, with the queue's changes replayed on top. Check off, uncheck,
-// pull, back to the bank and swap go into the queue and show at once; they never go back on
-// a failed send, they wait. So do a quitting goal's answer and urge rating. "Still matter?" needs a connection: its card goes at once, and
+// pull, and the task sheet's Save and Swap go into the queue and show at once; they never go back
+// on a failed send, they wait. So do a quitting goal's answer and urge rating. "Still matter?" needs a connection: its card goes at once, and
 // comes back if the answer can't be saved. Rules come from domain/.
 import { useMemo, useState } from 'react'
 import { answerStillMatters, deleteTask, dropTask, getWeek } from '../api/client.ts'
@@ -23,12 +23,14 @@ import {
   type TaskRow,
   waitingLine,
 } from '../domain/today.ts'
-import { weekdayAndDate } from '../domain/add.ts'
 import { nextUpLine } from '../domain/comingUp.ts'
 import { REMOVE_FAILED } from '../domain/deleting.ts'
+import type { SheetChange, Draft, SheetOffer } from '../domain/taskSheet.ts'
+import { changesFor, offers, swapFor } from '../domain/taskSheet.ts'
 import { notOpenDayOf, type NotOpenDay } from '../domain/notOpenDay.ts'
 import { quitRows, type QuitRow } from '../domain/quitting.ts'
-import { canMoveInWeek, checkOffAt, isDone, isSetItem, weekOf } from '../domain/tasks'
+import type { Change } from '../domain/replay.ts'
+import { checkOffAt, isDone, weekOf } from '../domain/tasks'
 import { pickableDays, weekTitle, type PickableDay } from '../domain/week.ts'
 import { planStore } from '../storage/planStore.ts'
 import { readNotNow, saveNotNow } from '../storage/stillMattersNotNow.ts'
@@ -47,12 +49,10 @@ export type DayView = {
   // Tasks can be placed on today and later days of an open week: not on past days, nor in a week
   // that hasn't opened (it has no bank) or one wrapped up early (its bank has moved on).
   canPlace: boolean
-  // A day in a week that hasn't started can't be checked off.
+  // A day that hasn't come can't be checked off: its circles are dashed (spec 112).
   canCheckOff: boolean
   // Before today: "This day has passed. You can still tick off what you did." (spec 081)
   isPast: boolean
-  // A closed week's day offers only ticking: no ⋯ menu (spec 081).
-  offersMenu: boolean
   progress: { done: number; total: number }
   sections: Section[]
   // A quitting goal's held-or-not for the day; none on a future day. Not tasks: never counted.
@@ -70,10 +70,6 @@ export type StillMattersAsk = {
   reschedule: (day: string) => void
   notNow: () => void
 }
-
-// Where a task can move (spec 082): a set item to any day from today on; a fixed-day task to
-// the other days of its week, from today on.
-export type MoveOffer = { kind: 'anyDay'; from: string; min: string } | { kind: 'inWeek'; days: PickableDay[] }
 
 export type UseDay = {
   // Known without loading, so it shows even when the day can't load.
@@ -98,16 +94,15 @@ export type UseDay = {
   logValue: (taskId: string, value: number | null) => void
   bankRows?: TaskRow[]
   pull: (bankTaskId: string) => void
-  sendToBank: (taskId: string) => void
-  swap: (taskId: string, bankTaskId: string) => void
-  // What a task's menu offers beyond Back to bank and Swap.
-  moveOffer: (task: Task) => MoveOffer | undefined
-  canRemove: (task: Task) => boolean
-  // To another day, in any week (a fixed-day task: within its week). Queued as a place.
-  move: (taskId: string, day: string) => void
+  // What the task sheet offers for a task of this day (spec 112).
+  offerFor: (task: Task) => SheetOffer | undefined
+  // The sheet's Save: the edit, then the move, queued; the line says where it went.
+  save: (task: Task, draft: Draft) => void
+  // The sheet's swap list: picked, it's queued at once.
+  swapWith: (task: Task, bankTask: Task) => void
   // A task made by mistake: asked once, then sent; the week is read again once it's gone.
   deleting: UseDelete<Task>
-  // A set item not being done: a drop, asked once and sent as Delete is (spec 082).
+  // Not this time, or Not doing it: a drop, asked once and sent as Delete is (spec 082).
   removing: UseDelete<Task>
   answerQuitDay: (goalId: string, held: boolean) => void
   // Back to unknown: the answer and its urge rating.
@@ -116,21 +111,24 @@ export type UseDay = {
   rateUrge: (goalId: string, level: UrgeLevel | null) => void
 }
 
-// The day's week: what the phone has of it, and the fresh read.
-function weekRead(monday: string): WeeksRead {
+// The day's week: what the phone has of it, and the fresh read. A day in next week reads this
+// week too, whose bank its tasks can swap with (spec 112).
+function weekRead(monday: string, also?: string): WeeksRead {
+  const mondays = also ? [monday, also] : [monday]
   return {
     stored: async () => {
-      const stored = await planStore().weeks.get(monday)
-      return stored ? [stored] : []
+      const stored = await Promise.all(mondays.map((each) => planStore().weeks.get(each)))
+      return stored[0] ? stored.filter((week) => week !== undefined) : []
     },
-    fresh: async () => [await getWeek(monday)],
+    fresh: async () => Promise.all(mondays.map((each) => getWeek(each))),
   }
 }
 
 export function useDay(date: string, today: string, { signedOut = false }: { signedOut?: boolean } = {}): UseDay {
   const monday = mondayOfDay(date)
-  const read = useMemo(() => weekRead(monday), [monday])
   const phonesWeek = mondayOfDay(today)
+  const isNextWeek = monday === weekAfter(phonesWeek)
+  const read = useMemo(() => weekRead(monday, isNextWeek ? phonesWeek : undefined), [monday, isNextWeek, phonesWeek])
   const isOtherWeek = monday < phonesWeek || monday > weekAfter(phonesWeek)
   const { weeks, message, setMessage, reload } = useStoredWeeks(read, isOtherWeek ? OTHER_WEEK_FAILED : LOAD_FAILED)
   const queue = useQueue()
@@ -139,6 +137,7 @@ export function useDay(date: string, today: string, { signedOut = false }: { sig
   // "Still matter?" answers on their way: their cards are hidden meanwhile.
   const [answering, setAnswering] = useState<string[]>([])
   const week = weeks?.[0]
+  const thisWeek = isNextWeek ? weeks?.[1] : undefined
   const plan = week && dayOf(week, date)
   const bank = week && bankOf(week)
   const deleting = useDelete<Task>({
@@ -187,37 +186,37 @@ export function useDay(date: string, today: string, { signedOut = false }: { sig
     void enqueue({ kind: 'place', id: newDeviceId(), taskId: bankTaskId, week: taskWeek, day: plan.date })
   }
 
-  function sendToBank(taskId: string) {
-    const task = plan?.tasks.find((candidate) => candidate.id === taskId)
-    const taskWeek = task && weekOf(task)
-    if (!taskWeek) return
-    setMessage(undefined)
-    void enqueue({ kind: 'toBank', id: newDeviceId(), taskId, week: taskWeek })
+  function queueChange(change: SheetChange) {
+    void enqueue({ ...change, id: newDeviceId() } as Change)
   }
 
-  function moveOffer(task: Task): MoveOffer | undefined {
-    if (isSetItem(task, today)) return { kind: 'anyDay', from: task.plannedDay!, min: today }
-    if (!canMoveInWeek(task, today)) return undefined
-    return { kind: 'inWeek', days: pickableDays(task.week!, today).filter((day) => day.date !== task.plannedDay) }
+  // Its week's bank first; a task in next week can also take one you added from this week's,
+  // while this week is open. Wrapped up, its bank has moved on to next week's.
+  function swapSources(task: Task): Task[] {
+    const own = (bank ?? []).filter((candidate) => candidate.id !== task.id)
+    if (thisWeek?.status !== 'open') return own
+    const ownIds = new Set(own.map((candidate) => candidate.id))
+    const fromThisWeek = bankOf(thisWeek).filter(
+      (candidate) => candidate.origin === 'byHand' && !ownIds.has(candidate.id),
+    )
+    return [...own, ...fromThisWeek]
   }
 
-  // A move to another week carries the task, so that week shows it before the server answers.
-  function move(taskId: string, day: string) {
-    const task = plan?.tasks.find((candidate) => candidate.id === taskId)
-    const taskWeek = task && weekOf(task)
-    if (!task || !taskWeek || task.plannedDay === day) return
-    const otherWeek = mondayOfDay(day) !== taskWeek
-    void enqueue({ kind: 'place', id: newDeviceId(), taskId, week: taskWeek, day, ...(otherWeek && { task }) })
-    setMessage(`Moved to ${weekdayAndDate(day, today)}.`)
+  function offerFor(task: Task): SheetOffer | undefined {
+    if (!week) return undefined
+    return offers(task, { today, weekStatus: week.status, swapSources: swapSources(task) })
   }
 
-  // The bank task takes the swapped task's place, so the day keeps its order.
-  function swap(taskId: string, bankTaskId: string) {
-    const task = plan?.tasks.find((candidate) => candidate.id === taskId)
-    const taskWeek = task && weekOf(task)
-    if (!plan || !taskWeek || !bank?.some((candidate) => candidate.id === bankTaskId)) return
-    setMessage(undefined)
-    void enqueue({ kind: 'swap', id: newDeviceId(), taskId, week: taskWeek, bankTaskId, day: plan.date })
+  function save(task: Task, draft: Draft) {
+    const { changes, message } = changesFor(task, draft, today, currentWeek(monday, week, today))
+    changes.forEach(queueChange)
+    setMessage(message)
+  }
+
+  function swapWith(task: Task, bankTask: Task) {
+    const { change, message } = swapFor(task, bankTask, today)
+    queueChange(change)
+    setMessage(message)
   }
 
   function answerQuitDay(goalId: string, held: boolean) {
@@ -289,11 +288,9 @@ export function useDay(date: string, today: string, { signedOut = false }: { sig
     logValue,
     bankRows: bank && bankRows(bank),
     pull,
-    sendToBank,
-    swap,
-    moveOffer,
-    canRemove: (task) => isSetItem(task, today),
-    move,
+    offerFor,
+    save,
+    swapWith,
     deleting,
     removing,
     answerQuitDay,
@@ -315,9 +312,8 @@ function viewOf(plan: Day, week: Week, view: TodayViewMode, today: string): DayV
   return {
     isToday: plan.date === today,
     canPlace: plan.date >= today && week.status === 'open',
-    canCheckOff: mondayOfDay(plan.date) <= mondayOfDay(today),
+    canCheckOff: plan.date <= today,
     isPast: plan.date < today,
-    offersMenu: week.status !== 'closed',
     progress: progress(plan),
     sections,
     quitRows: quitRows(week, plan.date, today),

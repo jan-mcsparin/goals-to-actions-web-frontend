@@ -3,7 +3,7 @@
 // change; a rule does nothing when its task isn't in the week. The stored week
 // is never changed: each rule returns a new one.
 import { mondayOfDay, weekAfter } from '../api/dates.ts'
-import type { CheckOff, NewTask, QuitDay, Task, UrgeLevel, Week, WeekCounts } from '../api/types.ts'
+import type { CheckOff, NewTask, QuitDay, Task, TaskEdit, UrgeLevel, Week, WeekCounts } from '../api/types.ts'
 import { checkedOff, inTheBank, placedOnDay, uncheckedOff } from './tasks.ts'
 
 // Where a new task is expected to go: a week's bank (no day), or a day in it.
@@ -17,7 +17,20 @@ export type Change =
   // `task` is the task as it was, sent with a move to another week so that week can show it.
   | { kind: 'place'; id: string; taskId: string; week: string; day: string; task?: Task }
   | { kind: 'toBank'; id: string; taskId: string; week: string }
-  | { kind: 'swap'; id: string; taskId: string; week: string; bankTaskId: string; day: string }
+  // `bankWeek` is the bank task's week when it's another; then `bankTask` is the bank task as it
+  // was, so the day's week can show it before the server answers (API #72).
+  | {
+      kind: 'swap'
+      id: string
+      taskId: string
+      week: string
+      bankTaskId: string
+      day: string
+      bankWeek?: string
+      bankTask?: Task
+    }
+  // What was typed, sent whole (the task sheet's Save).
+  | { kind: 'edit'; id: string; taskId: string; edit: TaskEdit }
   | { kind: 'addTask'; id: string; taskId: string; task: NewTask; goalLabel: string | null; place: Place | null }
   | QuitChange
 
@@ -43,7 +56,10 @@ function applyChange(week: Week, change: Change): Week {
     case 'toBank':
       return change.week === week.week ? withTask(week, change.taskId, inTheBank) : week
     case 'swap':
+      if (change.bankWeek && change.bankWeek !== change.week) return swappedAcross(week, change)
       return change.week === week.week ? swapped(week, change.taskId, change.bankTaskId, change.day) : week
+    case 'edit':
+      return withTask(week, change.taskId, (task) => edited(task, change.edit))
     case 'addTask':
       return added(week, change)
     default:
@@ -114,6 +130,23 @@ function swapped(week: Week, taskId: string, bankTaskId: string, day: string): W
       task.id === taskId ? placedOnDay(placed, day) : task.id === bankTaskId ? inTheBank(toBank) : task,
     ),
   }
+}
+
+// Across weeks: in the day's week, the task goes to the bank and the bank task it carries takes
+// the day; in the bank's week, the bank task leaves.
+function swappedAcross(week: Week, change: Extract<Change, { kind: 'swap' }>): Week {
+  if (week.week === change.bankWeek) {
+    return { ...week, tasks: week.tasks.filter((task) => task.id !== change.bankTaskId) }
+  }
+  const toBank = week.week === change.week && week.tasks.find((task) => task.id === change.taskId)
+  if (!toBank) return week
+  const tasks = week.tasks.map((task) => (task === toBank ? inTheBank(toBank) : task))
+  if (!change.bankTask || week.tasks.some((task) => task.id === change.bankTaskId)) return { ...week, tasks }
+  return { ...week, tasks: [...tasks, placedOnDay({ ...change.bankTask, week: week.week }, change.day)] }
+}
+
+function edited(task: Task, edit: TaskEdit): Task {
+  return { ...task, title: edit.title, dueDate: edit.dueDate ?? null, timeOfDay: edit.timeOfDay ?? null }
 }
 
 // Shown where it's expected until the week read has it; then the server's copy shows.

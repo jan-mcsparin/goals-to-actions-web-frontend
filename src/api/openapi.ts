@@ -344,6 +344,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/goals/{goal_id}/steps/reorder": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reorder Steps
+         * @description A one-off goal's steps in a new hand order. Needs a connection, as reordering milestones
+         *     does.
+         */
+        post: operations["reorderSteps"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/goals/{goal_id}/urges/{day}": {
         parameters: {
             query?: never;
@@ -505,9 +526,10 @@ export interface paths {
         head?: never;
         /**
          * Update Recurring Item
-         * @description Changes the item, sent whole. Its open tasks are renamed. When the schedule changes,
+         * @description Changes the item, sent whole. Its open tasks are renamed, but one renamed by hand keeps
+         *     its own. When the schedule changes,
          *     this week's tasks, and next week's once it's open, follow it: a fixed-day task moves to
-         *     its new day from today on, missing ones are added on later days, and extra open ones are
+         *     its new day from today on, missing ones are added from today on, and extra open ones are
          *     removed. A task placed by hand or done stays.
          */
         patch: operations["updateRecurringItem"];
@@ -748,7 +770,11 @@ export interface paths {
         delete: operations["deleteTask"];
         options?: never;
         head?: never;
-        /** Update Task */
+        /**
+         * Update Task
+         * @description Title, due date and time, sent whole; where the task is doesn't change. Safe to queue:
+         *     refused once the task is done, dropped or lapsed.
+         */
         patch: operations["updateTask"];
         trace?: never;
     };
@@ -763,7 +789,8 @@ export interface paths {
         put?: never;
         /**
          * Move Task To Bank
-         * @description Back to the bank: the day is cleared, and nothing else changes.
+         * @description Back to the bank: the day is cleared, and nothing else changes. A waiting task added
+         *     by hand (with no week, such as a one-off goal's step) goes in the current week's bank.
          */
         post: operations["moveTaskToBank"];
         delete?: never;
@@ -803,6 +830,27 @@ export interface paths {
          * @description "I decided not to do this": the answer No to "Still matter?". Not a delete.
          */
         post: operations["dropTask"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tasks/{task_id}/later": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send Task Later
+         * @description A one-off goal's step leaves its week, from a day or the bank, and waits on the goal
+         *     again. Only a step that isn't done. Safe to queue.
+         */
+        post: operations["sendTaskLater"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1836,6 +1884,14 @@ export interface components {
             };
         };
         /**
+         * StepOrder
+         * @description Every step a one-off goal's page lists (done ones too, not dropped ones), first first.
+         */
+        StepOrder: {
+            /** Ids */
+            ids: string[];
+        };
+        /**
          * Swap
          * @description The task in the route goes to the bank; the bank task goes onto the day.
          */
@@ -1846,6 +1902,11 @@ export interface components {
              */
             bankTaskId: string;
             /**
+             * Bankweek
+             * @description The bank task's week, when it's another: this week's bank, for a task in next week. Only a task added by hand moves weeks. Empty means `week`.
+             */
+            bankWeek?: string | null;
+            /**
              * Day
              * Format: date
              */
@@ -1853,7 +1914,7 @@ export interface components {
             /**
              * Week
              * Format: date
-             * @description The week the change was made in. Refused once either task has left it.
+             * @description The week the change was made in: the day's. Refused once either task has left it.
              */
             week: string;
         };
@@ -1968,7 +2029,7 @@ export interface components {
             /**
              * Week
              * Format: date
-             * @description The week the change was made in. Refused once the task has left it.
+             * @description The week the change was made in. Refused once the task has left it. Not checked for a waiting task: the phone sends the current week.
              */
             week: string;
         };
@@ -2193,7 +2254,10 @@ export interface components {
             kind: "count" | "amount";
             /** Sessions */
             sessions: number;
-            /** Unit */
+            /**
+             * Unit
+             * @description Plural, as in '3 lifting sessions'. A count target's sessions are named after it in the singular.
+             */
             unit: string;
         };
     };
@@ -3224,6 +3288,61 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Goal"];
+                };
+            };
+            /** @description No such row, or it belongs to someone else. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorMessage"];
+                };
+            };
+            /** @description The rules don't allow this change. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorMessage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reorderSteps: {
+        parameters: {
+            query?: never;
+            header: {
+                "x-time-zone": string;
+            };
+            path: {
+                goal_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StepOrder"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoalPage"];
                 };
             };
             /** @description No such row, or it belongs to someone else. */
@@ -4301,6 +4420,15 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorMessage"];
                 };
             };
+            /** @description The rules don't allow this change. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorMessage"];
+                };
+            };
             /** @description Validation Error */
             422: {
                 headers: {
@@ -4315,7 +4443,9 @@ export interface operations {
     moveTaskToBank: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                "x-time-zone": string;
+            };
             path: {
                 task_id: string;
             };
@@ -4421,6 +4551,55 @@ export interface operations {
         };
     };
     dropTask: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                task_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Task"];
+                };
+            };
+            /** @description No such row, or it belongs to someone else. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorMessage"];
+                };
+            };
+            /** @description The rules don't allow this change. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorMessage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    sendTaskLater: {
         parameters: {
             query?: never;
             header?: never;
