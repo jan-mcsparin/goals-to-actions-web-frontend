@@ -80,9 +80,9 @@ describe('GoalDetail, offline', () => {
 })
 
 describe('GoalDetail, header', () => {
-  it('pins back, the type, the label, the measurable line and the aspiration link', async () => {
+  it('pins back, the type, the label and the measurable line', async () => {
     const user = userEvent.setup()
-    const { onBack, onOpenAspiration } = renderGoal()
+    const { onBack } = renderGoal()
 
     const heading = await screen.findByRole('heading', { level: 1, name: 'Be strong' })
     const top = heading.closest('.screen-top') as HTMLElement
@@ -91,8 +91,17 @@ describe('GoalDetail, header', () => {
 
     await user.click(within(top).getByRole('button', { name: 'Back to Be fit' }))
     expect(onBack).toHaveBeenCalled()
+  })
 
-    await user.click(within(top).getByRole('button', { name: 'Be fit ›' }))
+  it('shows the aspiration once: no link when back already goes there', async () => {
+    const user = userEvent.setup()
+    const fromAspiration = renderGoal()
+    await screen.findByRole('heading', { level: 1, name: 'Be strong' })
+    expect(screen.queryByRole('button', { name: 'Be fit ›' })).toBeNull()
+    fromAspiration.unmount()
+
+    const { onOpenAspiration } = renderGoal('goal-strong', { screen: 'today' })
+    await user.click(await screen.findByRole('button', { name: 'Be fit ›' }))
     expect(onOpenAspiration).toHaveBeenCalledWith('asp-fit')
   })
 
@@ -120,12 +129,13 @@ describe('GoalDetail, header', () => {
   })
 })
 
-describe('GoalDetail, where you started', () => {
-  it('shows the baseline and the latest result', async () => {
+describe('GoalDetail, latest', () => {
+  it('shows the latest result, and leaves the baseline to the Start row', async () => {
     renderGoal()
 
-    expect(await screen.findByText('Started at: Bench 145, squat 275, deadlift 315')).toBeDefined()
-    expect(screen.getByText('Latest: Bench 152, squat 300, deadlift 340 · Nov 6')).toBeDefined()
+    expect(await screen.findByText('Latest: Bench 152, squat 300, deadlift 340 · Nov 6')).toBeDefined()
+    expect(screen.queryByText(/^Started at/)).toBeNull()
+    expect(within(await timeline()).getByText('Bench 145, squat 275, deadlift 315')).toBeDefined()
   })
 })
 

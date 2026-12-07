@@ -28,7 +28,7 @@ export function EndGoalSheet({ open, started, achievement, onEnd, onClose }: End
       </header>
       {open && (
         <div className="edit-form">
-          {started && <p className="edit-form-note">{started.startedAt}</p>}
+          {started?.startedAt && <p className="edit-form-note">{started.startedAt}</p>}
           {started?.latest && <p className="edit-form-note">{started.latest}</p>}
           <p className="edit-form-note">{achievement}</p>
           <div className="edit-form-actions end-goal-actions">

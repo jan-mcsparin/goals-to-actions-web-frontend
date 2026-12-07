@@ -20,8 +20,10 @@ export type Header = {
   aspiration?: { aspirationId: string; name: string }
 }
 
+// The page shows only Latest; the timeline's Start row has the baseline.
+// The End sheet leads with both.
 export type Started = {
-  startedAt: string
+  startedAt?: string
   latest?: string
 }
 
@@ -396,6 +398,11 @@ function withMilestoneChanged(
   }
 }
 
+// The aspiration's link under the line, unless back already goes there (spec 114).
+export function showsAspirationLink(from: Parameters<typeof backLabel>[0], aspiration: AspirationRef): boolean {
+  return !(from.screen === 'aspiration' && from.aspirationId === aspiration.id)
+}
+
 // Where back goes, named only when sure: the tab, or the aspiration the goal
 // was opened from while it's still the goal's own.
 export function backLabel(
@@ -503,9 +510,9 @@ const TYPE_LABELS: Record<GoalType, string> = { building: 'Building', quitting: 
 
 // Latest is the API's: the goal's newest check-in with a result.
 function startedLines({ goal, latest }: GoalDetail): Started | undefined {
-  if (!goal.baseline) return undefined
+  if (!goal.baseline && !latest) return undefined
   return {
-    startedAt: `Started at: ${goal.baseline}`,
+    ...(goal.baseline && { startedAt: `Started at: ${goal.baseline}` }),
     ...(latest && { latest: `Latest: ${latest.result} · ${shortDate(latest.checkedInOn)}` }),
   }
 }

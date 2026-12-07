@@ -129,7 +129,7 @@ export function GoalDetail({ goalId, from, today, onBack, onOpenAspiration, onNo
           <>
             <h1 className="screen-title">{page.header.label}</h1>
             <p className="goal-line">{page.header.measurableLine}</p>
-            {page.header.aspiration && (
+            {page.header.aspiration && goal.showsAspirationLink && (
               <button
                 type="button"
                 className="goal-aspiration"
@@ -148,10 +148,9 @@ export function GoalDetail({ goalId, from, today, onBack, onOpenAspiration, onNo
             <SlippedSection card={page.slipped} onPushBack={() => setSheet('pushBack')} onEnd={() => void goal.end('ended')} />
           )}
           <Outcome page={page} onGoAgain={goal.resume} onKeepGoing={onKeepGoing} />
-          {page.started && (
+          {page.started?.latest && (
             <div className="goal-started">
-              <p>{page.started.startedAt}</p>
-              {page.started.latest && <p>{page.started.latest}</p>}
+              <p>{page.started.latest}</p>
             </div>
           )}
           {page.timeline && timeline && (

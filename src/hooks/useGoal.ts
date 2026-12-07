@@ -25,6 +25,7 @@ import { enqueue, onEmptied } from '../api/queue.ts'
 import type { Goal, GoalDetail, SavedGoal, UrgeLevel } from '../api/types.ts'
 import {
   backLabel,
+  showsAspirationLink,
   canCondense,
   condenseTimeline,
   goalPage,
@@ -71,6 +72,8 @@ export type ShownTimeline = {
 export type UseGoal = {
   page?: GoalPage
   backTo?: string
+  // The aspiration's link under the line, left out when back already goes there.
+  showsAspirationLink: boolean
   timeline?: ShownTimeline
   // What the target sheet starts from.
   targetDraft?: TargetDraft
@@ -287,6 +290,7 @@ export function useGoal(goalId: string, from: GoalOrigin, today: string): UseGoa
   return {
     page,
     backTo: backLabel(from, detail?.aspiration),
+    showsAspirationLink: !!detail?.aspiration && showsAspirationLink(from, detail.aspiration),
     timeline: page?.timeline && shownTimeline(page.timeline, expanded),
     targetDraft: detail && targetDraft(detail),
     reopenDraftFor: (milestoneId) => (detail ? reopenDraft(detail, milestoneId) : { measurableLine: '', targetDate: '' }),

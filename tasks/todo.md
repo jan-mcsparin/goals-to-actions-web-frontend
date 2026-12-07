@@ -1,7 +1,7 @@
 # 114: Edit a goal; a tidier goal header
 
 - [x] 1. Edit rules (`domain/goalEdit.ts`)
-- [ ] 2. Header (link once, Latest alone)
+- [x] 2. Header (link once, Latest alone)
 - [ ] 3. The sheet (`EditGoalSheet`)
 - [ ] 4. The page (`useGoal.edit`, Edit, Start and Goal rows)
 - [ ] Checkpoint: tests, lint, build by a Sonnet agent
