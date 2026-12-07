@@ -1,12 +1,10 @@
-# 113: A one-off goal's steps as tasks
+# 114: Edit a goal; a tidier goal header
 
-- [x] 1. Client and queue (`sendTaskLater`, `reorderSteps`, the `later` change)
-- [x] 2. Rows and the count
-- [x] 3. What the sheet offers a step (`domain/taskSheet.ts`)
-- [x] 4. The sheet's new parts (Later, Order)
-- [x] 5. The goal's page
-- [x] 6. Add step
-- [x] Checkpoint: tests, lint, build by a Sonnet agent
-- [x] 7. Docs (this repo and parent repo)
-- [x] Review (fixes before the check)
-- [x] 8. The check at 390 px, then the PRs
+- [ ] 1. Edit rules (`domain/goalEdit.ts`)
+- [ ] 2. Header (link once, Latest alone)
+- [ ] 3. The sheet (`EditGoalSheet`)
+- [ ] 4. The page (`useGoal.edit`, Edit, Start and Goal rows)
+- [ ] Checkpoint: tests, lint, build by a Sonnet agent
+- [ ] 5. Docs (parent repo; spec deleted)
+- [ ] Review (fixes before the check)
+- [ ] 6. The check at 390 px, then the PRs
