@@ -10,6 +10,7 @@ import {
   markGoalReached,
   pauseGoal,
   reopenGoal,
+  reorderSteps,
   resumeGoal,
   setWeeklyTarget,
   updateGoal,
@@ -19,6 +20,7 @@ import { resetStore, store } from '../api/mockStore.ts'
 import { flush, queued, resetQueue } from '../api/queue.ts'
 import type { GoalDetail, SavedGoal } from '../api/types.ts'
 import type { CurrentPage } from '../domain/goalDetail.ts'
+import { draftOf } from '../domain/taskSheet.ts'
 import { useGoal } from './useGoal.ts'
 
 vi.mock('../api/client.ts', async (importOriginal) => {
@@ -38,6 +40,7 @@ vi.mock('../api/client.ts', async (importOriginal) => {
     endGoal: vi.fn(actual.endGoal),
     markGoalReached: vi.fn(actual.markGoalReached),
     updateGoal: vi.fn(actual.updateGoal),
+    reorderSteps: vi.fn(actual.reorderSteps),
   }
 })
 
@@ -525,10 +528,11 @@ describe("useGoal, a one-off goal's steps (spec 031)", () => {
     expect(queued()[0]).not.toHaveProperty('task.dueDate')
   })
 
-  it('puts a waiting step on a day through the queue, with this week and the step', async () => {
+  it("saves a waiting step onto a day from its sheet: queued with this week and the step, shown at once", async () => {
     const { result } = await garage()
+    const sheet = result.current.sheetFor('task-shelves-up')!
 
-    act(() => result.current.placeStep('task-shelves-up', '2026-11-13'))
+    act(() => result.current.save(sheet.step, { ...draftOf(sheet.step), when: 'day', day: '2026-11-13' }))
 
     expect(queued()[0]).toMatchObject({
       kind: 'place',
@@ -538,6 +542,29 @@ describe("useGoal, a one-off goal's steps (spec 031)", () => {
       task: { id: 'task-shelves-up', week: null },
     })
     expect(rowOf(result, 'task-shelves-up')).toMatchObject({ waiting: false, line: 'Fri, Nov 13' })
+    expect(result.current.message).toBe('Set for Fri, Nov 13.')
+  })
+
+  it("offers a step's sheet with its place, and Later from a day sends it back to waiting", async () => {
+    const { result } = await garage()
+    const sheet = result.current.sheetFor('task-dump')!
+
+    expect(sheet.offer).toMatchObject({ heading: 'Step 4 of 6', when: { later: true }, order: { place: 4, of: 6 } })
+    act(() => result.current.save(sheet.step, { ...draftOf(sheet.step), when: 'later' }))
+
+    expect(queued()[0]).toMatchObject({ kind: 'later', taskId: 'task-dump' })
+    expect(rowOf(result, 'task-dump')).toMatchObject({ waiting: true, line: 'Not in a week yet' })
+  })
+
+  it('moves a step up at once, and says so when it could not', async () => {
+    const { result } = await garage()
+
+    await act(() => result.current.reorder('task-dump', 'up'))
+    expect(result.current.page?.steps?.rows.map((row) => row.stepId).slice(2, 4)).toEqual(['task-dump', 'task-garage-step-3'])
+
+    vi.mocked(reorderSteps).mockRejectedValueOnce(new Error('offline'))
+    await act(() => result.current.reorder('task-dump', 'up'))
+    expect(result.current.orderMessage).toBe("Couldn't move that. Try again.")
   })
 
   it('reads the goal again once the queue has sent its changes', async () => {

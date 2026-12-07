@@ -15,7 +15,7 @@ import { PushBackSheet } from '../components/PushBackSheet.tsx'
 import { QuitDaySheet } from '../components/QuitDaySheet.tsx'
 import { ReopenSheet } from '../components/ReopenSheet.tsx'
 import { ScreenMessage } from '../components/ScreenMessage.tsx'
-import { StepSheet } from '../components/StepSheet.tsx'
+import { TaskSheet } from '../components/TaskSheet.tsx'
 import { TargetSheet } from '../components/TargetSheet.tsx'
 import {
   shownRowKey,
@@ -30,8 +30,10 @@ import {
   type StepsSection as StepsSectionModel,
   type Timeline,
 } from '../domain/goalDetail.ts'
-import { deleteGoalLine, deleteMilestoneLine, deleteTaskLine } from '../domain/deleting.ts'
+import type { Task } from '../api/types.ts'
+import { deleteGoalLine, deleteMilestoneLine, deleteTaskLine, dropTaskLine } from '../domain/deleting.ts'
 import type { StepRow } from '../domain/steps.ts'
+import { isDone } from '../domain/tasks.ts'
 import { useGoal, type ShownTimeline } from '../hooks/useGoal.ts'
 import { useFleetingMessage } from '../hooks/useFleetingMessage.ts'
 import type { GoalOrigin } from '../hooks/useNavigation.ts'
@@ -68,9 +70,10 @@ export function GoalDetail({ goalId, from, today, onBack, onOpenAspiration, onNo
   // The record's day being answered: shown from the page, so a change shows at once.
   const [answeringDay, setAnsweringDay] = useState<string>()
   const answering = page?.record?.days.find((day) => day.day === answeringDay)
-  // The step whose title was tapped: its sheet offers Put on a day and Delete, and the delete
-  // question keeps its title even if a fresh read drops it meanwhile.
+  // The step whose title was tapped: the task sheet (spec 113). The delete question keeps its
+  // title even if a fresh read drops it meanwhile.
   const [openedStep, setOpenedStep] = useState<StepRow>()
+  const stepSheet = openedStep && goal.sheetFor(openedStep.stepId)
   const notYet = page?.kind === 'current' ? page.notYet : undefined
 
   function openCheckIn(target: CheckInTarget) {
@@ -80,7 +83,16 @@ export function GoalDetail({ goalId, from, today, onBack, onOpenAspiration, onNo
 
   function openStep(row: StepRow) {
     setOpenedStep(row)
+    goal.clearOrderMessage()
     setSheet('step')
+  }
+
+  // The sheet's actions close it first, as on Today.
+  function fromStepSheet(act: (step: Task) => void) {
+    return () => {
+      closeSheet()
+      if (stepSheet) act(stepSheet.step)
+    }
   }
 
   function openMilestone(row: MilestoneRow) {
@@ -239,20 +251,24 @@ export function GoalDetail({ goalId, from, today, onBack, onOpenAspiration, onNo
         onDelete={() => void goal.deletingMilestone.confirm()}
         onClose={goal.deletingMilestone.cancel}
       />
-      <StepSheet
-        open={sheet === 'step'}
-        title={openedStep?.title}
-        canPlace={(openedStep?.waiting ?? false) && (page?.steps?.canTick ?? false)}
-        today={today}
-        onPlace={(day) => {
-          if (openedStep) goal.placeStep(openedStep.stepId, day)
-          closeSheet()
-        }}
-        onDelete={() => {
-          closeSheet()
-          if (openedStep) goal.deletingStep.ask(openedStep.stepId)
-        }}
+      <TaskSheet
+        open={sheet === 'step' && stepSheet !== undefined}
+        task={stepSheet?.step}
+        offer={stepSheet?.offer}
+        onTick={fromStepSheet((step) => (isDone(step) ? goal.uncheckStep(step.id) : goal.checkOffStep(step.id)))}
+        onSave={(draft) => fromStepSheet((step) => goal.save(step, draft))()}
+        onDrop={fromStepSheet(goal.droppingStep.ask)}
+        onDelete={fromStepSheet((step) => goal.deletingStep.ask(step.id))}
+        onReorder={(direction) => openedStep && void goal.reorder(openedStep.stepId, direction)}
+        orderMessage={goal.orderMessage}
         onClose={closeSheet}
+      />
+      <DeleteSheet
+        open={goal.droppingStep.asking !== undefined}
+        question={goal.droppingStep.asking ? dropTaskLine(goal.droppingStep.asking.title, 'Not doing it') : ''}
+        confirmLabel="Not doing it"
+        onDelete={() => void goal.droppingStep.confirm()}
+        onClose={goal.droppingStep.cancel}
       />
       <AddStepSheet
         open={sheet === 'addStep'}

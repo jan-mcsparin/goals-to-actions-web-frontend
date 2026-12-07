@@ -16,7 +16,8 @@ type TaskSheetProps = {
   offer?: SheetOffer
   onTick: () => void
   onSave: (draft: Draft) => void
-  onSwap: (bankTask: Task) => void
+  // None where nothing can be swapped, as on a goal's page.
+  onSwap?: (bankTask: Task) => void
   onDrop: () => void
   onDelete: () => void
   // Opens the goal it came from.
@@ -167,12 +168,12 @@ function TaskForm({ task, offer, onTick, onSave, onSwap, onDrop, onDelete, onOpe
 
       {offer.order && onReorder && <OrderRow place={offer.order} message={orderMessage} onReorder={onReorder} />}
 
-      {swapping ? (
+      {swapping && onSwap ? (
         <SwapList tasks={offer.swap} onPick={onSwap} />
       ) : (
         (offer.swap.length > 0 || offer.drop || offer.canDelete) && (
           <div className="task-sheet-actions">
-            {offer.swap.length > 0 && (
+            {offer.swap.length > 0 && onSwap && (
               <button type="button" className="task-sheet-link" onClick={() => setSwapping(true)}>
                 Swap
               </button>

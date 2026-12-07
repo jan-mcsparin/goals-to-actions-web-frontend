@@ -94,6 +94,14 @@ export function offers(task: Task, { today, weekStatus, swapSources, step }: She
   }
 }
 
+// A step's sheet on its goal's page. Only an active goal's steps are changed or ticked there; a
+// paused, reached or ended goal's step can still be deleted, as before (spec 113).
+export function stepOffer(step: Task, context: SheetContext, goalActive: boolean): SheetOffer {
+  const offer = offers(step, context)
+  if (goalActive) return offer
+  return { ...offer, editable: false, canTick: false, when: null, swap: [], drop: null, order: undefined, note: undefined }
+}
+
 // The status of a step's week, as its goal's page knows it: one waiting or in this week counts as
 // open; one in next week, open once next week is (spec 113).
 export function stepWeekStatus(step: Task, thisWeek: string, nextWeekOpen: boolean): Week['status'] {
