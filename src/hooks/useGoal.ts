@@ -99,13 +99,13 @@ export type UseGoal = {
   // screen leaves the page.
   deletingGoal: UseDelete<string>
   deleted: boolean
-  // These change the goal's status and its tasks, so they wait for the save.
-  pause: () => Promise<void>
+  // These change the goal's status and its tasks, so they wait for the save; each says whether it saved.
+  pause: () => Promise<boolean>
   // From paused, from ended (Go again), or from reached (Reopen).
-  resume: () => Promise<void>
-  end: (outcome: 'reached' | 'ended') => Promise<void>
+  resume: () => Promise<boolean>
+  end: (outcome: 'reached' | 'ended') => Promise<boolean>
   // A slipped deadline moved to a new day from today on: the goal goes whole, then is read again.
-  pushBack: (deadline: string) => Promise<void>
+  pushBack: (deadline: string) => Promise<boolean>
   // A quitting goal's day, through the queue (ADR-010): shown on its day at once; the run
   // is the server's, read again once the queue has sent them.
   answerQuitDay: (day: string, held: boolean) => void
@@ -231,9 +231,10 @@ export function useGoal(goalId: string, from: GoalOrigin, today: string): UseGoa
 
   // Changes several records at once (status, tasks), so it waits for the
   // save and then loads the goal again. A second tap while it's on its way
-  // does nothing.
-  async function saveThenReload(save: () => Promise<unknown>) {
-    if (waiting.current) return
+  // does nothing. Says whether it saved; a failure shows on the page unless
+  // the caller shows it (Edit goal, in its sheet).
+  async function saveThenReload(save: () => Promise<unknown>, failed = () => setMessage(SAVE_FAILED)): Promise<boolean> {
+    if (waiting.current) return false
     waiting.current = true
     ++lastSave.current // a save still on its way shows nothing over this one
     setMessage(undefined)
@@ -241,8 +242,10 @@ export function useGoal(goalId: string, from: GoalOrigin, today: string): UseGoa
     try {
       await save()
       setDetail(await getGoal(goalId))
+      return true
     } catch {
-      setMessage(SAVE_FAILED)
+      failed()
+      return false
     } finally {
       waiting.current = false
     }

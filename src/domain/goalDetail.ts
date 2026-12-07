@@ -16,7 +16,6 @@ export type Header = {
   goalId: string
   label: string
   measurableLine: string
-  type: GoalType
   kindLine: string // "Building", or "Building · Paused"
   aspiration?: { aspirationId: string; name: string }
 }
@@ -398,23 +397,23 @@ function withMilestoneChanged(
   }
 }
 
+// Where a goal's page was opened from, for its back link and its aspiration link.
+export type GoalFrom =
+  | { screen: 'aspirations' }
+  | { screen: 'aspiration'; aspirationId: string }
+  | { screen: 'comingUp' }
+  | { screen: 'today' }
+  | { screen: 'day'; date: string }
+  | { screen: 'week' }
+
 // The aspiration's link under the line, unless back already goes there (#114).
-export function showsAspirationLink(from: Parameters<typeof backLabel>[0], aspiration: AspirationRef): boolean {
+export function showsAspirationLink(from: GoalFrom, aspiration: AspirationRef): boolean {
   return !(from.screen === 'aspiration' && from.aspirationId === aspiration.id)
 }
 
 // Where back goes, named only when sure: the tab, or the aspiration the goal
 // was opened from while it's still the goal's own.
-export function backLabel(
-  from:
-    | { screen: 'aspirations' }
-    | { screen: 'aspiration'; aspirationId: string }
-    | { screen: 'comingUp' }
-    | { screen: 'today' }
-    | { screen: 'day'; date: string }
-    | { screen: 'week' },
-  aspiration: AspirationRef | null | undefined,
-): string | undefined {
+export function backLabel(from: GoalFrom, aspiration: AspirationRef | null | undefined): string | undefined {
   if (from.screen === 'aspirations') return 'Aspirations'
   if (from.screen === 'comingUp') return 'Coming up'
   if (from.screen === 'today') return 'Today'
@@ -501,7 +500,6 @@ function header({ goal, aspiration }: GoalDetail): Header {
     goalId: goal.id,
     label: goal.label,
     measurableLine: goal.measurableLine,
-    type: goal.type,
     kindLine: goal.status === 'paused' ? `${TYPE_LABELS[goal.type]} · Paused` : TYPE_LABELS[goal.type],
     ...(aspiration && { aspiration: { aspirationId: aspiration.id, name: aspiration.name } }),
   }

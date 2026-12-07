@@ -1,27 +1,22 @@
 import { useId, useState } from 'react'
-import type { GoalType } from '../api/types.ts'
-import type { Choice } from '../domain/add.ts'
 import { canSaveEdit, editFields, typeLine, type GoalEditDraft } from '../domain/goalEdit.ts'
+import type { GoalEditSheet } from '../hooks/useGoalEdit.ts'
 import './editForm.css'
 import './sheet.css'
 import { useBackdropClose } from './useBackdropClose.ts'
 import { useModalDialog } from './useModalDialog.ts'
 
-type EditGoalSheetProps = {
+type EditGoalSheetProps = GoalEditSheet & {
   open: boolean
-  type: GoalType
-  initial?: GoalEditDraft
-  aspirations: Choice[]
-  aspirationsMessage?: string
-  deadlineMin: string
-  onSave: (draft: GoalEditDraft) => void
+  // Settles once the save is done or has failed; the sheet closes only on a save.
+  onSave: (draft: GoalEditDraft) => Promise<void>
   onClose: () => void
 }
 
 // Edit goal (#114): everything the person typed, never the type. The
 // fields live inside only while the sheet is open, so each opening starts
-// from the saved goal.
-export function EditGoalSheet({ open, initial, onClose, ...form }: EditGoalSheetProps) {
+// from the saved goal; a failed save keeps them, with its message.
+export function EditGoalSheet({ open, onClose, ...form }: EditGoalSheetProps) {
   const dialog = useModalDialog(open)
   const backdropClose = useBackdropClose(onClose)
   const titleId = useId()
@@ -31,20 +26,20 @@ export function EditGoalSheet({ open, initial, onClose, ...form }: EditGoalSheet
       <header className="sheet-header">
         <h2 id={titleId}>Edit goal</h2>
       </header>
-      {open && initial && <EditGoalForm initial={initial} onCancel={onClose} {...form} />}
+      {open && <EditGoalForm onCancel={onClose} {...form} />}
     </dialog>
   )
 }
 
-type EditGoalFormProps = Omit<EditGoalSheetProps, 'open' | 'onClose' | 'initial'> & {
-  initial: GoalEditDraft
+type EditGoalFormProps = Omit<EditGoalSheetProps, 'open' | 'onClose'> & {
   onCancel: () => void
 }
 
-function EditGoalForm({ type, initial, aspirations, aspirationsMessage, deadlineMin, onSave, onCancel }: EditGoalFormProps) {
+function EditGoalForm({ type, initial, aspirations, aspirationsMessage, deadlineMin, message, onSave, onCancel }: EditGoalFormProps) {
   const [draft, setDraft] = useState(initial)
+  const [saving, setSaving] = useState(false)
   const fields = editFields(type)
-  const canSave = canSaveEdit(draft)
+  const canSave = canSaveEdit(draft) && !saving
   const ids = { label: useId(), line: useId(), aspiration: useId(), note: useId(), baseline: useId(), deadline: useId() }
 
   function change(changes: Partial<GoalEditDraft>) {
@@ -56,7 +51,9 @@ function EditGoalForm({ type, initial, aspirations, aspirationsMessage, deadline
       className="edit-form"
       onSubmit={(event) => {
         event.preventDefault()
-        if (canSave) onSave(draft)
+        if (!canSave) return
+        setSaving(true)
+        void onSave(draft).finally(() => setSaving(false))
       }}
     >
       <label htmlFor={ids.label}>Goal</label>
@@ -108,6 +105,12 @@ function EditGoalForm({ type, initial, aspirations, aspirationsMessage, deadline
       />
 
       <p className="edit-form-note">{typeLine(type)}</p>
+
+      {message && (
+        <p className="edit-form-note" role="status">
+          {message}
+        </p>
+      )}
 
       <div className="edit-form-actions">
         <button type="button" className="edit-form-cancel" onClick={onCancel}>

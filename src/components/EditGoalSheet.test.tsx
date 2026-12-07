@@ -18,7 +18,7 @@ const CHOICES = [
 ]
 
 function renderSheet(type: 'building' | 'oneOff' = 'building', initial = DRAFT) {
-  const onSave = vi.fn()
+  const onSave = vi.fn(async () => {})
   const onClose = vi.fn()
   render(
     <EditGoalSheet

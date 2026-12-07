@@ -97,7 +97,7 @@ export function GoalDetail({ goalId, from, today, onBack, onOpenAspiration, onNo
   }
 
   function openEdit() {
-    goal.loadEditChoices()
+    goal.openEditGoal()
     setSheet('edit')
   }
 
@@ -132,7 +132,7 @@ export function GoalDetail({ goalId, from, today, onBack, onOpenAspiration, onNo
           {page && (
             <span className="goal-kind-edit">
               <span className="goal-kind">{page.header.kindLine}</span>
-              <button type="button" className="goal-action" onClick={openEdit}>
+              <button type="button" className="goal-action" aria-label="Edit goal" onClick={openEdit}>
                 Edit
               </button>
             </span>
@@ -304,17 +304,12 @@ export function GoalDetail({ goalId, from, today, onBack, onOpenAspiration, onNo
         }}
         onClose={closeSheet}
       />
-      {page && (
+      {goal.editGoal && (
         <EditGoalSheet
           open={sheet === 'edit'}
-          type={page.header.type}
-          initial={goal.editDraft}
-          aspirations={goal.editChoices}
-          aspirationsMessage={goal.editChoicesMessage}
-          deadlineMin={goal.editDeadlineMin ?? ''}
-          onSave={(draft) => {
-            closeSheet()
-            void goal.edit(draft)
+          {...goal.editGoal}
+          onSave={async (draft) => {
+            if (await goal.saveGoalEdit(draft)) closeSheet()
           }}
           onClose={closeSheet}
         />

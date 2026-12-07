@@ -138,7 +138,6 @@ describe('goalPage header', () => {
       goalId: 'strong',
       label: 'Be strong',
       measurableLine: 'Bench 175, squat 350, deadlift 400',
-      type: 'building',
       kindLine: 'Building',
       aspiration: { aspirationId: 'fit', name: 'Be fit' },
     })
