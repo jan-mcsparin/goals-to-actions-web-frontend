@@ -7,4 +7,4 @@
 - [x] Checkpoint: tests, lint, build by a Sonnet agent
 - [x] 5. Docs (parent repo; spec deleted)
 - [x] Review (fixes before the check)
-- [ ] 6. The check at 390 px, then the PRs
+- [x] 6. The check at 390 px, then the PRs
