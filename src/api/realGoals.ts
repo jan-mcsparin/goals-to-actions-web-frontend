@@ -37,19 +37,32 @@ export async function setWeeklyTarget(goalId: string, target: WeeklyTargetInput)
   return request('PUT', `/goals/${goalId}/weekly-target`, target)
 }
 
+// At the id the sheet made when it opened, so a Save tried again repeats the same add.
 export async function addMilestone(
   goalId: string,
+  milestoneId: string,
   milestone: { measurableLine: string; targetDate?: string },
 ): Promise<GoalDetail> {
-  return request('PUT', `/milestones/${newDeviceId()}`, {
+  return request('PUT', `/milestones/${milestoneId}`, {
     goalId,
     measurableLine: milestone.measurableLine,
     targetDate: milestone.targetDate ?? null,
   })
 }
 
+// A plain edit: the status stays and no other milestone moves (API #73).
 export async function updateMilestone(milestoneId: string, edit: MilestoneEdit): Promise<GoalDetail> {
   return request('PATCH', `/milestones/${milestoneId}`, edit)
+}
+
+// Move the date and Adjust the milestone, after a not yet: upcoming again, later dates pushed out.
+export async function adjustMilestone(milestoneId: string, edit: MilestoneEdit): Promise<GoalDetail> {
+  return request('POST', `/milestones/${milestoneId}/adjust`, edit)
+}
+
+// Every milestone of the goal, in order; only undated upcoming ones may move.
+export async function reorderMilestones(goalId: string, ids: string[]): Promise<GoalDetail> {
+  return request('POST', `/goals/${goalId}/milestones/reorder`, { ids })
 }
 
 export async function keepMilestone(milestoneId: string): Promise<GoalDetail> {

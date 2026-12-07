@@ -5,6 +5,7 @@
 import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react'
 import {
   addMilestone as saveMilestone,
+  adjustMilestone,
   checkIn as saveCheckIn,
   deleteGoal,
   deleteMilestone,
@@ -18,7 +19,6 @@ import {
   resumeGoal,
   setWeeklyTarget,
   updateGoal,
-  updateMilestone,
 } from '../api/client.ts'
 import { newDeviceId } from '../api/ids.ts'
 import { enqueue, onEmptied } from '../api/queue.ts'
@@ -224,7 +224,7 @@ export function useGoal(goalId: string, from: GoalOrigin, today: string): UseGoa
     const pendingId = `pending-${++pendingCount.current}`
     saveOptimistically(
       (before) => withMilestone(before, pendingId, milestone),
-      () => saveMilestone(goalId, milestone),
+      () => saveMilestone(goalId, newDeviceId(), milestone),
       showPage,
     )
   }
@@ -264,7 +264,7 @@ export function useGoal(goalId: string, from: GoalOrigin, today: string): UseGoa
   }
 
   // Keep the date sends nothing but the milestone; Move and Adjust send its
-  // line and date whole, each as it was unless changed.
+  // line and date whole, each as it was unless changed, as the follow-up (API #73).
   function reopen(milestoneId: string, changes: ReopenChanges) {
     const milestone = detail?.milestones.find((row) => row.id === milestoneId)
     if (!milestone) return
@@ -274,7 +274,7 @@ export function useGoal(goalId: string, from: GoalOrigin, today: string): UseGoa
       (before) => withReopened(before, milestoneId, changes),
       () =>
         edited
-          ? updateMilestone(milestoneId, {
+          ? adjustMilestone(milestoneId, {
               measurableLine: changes.measurableLine ?? milestone.measurableLine,
               targetDate: changes.targetDate ?? milestone.targetDate,
             })

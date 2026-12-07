@@ -51,6 +51,8 @@ import {
   updateTask,
   updateGoal,
   updateMilestone,
+  adjustMilestone,
+  reorderMilestones,
 } from './client.ts'
 import type { StoredTask, StoredWeeklyTarget } from './mockData.ts'
 import { resetStore, store } from './mockStore.ts'
@@ -1135,12 +1137,13 @@ describe('setWeeklyTarget', () => {
 })
 
 describe('addMilestone', () => {
-  it('adds an upcoming milestone after the goal’s last one, and returns the page', async () => {
-    const page = await addMilestone('goal-strong', { measurableLine: ' Bench 172 ', targetDate: '2027-02-01' })
+  const ids = (milestones: { id: string }[]) => milestones.map((milestone) => milestone.id)
 
-    const added = page.milestones.at(-1)!
-    expect(added).toEqual({
-      id: added.id,
+  it('adds an upcoming milestone at the id given, after the goal’s last dated one, and returns the page', async () => {
+    const page = await addMilestone('goal-strong', 'ms-new', { measurableLine: ' Bench 172 ', targetDate: '2027-02-01' })
+
+    expect(page.milestones.at(-1)).toEqual({
+      id: 'ms-new',
       position: 6,
       measurableLine: 'Bench 172',
       status: 'upcoming',
@@ -1151,25 +1154,39 @@ describe('addMilestone', () => {
     expect(await getGoal('goal-strong')).toEqual(page)
   })
 
-  it('adds one with no date, and a goal’s first, each with its own id', async () => {
-    const first = (await addMilestone('goal-cook', { measurableLine: 'Cook 3 nights a week' })).milestones
-    const second = (await addMilestone('goal-cook', { measurableLine: 'Cook 4 nights a week' })).milestones
+  it('puts a dated one before the first later dated upcoming one, never before a not-yet one (API #73)', async () => {
+    const before = await addMilestone('goal-strong', 'ms-early', { measurableLine: 'Bench 140', targetDate: '2026-10-06' })
+    const between = await addMilestone('goal-strong', 'ms-mid', { measurableLine: 'Bench 158', targetDate: '2026-11-20' })
 
-    expect(first).toHaveLength(1)
-    expect(first[0].targetDate).toBeNull()
-    expect(second[1].id).not.toBe(second[0].id)
+    expect(ids(before.milestones)).toEqual(['ms-strong-1', 'ms-strong-2', 'ms-early', 'ms-strong-3', 'ms-strong-4', 'ms-strong-5'])
+    expect(ids(between.milestones)).toEqual(['ms-strong-1', 'ms-strong-2', 'ms-early', 'ms-mid', 'ms-strong-3', 'ms-strong-4', 'ms-strong-5'])
+  })
+
+  it('adds one with no date last, and a goal’s first', async () => {
+    const first = (await addMilestone('goal-cook', 'ms-cook-1', { measurableLine: 'Cook 3 nights a week' })).milestones
+    const strong = (await addMilestone('goal-strong', 'ms-undated', { measurableLine: 'Bench 180' })).milestones
+
+    expect(first).toEqual([expect.objectContaining({ id: 'ms-cook-1', targetDate: null })])
+    expect(strong.at(-1)?.id).toBe('ms-undated')
+  })
+
+  it('returns the page as it is when the same id comes again, as the API does', async () => {
+    const first = await addMilestone('goal-strong', 'ms-new', { measurableLine: 'Bench 172' })
+
+    await expect(addMilestone('goal-strong', 'ms-new', { measurableLine: 'Other' })).resolves.toEqual(first)
+    await expect(addMilestone('goal-cook', 'ms-new', { measurableLine: 'Other' })).rejects.toThrow(RefusedError)
   })
 
   it('rejects a blank line, a date before the start or past the deadline, a reached goal and an unknown one', async () => {
     const deadline = store.goals.find((goal) => goal.id === 'goal-garage')!.deadline!
 
-    await expect(addMilestone('goal-strong', { measurableLine: '  ' })).rejects.toThrow()
-    await expect(addMilestone('goal-strong', { measurableLine: 'Bench 140', targetDate: '2026-10-04' })).rejects.toThrow()
-    await expect(addMilestone('goal-strong', { measurableLine: 'Bench 146', targetDate: '2026-10-05' })).resolves.toBeDefined()
-    await expect(addMilestone('goal-garage', { measurableLine: 'Paint', targetDate: '2027-06-01' })).rejects.toThrow()
-    await expect(addMilestone('goal-garage', { measurableLine: 'Paint', targetDate: deadline })).resolves.toBeDefined()
-    await expect(addMilestone('goal-5k', { measurableLine: 'Run 6k' })).rejects.toThrow()
-    await expect(addMilestone('goal-nope', { measurableLine: 'Run 6k' })).rejects.toThrow(NotFoundError)
+    await expect(addMilestone('goal-strong', 'm1', { measurableLine: '  ' })).rejects.toThrow()
+    await expect(addMilestone('goal-strong', 'm2', { measurableLine: 'Bench 140', targetDate: '2026-10-04' })).rejects.toThrow()
+    await expect(addMilestone('goal-strong', 'm3', { measurableLine: 'Bench 146', targetDate: '2026-10-05' })).resolves.toBeDefined()
+    await expect(addMilestone('goal-garage', 'm4', { measurableLine: 'Paint', targetDate: '2027-06-01' })).rejects.toThrow()
+    await expect(addMilestone('goal-garage', 'm5', { measurableLine: 'Paint', targetDate: deadline })).resolves.toBeDefined()
+    await expect(addMilestone('goal-5k', 'm6', { measurableLine: 'Run 6k' })).rejects.toThrow()
+    await expect(addMilestone('goal-nope', 'm7', { measurableLine: 'Run 6k' })).rejects.toThrow(NotFoundError)
   })
 })
 
@@ -1324,12 +1341,14 @@ describe('updateGoal', () => {
   })
 })
 
-describe('updateMilestone and keepMilestone', () => {
+describe('updateMilestone, adjustMilestone, keepMilestone and reorderMilestones', () => {
   function datesOf(milestones: { targetDate: string | null }[]) {
     return milestones.map((milestone) => milestone.targetDate)
   }
 
   const NOT_YET_LINE = 'Bench 155, squat 300, deadlift 345'
+  const STRONG = ['ms-strong-1', 'ms-strong-2', 'ms-strong-3', 'ms-strong-4', 'ms-strong-5']
+  const ids = (milestones: { id: string }[]) => milestones.map((milestone) => milestone.id)
 
   it('keeps the date: back to upcoming, still Next, nothing else moves', async () => {
     const { milestones } = await keepMilestone('ms-strong-2')
@@ -1351,14 +1370,14 @@ describe('updateMilestone and keepMilestone', () => {
   it('leaves the check-in history alone, whichever way it goes', async () => {
     const history = structuredClone(store.checkIns)
 
-    const page = await updateMilestone('ms-strong-2', { measurableLine: NOT_YET_LINE, targetDate: '2026-11-27' })
+    const page = await adjustMilestone('ms-strong-2', { measurableLine: NOT_YET_LINE, targetDate: '2026-11-27' })
 
     expect(store.checkIns).toEqual(history)
     expect(page.latest).toEqual({ result: 'Bench 152, squat 300, deadlift 340', checkedInOn: '2026-11-06' })
   })
 
   it('moves a not-yet date three weeks later, back to upcoming, and pushes the next one by three weeks', async () => {
-    const { milestones } = await updateMilestone('ms-strong-2', { measurableLine: NOT_YET_LINE, targetDate: '2026-11-27' })
+    const { milestones } = await adjustMilestone('ms-strong-2', { measurableLine: NOT_YET_LINE, targetDate: '2026-11-27' })
 
     expect(datesOf(milestones)).toEqual(['2026-11-02', '2026-11-27', '2026-12-21', null, null])
     expect(milestones[1].status).toBe('upcoming')
@@ -1368,32 +1387,82 @@ describe('updateMilestone and keepMilestone', () => {
   it('pushes nothing past the deadline', async () => {
     store.goals.find((goal) => goal.id === 'goal-strong')!.deadline = '2026-12-10'
 
-    const { milestones } = await updateMilestone('ms-strong-2', { measurableLine: NOT_YET_LINE, targetDate: '2026-11-27' })
+    const { milestones } = await adjustMilestone('ms-strong-2', { measurableLine: NOT_YET_LINE, targetDate: '2026-11-27' })
 
     expect(datesOf(milestones)).toEqual(['2026-11-02', '2026-11-27', '2026-12-10', null, null])
   })
 
   it('adjusts the line, trimmed, and takes the date as sent', async () => {
-    const { milestones } = await updateMilestone('ms-strong-2', { measurableLine: ' Bench 153, squat 300, deadlift 340 ', targetDate: null })
+    const { milestones } = await adjustMilestone('ms-strong-2', { measurableLine: ' Bench 153, squat 300, deadlift 340 ', targetDate: null })
 
     expect(milestones[1]).toMatchObject({ measurableLine: 'Bench 153, squat 300, deadlift 340', status: 'upcoming', targetDate: null })
   })
 
-  it('keeps a hit milestone hit when it is edited', async () => {
-    const { milestones } = await updateMilestone('ms-strong-1', { measurableLine: 'Bench 150', targetDate: '2026-11-02' })
+  it('adjusting a hit milestone is refused; an upcoming one stays where it is', async () => {
+    await expect(adjustMilestone('ms-strong-1', { measurableLine: 'Bench 150', targetDate: '2026-11-02' })).rejects.toThrow(RefusedError)
 
-    expect(milestones[0]).toMatchObject({ measurableLine: 'Bench 150', status: 'hit', result: 'Bench 150, squat 290, deadlift 330' })
+    const { milestones } = await adjustMilestone('ms-strong-4', { measurableLine: 'Bench 165', targetDate: '2026-11-20' })
+    expect(ids(milestones)).toEqual(STRONG)
+  })
+
+  // A plain edit (API #73): the status stays and no other milestone moves.
+  it('edits a hit milestone in place, still hit', async () => {
+    const { milestones } = await updateMilestone('ms-strong-1', { measurableLine: 'Bench 150', targetDate: '2026-11-20' })
+
+    expect(milestones[0]).toMatchObject({ id: 'ms-strong-1', measurableLine: 'Bench 150', status: 'hit', targetDate: '2026-11-20', result: 'Bench 150, squat 290, deadlift 330' })
+  })
+
+  it('edits a not-yet milestone without making it upcoming or pushing the next one', async () => {
+    const { milestones } = await updateMilestone('ms-strong-2', { measurableLine: NOT_YET_LINE, targetDate: '2026-11-27' })
+
+    expect(milestones[1]).toMatchObject({ id: 'ms-strong-2', status: 'notYet', targetDate: '2026-11-27' })
+    expect(datesOf(milestones)).toEqual(['2026-11-02', '2026-11-27', '2026-11-30', null, null])
+  })
+
+  it('puts an upcoming milestone in by its new date, and nothing else moves', async () => {
+    const dated = await updateMilestone('ms-strong-4', { measurableLine: 'Bench 165', targetDate: '2026-11-20' })
+    const renamed = await updateMilestone('ms-strong-4', { measurableLine: 'Bench 166', targetDate: '2026-11-20' })
+    const cleared = await updateMilestone('ms-strong-4', { measurableLine: 'Bench 166', targetDate: null })
+
+    const moved = ['ms-strong-1', 'ms-strong-2', 'ms-strong-4', 'ms-strong-3', 'ms-strong-5']
+    expect(ids(dated.milestones)).toEqual(moved)
+    expect(ids(renamed.milestones)).toEqual(moved)
+    expect(ids(cleared.milestones)).toEqual(moved)
+  })
+
+  it('reorders when only an undated upcoming milestone moves among the upcoming ones', async () => {
+    const order = ['ms-strong-1', 'ms-strong-2', 'ms-strong-5', 'ms-strong-3', 'ms-strong-4']
+
+    expect(ids((await reorderMilestones('goal-strong', order)).milestones)).toEqual(order)
+    expect(ids((await reorderMilestones('goal-strong', order)).milestones)).toEqual(order)
   })
 
   it('rejects a blank line, a date outside the goal, an unknown one and an ended goal', async () => {
-    await expect(updateMilestone('ms-strong-2', { measurableLine: '  ', targetDate: null })).rejects.toThrow()
-    await expect(updateMilestone('ms-strong-2', { measurableLine: NOT_YET_LINE, targetDate: '2026-10-01' })).rejects.toThrow()
-    await expect(updateMilestone('ms-nope', { measurableLine: NOT_YET_LINE, targetDate: null })).rejects.toThrow(NotFoundError)
+    for (const edit of [updateMilestone, adjustMilestone]) {
+      await expect(edit('ms-strong-2', { measurableLine: '  ', targetDate: null })).rejects.toThrow()
+      await expect(edit('ms-strong-2', { measurableLine: NOT_YET_LINE, targetDate: '2026-10-01' })).rejects.toThrow()
+      await expect(edit('ms-nope', { measurableLine: NOT_YET_LINE, targetDate: null })).rejects.toThrow(NotFoundError)
+    }
     expect(store.milestones.find((milestone) => milestone.id === 'ms-strong-2')!.status).toBe('notYet')
 
     store.goals.find((goal) => goal.id === 'goal-strong')!.status = 'ended'
     await expect(keepMilestone('ms-strong-2')).rejects.toThrow()
     await expect(updateMilestone('ms-strong-2', { measurableLine: NOT_YET_LINE, targetDate: null })).rejects.toThrow()
+    await expect(adjustMilestone('ms-strong-2', { measurableLine: NOT_YET_LINE, targetDate: null })).rejects.toThrow()
+  })
+
+  it('refuses any other order, as the API does, and changes nothing', async () => {
+    await updateMilestone('ms-strong-4', { measurableLine: 'Bench 165', targetDate: '2026-11-20' })
+    const current = ['ms-strong-1', 'ms-strong-2', 'ms-strong-4', 'ms-strong-3', 'ms-strong-5']
+    const refused = [
+      ['ms-strong-1', 'ms-strong-2', 'ms-strong-3', 'ms-strong-4', 'ms-strong-5'], // two dated ones swapped
+      ['ms-strong-1', 'ms-strong-5', 'ms-strong-2', 'ms-strong-4', 'ms-strong-3'], // before the not-yet one
+      ['ms-strong-1', 'ms-strong-2', 'ms-strong-4', 'ms-strong-3'], // one missing
+      [...current, 'ms-strong-5'], // one twice
+    ]
+    for (const order of refused) await expect(reorderMilestones('goal-strong', order)).rejects.toThrow(RefusedError)
+    expect(ids((await getGoal('goal-strong')).milestones)).toEqual(current)
+    await expect(reorderMilestones('goal-nope', [])).rejects.toThrow(NotFoundError)
   })
 })
 
@@ -2269,8 +2338,10 @@ describe('the mock or real switch', () => {
     await client.getGoal('g1')
     await client.createGoal({ label: 'Be strong', measurableLine: 'Bench 175', type: 'building' })
     await client.setWeeklyTarget('g1', countOf(3, 'lifting sessions'))
-    await client.addMilestone('g1', { measurableLine: 'Bench 172' })
+    await client.addMilestone('g1', 'm1', { measurableLine: 'Bench 172' })
     await client.updateMilestone('m1', { measurableLine: 'Bench 172', targetDate: null })
+    await client.adjustMilestone('m1', { measurableLine: 'Bench 172', targetDate: null })
+    await client.reorderMilestones('g1', ['m1'])
     await client.keepMilestone('m1')
     await client.checkIn('g1', null, 'hit')
     for (const change of [client.pauseGoal, client.resumeGoal, client.endGoal, client.markGoalReached, client.reopenGoal, client.goAgain]) {
@@ -2282,7 +2353,7 @@ describe('the mock or real switch', () => {
 
     // The four reads behind each aspiration screen go out together, in any order; the Add
     // sheet's choices read two of them.
-    expect(paths()).toHaveLength(25)
+    expect(paths()).toHaveLength(27)
     expect(paths()).toEqual(
       expect.arrayContaining([
         'GET /api/aspirations',
@@ -2291,8 +2362,10 @@ describe('the mock or real switch', () => {
         'GET /api/goals/g1',
         'PUT /api/goals/{id}',
         'PUT /api/goals/g1/weekly-target',
-        'PUT /api/milestones/{id}',
+        'PUT /api/milestones/m1',
         'PATCH /api/milestones/m1',
+        'POST /api/milestones/m1/adjust',
+        'POST /api/goals/g1/milestones/reorder',
         'POST /api/milestones/m1/keep',
         'PUT /api/check-ins/{id}',
         'POST /api/goals/g1/pause',

@@ -14,7 +14,7 @@ import {
   resumeGoal,
   setWeeklyTarget,
   updateGoal,
-  updateMilestone,
+  adjustMilestone,
 } from '../api/client.ts'
 import { resetStore, store } from '../api/mockStore.ts'
 import { flush, queued, resetQueue } from '../api/queue.ts'
@@ -33,7 +33,7 @@ vi.mock('../api/client.ts', async (importOriginal) => {
     addMilestone: vi.fn(actual.addMilestone),
     checkIn: vi.fn(actual.checkIn),
     keepMilestone: vi.fn(actual.keepMilestone),
-    updateMilestone: vi.fn(actual.updateMilestone),
+    adjustMilestone: vi.fn(actual.adjustMilestone),
     pauseGoal: vi.fn(actual.pauseGoal),
     resumeGoal: vi.fn(actual.resumeGoal),
     reopenGoal: vi.fn(actual.reopenGoal),
@@ -241,7 +241,7 @@ describe('useGoal, saving', () => {
     act(() => result.current.addMilestone({ measurableLine: 'Bench 172', targetDate: '' }))
 
     expect(result.current.page?.timeline?.count).toBe('1 of 7 hit')
-    await waitFor(() => expect(addMilestone).toHaveBeenCalledWith('goal-strong', { measurableLine: 'Bench 172' }))
+    await waitFor(() => expect(addMilestone).toHaveBeenCalledWith('goal-strong', expect.any(String), { measurableLine: 'Bench 172' }))
     await waitFor(() => {
       const last = result.current.page?.timeline?.rows.at(-2)
       expect(last).toMatchObject({ kind: 'milestone', measurableLine: 'Bench 172' })
@@ -269,8 +269,8 @@ describe('useGoal, saving', () => {
     const actual = await vi.importActual<typeof import('../api/client.ts')>('../api/client.ts')
     let finishMilestone: () => void = () => {}
     vi.mocked(addMilestone).mockImplementationOnce(
-      (goalId, milestone) =>
-        new Promise<void>((resolve) => (finishMilestone = resolve)).then(() => actual.addMilestone(goalId, milestone)),
+      (goalId, milestoneId, milestone) =>
+        new Promise<void>((resolve) => (finishMilestone = resolve)).then(() => actual.addMilestone(goalId, milestoneId, milestone)),
     )
     vi.mocked(setWeeklyTarget).mockRejectedValueOnce(new Error('offline'))
     const { result } = await loaded()
@@ -323,7 +323,7 @@ describe('useGoal, checking in', () => {
       when: 'Wk 12 · Dec 21',
     })
     await waitFor(() =>
-      expect(updateMilestone).toHaveBeenCalledWith('ms-strong-2', { measurableLine: 'Bench 155, squat 300, deadlift 345', targetDate: '2026-11-27' }),
+      expect(adjustMilestone).toHaveBeenCalledWith('ms-strong-2', { measurableLine: 'Bench 155, squat 300, deadlift 345', targetDate: '2026-11-27' }),
     )
   })
 
@@ -335,7 +335,7 @@ describe('useGoal, checking in', () => {
 
     act(() => result.current.reopen('ms-strong-3', { measurableLine: 'Bench 158' }))
     await waitFor(() =>
-      expect(updateMilestone).toHaveBeenCalledWith('ms-strong-3', { measurableLine: 'Bench 158', targetDate: '2026-11-30' }),
+      expect(adjustMilestone).toHaveBeenCalledWith('ms-strong-3', { measurableLine: 'Bench 158', targetDate: '2026-11-30' }),
     )
   })
 

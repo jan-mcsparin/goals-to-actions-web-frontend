@@ -23,6 +23,8 @@ import {
   setWeeklyTarget,
   updateGoal,
   updateMilestone,
+  adjustMilestone,
+  reorderMilestones,
 } from './realGoals.ts'
 
 const UUID_V4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/
@@ -96,12 +98,9 @@ describe('writes', () => {
     expect(sent()).toEqual({ url: '/api/goals/g1/weekly-target', method: 'PUT', body: target })
   })
 
-  it('adds a milestone at an id made on the device, with no date as null, returning the page', async () => {
-    expect(await addMilestone('g1', { measurableLine: 'Bench 172' })).toEqual(ANSWER)
-    const { url, method, body } = sent()
-    expect(method).toBe('PUT')
-    expect(String(url).replace('/api/milestones/', '')).toMatch(UUID_V4)
-    expect(body).toEqual({ goalId: 'g1', measurableLine: 'Bench 172', targetDate: null })
+  it('adds a milestone at the id it is given, with no date as null, returning the page', async () => {
+    expect(await addMilestone('g1', 'm9', { measurableLine: 'Bench 172' })).toEqual(ANSWER)
+    expect(sent()).toEqual({ url: '/api/milestones/m9', method: 'PUT', body: { goalId: 'g1', measurableLine: 'Bench 172', targetDate: null } })
   })
 
   it('edits a goal whole', async () => {
@@ -118,13 +117,18 @@ describe('writes', () => {
     expect(sent()).toEqual({ url: '/api/goals/g1/steps/reorder', method: 'POST', body: { ids: ['s2', 's1'] } })
   })
 
-  it('edits a milestone whole, and keeps one with no body', async () => {
-    await updateMilestone('m1', { measurableLine: 'Bench 153', targetDate: '2026-11-27' })
+  it('edits a milestone whole, adjusts one after a not yet, keeps one with no body, and reorders them', async () => {
+    const edit = { measurableLine: 'Bench 153', targetDate: '2026-11-27' }
+    await updateMilestone('m1', edit)
+    await adjustMilestone('m1', edit)
     await keepMilestone('m1')
+    await reorderMilestones('g1', ['m2', 'm1'])
 
-    expect([sent(0), sent(1)]).toEqual([
-      { url: '/api/milestones/m1', method: 'PATCH', body: { measurableLine: 'Bench 153', targetDate: '2026-11-27' } },
+    expect([sent(0), sent(1), sent(2), sent(3)]).toEqual([
+      { url: '/api/milestones/m1', method: 'PATCH', body: edit },
+      { url: '/api/milestones/m1/adjust', method: 'POST', body: edit },
       { url: '/api/milestones/m1/keep', method: 'POST', body: undefined },
+      { url: '/api/goals/g1/milestones/reorder', method: 'POST', body: { ids: ['m2', 'm1'] } },
     ])
   })
 
