@@ -1,6 +1,6 @@
 # Spec: The milestone sheet: edit, order and add milestones
 
-Status: draft 2026-12-07; decisions 1 to 7 settled by Jan as recommended; planned once API #73 is merged. Issue: [#115](https://github.com/jan-mcsparin/goals-to-actions-web-frontend/issues/115). From the [design review round 1 brief](../../docs/briefs/design-review-round-1.md), part B; screens `b1`, `b3-milestone-sheet-next`, `b3-milestone-sheet-dated`, `b4-milestone-sheet-undated`, `b5-timeline-after-adding` in `docs/screens/round-1/`. Needs API [#73](https://github.com/jan-mcsparin/goals-to-actions-api/issues/73) (milestone order, open); what it owes this spec is under "Needs from API #73".
+Status: planned 2026-12-07 (`../tasks/plan.md`); decisions 1 to 7 settled by Jan as recommended. Issue: [#115](https://github.com/jan-mcsparin/goals-to-actions-web-frontend/issues/115). From the [design review round 1 brief](../../docs/briefs/design-review-round-1.md), part B; screens `b1`, `b3-milestone-sheet-next`, `b3-milestone-sheet-dated`, `b4-milestone-sheet-undated`, `b5-timeline-after-adding` in `docs/screens/round-1/`. Builds on API [#73](https://github.com/jan-mcsparin/goals-to-actions-api/issues/73) (milestone order, merged 2026-12-07; API spec [`milestone-order`](../../api/specs/milestone-order.md)); what it gives this spec is under "What API #73 gives".
 
 ## Objective
 
@@ -23,20 +23,19 @@ Today a milestone can only be checked in (when it's Next) or deleted: its sheet 
 7. **Save waits for the server,** adding included, then reads the goal again (`saveThenReload`, as Edit goal does, #114): the sheet closes once it's saved. Only the server knows the new order, and Save may be two calls. A failed save keeps the sheet open with what was typed and "Couldn't save that. Try again."; the page shows the server's record, so a half-done save (added but not moved) shows as it is. Today's add, shown at once (`saveOptimistically`), goes. Every milestone write needs a connection, as now: none is queued.
 8. **Gone:** `AddMilestoneSheet` (its form becomes the sheet's); the title-only `MilestoneSheet` becomes the form.
 
-## Needs from API #73
+## What API #73 gives
 
-#73's criteria stay its spec (decision 4). What the front end relies on:
+Merged 2026-12-07; the API's rules are in its spec [`milestone-order`](../../api/specs/milestone-order.md). What the front end relies on:
 
-- **Order.** The goal's page returns milestones in timeline order: dated by date, undated at their stored position among them. A date change re-sorts that milestone and moves no other. Next is the first milestone not hit. The front end shows the order as sent and never works it out; the mock imitates whatever #73 settles.
-- **Two cases #73 settles** (its call; the front end follows):
-  - what an undated milestone's position means when a dated one is added, moved or deleted around it. Recommended: it stays after the milestone that was before it, so nothing the person placed moves on its own;
-  - whether a hit milestone re-sorts when its date is edited (decision 5). Recommended: it doesn't, so a hit one never lands after an upcoming or not-yet one and the timeline's history stays put (decision 2). Its date still changes. If #73 decides otherwise, decision 5 is changed to match.
-- **A plain edit** (`PATCH /api/milestones/{id}`, line and date): status unchanged, nothing pushed.
-- **The not-yet follow-up** (Move the date, Adjust the milestone): back to upcoming and pushes later dated ones out, as today's `PATCH` does. It needs its own call, separate from the plain edit; #73 names it (`POST /api/milestones/{id}/adjust` with the line and date is the suggestion). Keep the date stays `POST …/keep`.
-- **Reorder** (`POST /api/goals/{id}/milestones/reorder`, every id in order): accepted when the only change is undated, upcoming milestones moving among the upcoming ones; anything else is a 409.
-- **Add** (`PUT /api/milestones/{id}`): a dated one sorts in; an undated one goes last among the milestones.
+- **Order.** The goal's page returns milestones in timeline order: hit and not-yet ones first, then the upcoming ones, where a dated one is placed by its date when it's added or its date changes and an undated one sits where it was put. Nothing else moves on its own. The front end shows the order as sent and never works it out; the mock imitates it.
+- **The two cases, settled as recommended:** a dated milestone goes just before the first later dated upcoming one, so an undated one stays after the one it was placed after; a hit milestone doesn't re-sort when its date is edited (decision 5 stands).
+- **A plain edit:** `updateMilestone` (`PATCH /api/milestones/{id}`, line and date): status unchanged, nothing pushed; an upcoming one whose date changed sorts into place.
+- **The not-yet follow-up:** `adjustMilestone` (`POST /api/milestones/{id}/adjust`, line and date, sent whole): back to upcoming, later dated ones pushed out up to the deadline, and the milestone stays where it is. Keep the date stays `keepMilestone`. Until this ships, the card's Move and Adjust send the plain edit, so the card stays until Keep: this closes that gap.
+- **Reorder:** `reorderMilestones` (`POST /api/goals/{id}/milestones/reorder`, every id in order): only undated upcoming milestones may move, among the upcoming ones; anything else is a 409 ("Only a milestone with no date can be moved.").
+- **Add:** `addMilestone` (`PUT /api/milestones/{id}`): a dated one sorts in (never before a hit or not-yet one); an undated one goes last. The same id sent again returns the page as it is.
+- **Dates can sit out of order** in one case (API decision 3): an upcoming milestone dated before a not-yet one stays after it, and still does once that one is kept. The timeline shows the order as sent.
 
-`openapi.json` is regenerated here when #73 merges; the mock is changed to answer the same way.
+`flows.md` flow 6 and `data-model.md` (milestones' position) were updated with #73; this spec adds the sheet to them.
 
 ## Not in this
 
@@ -51,10 +50,10 @@ Today a milestone can only be checked in (when it's Next) or deleted: its sheet 
 - `src/domain/goalDetail.ts` (or a new `domain/milestoneSheet.ts` if it grows): the sheet's offer (Check in, Order, read-only), "Milestone 2 of 6", "3rd of 6", which of ↑ ↓ are on, the order after a move, the date note; "Not yet · Next" on the row. No optimistic edit: the order comes from the server (item 7), so `withMilestone` goes.
 - `src/components/MilestoneSheet.tsx`: rewritten as the form, for a new milestone or an existing one. `AddMilestoneSheet.tsx` removed.
 - `src/hooks/useGoal.ts`: `editMilestone(id, draft, order?)`, `addMilestone(draft, order?)` with the id made when the sheet opens, both through `saveThenReload`; the not-yet card's Move and Adjust on the follow-up call.
-- `src/api/client.ts`, `realGoals.ts`: `addMilestone` taking the id from its caller, `updateMilestone` (plain), the follow-up call, `reorderMilestones`; the mock keeps date order and stored positions, and refuses a reorder the API would.
+- `src/api/client.ts`, `realGoals.ts`: `addMilestone` taking the id from its caller, `updateMilestone` (plain), `adjustMilestone`, `reorderMilestones`; the mock keeps the API's order and refuses a reorder the API would.
 - `src/screens/GoalDetail.tsx`: one sheet for tap and + Add milestone.
 - Tests: `domain/goalDetail.test.ts`, `components/MilestoneSheet.test.tsx`, `screens/GoalDetail.test.tsx`, the mock client's tests.
-- Docs: `docs/screens/README.md` (the milestone row's sheet, + Add milestone), `docs/flows.md` flow 6 (order, editing, not yet), `docs/checks/03-milestones.md`, `docs/data-model.md` (milestones: positions are for undated ones, and what a delete moves) unless #73's PR updates it first, the brief's status line, `specs/README.md`.
+- Docs: `docs/screens/README.md` (the milestone row's sheet, + Add milestone), `docs/flows.md` flow 6 (order, editing, not yet), `docs/checks/03-milestones.md`, the brief's status line, `specs/README.md`.
 
 **Out:** the API (#73).
 
@@ -65,7 +64,7 @@ Settled by Jan, 2026-12-07, as recommended (5 to 7 were open questions).
 1. **Order ↑ ↓ apply on Save,** not at once as a step's do (spec 113). The new-milestone sheet needs Order before anything is saved, and milestone writes aren't queued anyway, so one rule covers both: Save sends the edit (or the add), then the reorder.
 2. **An undated milestone moves among the upcoming ones only.** It can't pass a hit or not-yet milestone, so the timeline's history stays put and a not-yet milestone stays Next until it's hit (flow 6). It can still become Next when Next is upcoming, which is the point of #73.
 3. **The sheet's Save doesn't change a not-yet milestone's status or push others.** Only the not-yet card's Move and Adjust do. #73 therefore splits today's `PATCH` into a plain edit and the follow-up.
-4. **The API contract lives here,** not in a separate API spec; #73's acceptance criteria are its spec.
+4. **The API contract lived here at first;** #73 then got its own spec (`milestone-order`), which holds the API's rules. "What API #73 gives" is what this side relies on.
 
 5. **A hit milestone's sheet:** line and date editable (fixing a typo), no Check in, no Order. Whether a new date re-sorts it is #73's call (recommended: it doesn't; see "Needs from API #73").
 6. **A paused, reached or ended goal:** as now: the sheet is read-only with Delete only, and no + Add milestone (only on a current goal, as today).
@@ -78,7 +77,7 @@ source ~/.nvm/nvm.sh && nvm use
 npm test
 npm run lint
 npm run build
-npm run api:types   # after #73 merges
+npm run api:types
 ```
 
 ## Testing
@@ -89,7 +88,7 @@ Vitest with Testing Library, as now. The rules (heading, Order label, ↑ ↓ li
 
 - Always: run tests, lint and build before saying done; update docs and checks in the same PR; keep rules in `domain/`, components only render.
 - Ask first: an API change beyond what's listed for #73, a new dependency.
-- Never: commit to main; queue milestone writes; build before #73's contract is merged.
+- Never: commit to main; queue milestone writes; work out the order on the phone (the server's order is shown as sent).
 
 ## Success criteria
 
