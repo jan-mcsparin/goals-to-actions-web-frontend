@@ -1,34 +1,38 @@
-# Implementation Plan: One task sheet (#112)
+# Implementation Plan: A one-off goal's steps as tasks (#113)
 
-Spec: [`specs/112-task-sheet.md`](../specs/112-task-sheet.md). Tasks: [`todo.md`](todo.md). (Plans for earlier work are in git history.)
+Spec: [`specs/113-one-off-steps.md`](../specs/113-one-off-steps.md). Tasks: [`todo.md`](todo.md). (Plans for earlier work are in git history.)
 
 ## Overview
 
-The circle checks a task off; its name opens one task sheet that renames, sets the time, moves to a day or the bank, swaps, drops and deletes. The ⋯ menu, `TaskMenu` and `MoveSheet` go. Built after API #72 (`updateTask` queueable, `Swap.bankWeek`).
+A one-off goal's steps get the task row and the 112 task sheet, with "Step 4 of 5", When = On a day · In the bank · Later, and Order ↑ ↓; + Add step becomes Add's Task form in a step mode that stays open. `StepSheet` and `AddStepSheet` go. The API (#72) is merged and `openapi.ts` already has `sendTaskLater` and `reorderSteps`.
 
-One PR, branch `task-sheet` (stacked on the spec PR #126), closes #112. Parent-repo docs and checks in their own PR.
+One PR, branch `one-off-steps`, with the spec and this plan as its first commit; closes #113. Parent-repo docs and checks in their own PR.
 
 ## Architecture decisions
 
-- **Decisions 1 and 2 settled with Jan, 2026-12-05.** 3 to 5 taken as recommended: Not this time asks once and needs a connection; picking a swap acts at once; a late rename refused with 409 is dropped quietly.
-- **Three choices the spec doesn't make, for approval here:**
-  1. **Time:** a native time input (clearable) with an **at / by** choice beside it, kept from the task's current kind; "at" for a new time. The prototype's fixed list was a stand-in.
-  2. **Week's bank chips open the task sheet** (as the prototype does), in place of the day picker. `DayPickerSheet` stays only for "Still matter?" → another day.
-  3. **The fixed-day note** ("Moves this week only; it stays on Tuesdays.") names the weekday of the task's planned day when it hasn't been moved, and reads "it stays on its usual day" once it has; the task doesn't carry its item's weekday, and adding it to the API isn't worth it for this line.
-- **`domain/taskSheet.ts` decides, the sheet renders.** `offers(task, context)` returns what the sheet shows (name editable, origin line and link, when choices and allowed days, swap sources, drop wording, delete, read-only note); `changesFor(task, draft)` returns the queued changes Save sends, in order (`edit`, then `place` or `toBank`), and the toast.
-- **Swap sources.** A task on today or a later day of an open week: its week's bank. A task in next week: next week's bank, then this week's tasks added by hand, read from the stored current week (`planStore`). A swap across weeks carries the bank task, so next week's stored copy shows it on the day at once.
-- **The queue gains `edit`** (`updateTask`, sent whole); `swap` gains an optional `bankWeek` and the bank task. Replay: `edit` changes title, time, due date on the task in any stored week; a cross-week swap puts the bank task on the day in `week` and takes it out of `bankWeek`.
+- **Spec decisions 1 to 6 approved by Jan, 2026-12-07,** as recommended.
+- **The sheet learns about steps through its context, not the task.** `SheetContext` gains an optional `step: { place: number; of: number }`, given only by the goal's page. With it, `offers` adds Later to When, the Order row and the heading "Step 4 of 5", drops the goal link and Swap. Without it (Today, Week) a step is a task added by hand, unchanged.
+- **`Draft.when` gains `'later'`.** `changesFor` with `later`: an `edit` clearing the due date when there was one (and any other field changes), then a `later` change. From Later to a day or the bank: `place` or `toBank`, each carrying the step, as 112's `place` already does for a waiting step.
+- **The week status a step's sheet uses on the goal's page** comes from the step's week against today and the stored plan (`planStore`): a waiting step or one in this week is `open`; one in next week is `open` once next week is planned, else `notOpen`. This keeps 112's min/max and bank rules.
+- **Order is direct, not queued.** `useGoal.reorder(stepId, 'up' | 'down')` sends `reorderSteps` with every step's id in the new order (`domain/steps.ts` works it out) and reads the goal again; a failure shows in the sheet, the order unchanged.
+- **Add step is `TaskForm` with `mode: 'step'`:** no goal chips, a fourth placement `later` (default) with its line, the goal set by the page. `taskInput` sends no day and no due date for Later. In the bank queues `addTask` then `toBank` with the new step (spec decision 1). After Save the form keeps When, clears and focuses What, and the page toasts "Step added.".
 
 ## Tasks
 
-1. **Client and types.** `npm run api:types`; `updateTask` in `client.ts` and `realPlan.ts`; the mock's `updateTask` (409 for a task that isn't open) and its swap across weeks (by-hand bank tasks only). Tests: `api/` tests for both. (S)
-2. **Queue and replay.** `edit` change; `swap` with `bankWeek`; `send` maps both. Tests: `replay.test.ts` (edit in the week; cross-week swap in both stored weeks), `queue.test.ts` (edit sent; a 409 dropped). (M)
-3. **What the sheet offers.** `domain/taskSheet.ts` with `offers` and `changesFor`, and the toasts. Table tests: goal session (link, Not this time, no Delete), recurring task, task you added (Not doing it, Delete), fixed-day (days of its week from today, no bank, no swap, the note), past day and closed week (tick only, the note), not-open day (When, Not doing it, Delete; no swap, no tick), swap sources this week and next week, an empty bank (no Swap). (M)
-4. **The row and the sheet.** `TaskRow`: circle (a checkbox) and name (a button), dashed circle on a day that hasn't come, no menu. `TaskSheet.tsx` and `TaskSheet.css` at 390 px, matching `a2`–`a9`. Tests: `TaskSheet.test.tsx` (renders what `offers` says; Save on once changed; swap list picks). (M)
-5. **Today and any day.** `useDay`: `openSheet(task)`, `save(task, draft)` (enqueue, toast), `swapWith`, drop and delete through `useDelete`; `Day.tsx` uses it; `TaskMenu`, `MoveSheet` and their props removed. Tests: `Day.test.tsx` (name opens the sheet, never checks off; save moves and renames at once; fixed-day; past day; not-open day; swap across weeks). (M–L)
-6. **Week's bank.** Chips open the task sheet; `useWeek.edit`. Tests: `Week.test.tsx`. (S)
-7. **Docs.** This repo's `CLAUDE.md` (queued writes gain edit), `specs/README.md`; parent repo: `docs/screens/README.md` (Today's row; the ⋯ menu section becomes the task sheet), `docs/flows.md` flows 3 and 5, `docs/checks/` (menu checks become sheet checks), the brief's status line. (S)
-8. **The check.** A Sonnet agent at 390 px against the local API: rename and time on Today, move to a day and to the bank, swap this week and from next week, a fixed-day task, a past day, Not this time, Delete on a task you added; offline rename shows at once. Things it makes are named "Verification: …". (S)
+1. **Client and queue.** `sendTaskLater` and `reorderSteps` in `client.ts` (mock: Later deletes the step's row in play, refused for a non-step or a done one; reorder keeps steps in hand order, 409 for a wrong list) and `realPlan.ts`/`realGoals.ts`. The `later` change in `replay.ts` (the task leaves the stored week) and `queue.ts` (sent through `sendTaskLater`); `toBank` gains an optional `task` so a waiting step lands in the stored bank. `replaySteps` handles `edit`, `toBank` and `later`. Tests: `api/` tests for both calls, `replay.test.ts`, `queue.test.ts`, `steps.test.ts` (replay). (M)
+2. **Rows and the count.** `domain/steps.ts`: lines "Fri, Nov 27" (with time), "In this week's bank", "In next week's bank", "Not in a week yet", "Done"; "No steps yet"; `stepPlace` ("Step 4 of 5", "4th of 5") and `reordered(steps, id, direction)`. Tests: `steps.test.ts`. (S)
+3. **What the sheet offers a step.** `domain/taskSheet.ts`: `SheetContext.step`, the step offer, `Draft.when` = `'later'`, `draftOf` for a waiting step (Later), `changesFor` to and from Later (due date cleared), toasts ("Saved for later."). The goal page's week status. Tests: `taskSheet.test.ts` (step in a day, the bank, waiting; done step; Later from a day and a dated bank step; from Later to the bank and to a day; no Swap, no link; Today's step unchanged). (M)
+4. **The sheet's new parts.** `TaskSheet.tsx`: When's third choice (Later's line, no fields), the Order row with ↑ ↓ (off at the ends) and an `onReorder` prop, the heading from the offer. CSS at 390 px to match `b7`. Tests: `TaskSheet.test.tsx`. (S)
+5. **The goal's page.** `useGoal`: `save(step, draft)`, `reorder`, `drop`; `placeStep` goes. `GoalDetail.tsx`: rows open `TaskSheet` with the step context; `StepSheet` removed. Tests: `GoalDetail.test.tsx` (tap opens "Step 4 of 5"; Later, the bank, a day each shown at once; ↑ moves it and the sheet reads "3rd of 5"; offline reorder message; "No steps yet"). (M)
+6. **Add step.** `domain/add.ts` (`later` placement, step input, bank as two changes), `TaskForm.tsx` step mode, an "Add step" sheet on the page that stays open; `AddStepSheet` removed. Tests: `add.test.ts`, `GoalDetail.test.tsx` (opens on Later with no chips; two steps in a row, What cleared and focused, When kept; In the bank lands in the bank). (M)
+7. **Docs.** This repo's `CLAUDE.md` (queued writes gain `later`), `specs/README.md`; parent repo: `docs/screens/README.md` (the one-off page, the step sheet, Add step), `docs/flows.md` (a one-off goal's steps; Later clears a due date), `docs/checks/08-quitting-and-one-off.md` and other checks naming the step sheet, the brief's status line. (S)
+8. **The check.** A Sonnet agent at 390 px against the local API: a one-off goal with five steps; rows' lines; a step to a day, the bank, Later; reorder; Add step three times without closing, one In the bank; "No steps yet" on a new goal; Later offline shows at once. Things it makes are named "Verification: …". (S)
+
+## Risks
+
+- **`useGoal` grows** (it's already large): the step actions go in a small `useSteps` hook it uses, if it passes ~400 lines.
+- **`TaskForm` is changed by #117 next:** the step mode stays a prop and a placement list, so #117 rebases cleanly.
+- **A waiting step's `toBank` replay** needs the step's data in the change; old queued `toBank` changes without it still replay as now.
 
 ## Checkpoints
 
