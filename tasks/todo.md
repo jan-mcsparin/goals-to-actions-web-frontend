@@ -1,7 +1,7 @@
 # 116: A first step for a new account, and no blank pages
 
 - [x] 1. Start step rules (`domain/startStep.ts`, `hooks/useStartStep.ts`)
-- [ ] 2. The card on Today and the Aspirations tab
+- [x] 2. The card on Today and the Aspirations tab
 - [ ] 3. Week's pointer; counts hidden while it shows
 - [ ] 4. The saved aspiration's words
 - [ ] 5. Loading states on every screen
