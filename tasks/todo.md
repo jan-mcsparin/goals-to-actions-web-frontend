@@ -1,6 +1,6 @@
 # 114: Edit a goal; a tidier goal header
 
-- [ ] 1. Edit rules (`domain/goalEdit.ts`)
+- [x] 1. Edit rules (`domain/goalEdit.ts`)
 - [ ] 2. Header (link once, Latest alone)
 - [ ] 3. The sheet (`EditGoalSheet`)
 - [ ] 4. The page (`useGoal.edit`, Edit, Start and Goal rows)

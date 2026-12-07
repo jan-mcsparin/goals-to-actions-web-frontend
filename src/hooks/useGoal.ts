@@ -22,7 +22,7 @@ import {
 } from '../api/client.ts'
 import { newDeviceId } from '../api/ids.ts'
 import { enqueue, onEmptied } from '../api/queue.ts'
-import type { Goal, GoalDetail, GoalEdit, SavedGoal, UrgeLevel } from '../api/types.ts'
+import type { Goal, GoalDetail, SavedGoal, UrgeLevel } from '../api/types.ts'
 import {
   backLabel,
   canCondense,
@@ -46,6 +46,7 @@ import {
   type ShownRow,
   type TargetDraft,
 } from '../domain/goalDetail.ts'
+import { goalEdit } from '../domain/goalEdit.ts'
 import { withQueuedQuitDays } from '../domain/quitting.ts'
 import { savedTargetLine } from '../domain/targets.ts'
 import type { Change } from '../domain/replay.ts'
@@ -318,11 +319,6 @@ export function useGoal(goalId: string, from: GoalOrigin, today: string): UseGoa
 function withQueued(loaded: GoalDetail, goalId: string, changes: Change[]): GoalDetail {
   const detail = { ...loaded, steps: replaySteps(loaded.steps ?? [], changes, goalId) }
   return loaded.quitRecord ? { ...detail, quitRecord: withQueuedQuitDays(loaded.quitRecord, goalId, changes) } : detail
-}
-
-// The goal as the person typed it, sent whole on an edit (the API's GoalEdit).
-function goalEdit({ label, measurableLine, baseline, aspirationId, deadline }: Goal): GoalEdit {
-  return { label, measurableLine, baseline, aspirationId, deadline }
 }
 
 // A milestone or check-in write returns the whole page.
