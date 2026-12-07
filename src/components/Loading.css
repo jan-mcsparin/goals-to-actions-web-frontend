@@ -1,0 +1,20 @@
+.loading {
+  margin: 1rem 0 0;
+  color: var(--muted);
+  animation: loading-appear 0.2s ease-out 0.4s both;
+}
+
+@keyframes loading-appear {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .loading {
+    animation-duration: 0s;
+  }
+}

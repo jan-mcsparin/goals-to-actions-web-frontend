@@ -1,6 +1,7 @@
 // One aspiration: its week, goals, recurring items, past goals and place in
 // priority. A retired one shows what it has seen and offers Bring back.
 import { useEffect, useState } from 'react'
+import { Loading } from '../components/Loading.tsx'
 import { AspirationEditSheet } from '../components/AspirationEditSheet.tsx'
 import { DeleteSheet } from '../components/DeleteSheet.tsx'
 import { deleteAspirationLine } from '../domain/deleting.ts'
@@ -81,6 +82,8 @@ export function Aspiration({
           </>
         )}
       </header>
+
+      {!page && !message && <Loading />}
 
       {page?.kind === 'active' && (
         <Active

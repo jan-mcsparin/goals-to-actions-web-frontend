@@ -1,3 +1,4 @@
+import { Loading } from '../components/Loading.tsx'
 import { ScreenMessage } from '../components/ScreenMessage.tsx'
 import { StartCard } from '../components/StartCard.tsx'
 import '../components/progressBar.css'
@@ -31,6 +32,8 @@ export function Aspirations({ onOpenAspiration, onOpenGoal, onOpenUpkeep, onOpen
           <GearIcon />
         </button>
       </header>
+
+      {!view && !message && <Loading />}
 
       {start && <StartCard step={start} onStart={onStart} />}
 

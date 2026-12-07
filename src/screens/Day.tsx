@@ -4,6 +4,7 @@ import { DayPickerSheet } from '../components/DayPickerSheet.tsx'
 import { DeleteSheet } from '../components/DeleteSheet.tsx'
 import { QuitDayRow } from '../components/QuitDayRow.tsx'
 import { StillMattersCard } from '../components/StillMattersCard.tsx'
+import { Loading } from '../components/Loading.tsx'
 import { ScreenMessage } from '../components/ScreenMessage.tsx'
 import { StartCard } from '../components/StartCard.tsx'
 import type { StartStep } from '../domain/startStep.ts'
@@ -98,7 +99,8 @@ export function Day({ date, today, onBack, backLabel, onOpenComingUp, signedOut,
   if (!day) {
     return (
       <main className="today" aria-busy={!message}>
-        {message && <DayTop heading={heading} weekTitle={backLabel ?? weekTitle} onBack={onBack} />}
+        <DayTop heading={heading} weekTitle={backLabel ?? weekTitle} onBack={onBack} />
+        {!message && <Loading />}
         <ScreenMessage message={shownMessage.shown} onDismiss={shownMessage.dismiss} />
       </main>
     )

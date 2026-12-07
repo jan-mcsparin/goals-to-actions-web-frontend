@@ -1,3 +1,4 @@
+import { Loading } from '../components/Loading.tsx'
 import { BackLink } from '../components/BackLink.tsx'
 import { CountsLine } from '../components/CountsLine.tsx'
 import { FullnessBar } from '../components/FullnessBar.tsx'
@@ -32,6 +33,8 @@ export function ComingUp({ backTo, onBack, onOpenDay, onOpenGoal, onShowWeek }: 
         <h1 className="screen-title">Coming up</h1>
         <p className="coming-up-subtitle">The next 12 weeks, starting next week</p>
       </header>
+
+      {!weeks && !failed && <Loading />}
 
       {failed && <p className="coming-up-note">{failed}</p>}
 

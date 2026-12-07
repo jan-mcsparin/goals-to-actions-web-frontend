@@ -3,6 +3,7 @@ import type { Task } from '../api/types.ts'
 import { DeleteSheet } from '../components/DeleteSheet.tsx'
 import { TaskSheet } from '../components/TaskSheet.tsx'
 import { deleteTaskLine, dropTaskLine } from '../domain/deleting.ts'
+import { Loading } from '../components/Loading.tsx'
 import { ScreenMessage } from '../components/ScreenMessage.tsx'
 import { CountsLine } from '../components/CountsLine.tsx'
 import { WEEK_START_LINE, type StartStep } from '../domain/startStep.ts'
@@ -52,6 +53,7 @@ export function Week({ today, week: shown, onShowWeek, onOpenDay, onOpenComingUp
     return (
       <main className="week" aria-busy={!message}>
         <WeekTop stepping={stepping} onOpenComingUp={() => onOpenComingUp(shown)} />
+        {!message && <Loading />}
         <ScreenMessage message={shownMessage.shown} onDismiss={shownMessage.dismiss} />
       </main>
     )
