@@ -1,6 +1,6 @@
 # Spec: One task sheet
 
-Status: draft, 2026-12-04; finalised when its plan is written. Issue: [#112](https://github.com/jan-mcsparin/goals-to-actions-web-frontend/issues/112). From the [design review round 1 brief](../../docs/briefs/design-review-round-1.md), part A; screens `a1`–`a9` in `docs/screens/round-1/`; the prototype's task sheet (`docs/prototype/round-1.dc.html`). Needs API [#72](https://github.com/jan-mcsparin/goals-to-actions-api/issues/72) ([`api/specs/task-edit.md`](../../api/specs/task-edit.md)). #113 (a one-off goal's steps) builds on it.
+Status: draft, 2026-12-04; decisions 1, 2 and the swap list settled by Jan 2026-12-05; finalised when its plan is written. Issue: [#112](https://github.com/jan-mcsparin/goals-to-actions-web-frontend/issues/112). From the [design review round 1 brief](../../docs/briefs/design-review-round-1.md), part A; screens `a1`–`a9` in `docs/screens/round-1/`; the prototype's task sheet (`docs/prototype/round-1.dc.html`). Needs API [#72](https://github.com/jan-mcsparin/goals-to-actions-api/issues/72) ([`api/specs/task-edit.md`](../../api/specs/task-edit.md)). #113 (a one-off goal's steps) builds on it.
 
 ## Objective
 
@@ -12,10 +12,10 @@ References: specs 038 (Delete), 079 (On a day), 081 (past days), 082 (Move, Remo
 
 1. **A task row** is a circle and a name, everywhere: Today, any day, future days, a not-open day, and Week's bank. The circle checks off (and unchecks); the name, a button, opens the sheet. A day that hasn't come shows a dashed circle that can't be ticked (`a7`). No ⋯.
 2. **The task sheet** (`a2`, `a4`, `a8`):
-   - the **name**, editable; for a goal session or recurring task it changes this one task only;
+   - the **name**, editable; for a goal session or recurring task it changes this one task only, and stays when the goal's target or the item is edited later (API `task-edit` 6);
    - **where it came from**: a goal session "From Be strong's weekly target" linking to its goal; a recurring task its item; a task you added, its goal if it has one;
    - **When**: **On a day** (a day, from today on, and "Time (optional)") or **In the bank** (with "Due by (optional)");
-   - **Swap** (`a3`): shown on a task on today or a later day while a bank it can draw from has something. The sheet lists the bank in place: for a task this week, this week's bank; for a task in next week, next week's bank first, then this week's tasks added by hand (Jan, 2026-12-04; API `task-edit` 2 and decision 3). Picking one swaps at once, and this one goes to its week's bank;
+   - **Swap** (`a3`): shown on a task on today or a later day while a bank it can draw from has something. The sheet lists the bank in place: for a task this week, this week's bank; for a task in next week, next week's bank first, then this week's tasks added by hand; this week's goal sessions and recurring tasks stay in their week and aren't listed (Jan, 2026-12-04 and 2026-12-05; API `task-edit` 2 and decisions 2, 3). Picking one swaps at once, and this one goes to its week's bank;
    - **Not this time** (goal sessions, recurring tasks) or **Not doing it** (tasks you added): asks once, as Remove does now (082 decision 2), then drops the task;
    - **Delete (made by mistake)**: tasks you added only, last, through `useDelete` as now (decision 2);
    - **Save**, on once something changed, then a toast saying where it went: "Moved to Wed, Nov 25.", "In this week's bank.", "Saved."
@@ -49,10 +49,10 @@ References: specs 038 (Delete), 079 (On a day), 081 (past days), 082 (Move, Remo
 
 ## Decisions
 
-Recommendations; settle when the plan is written.
+1 and 2 settled by Jan, 2026-12-05. 3 to 5 are recommendations, settled when the plan is written.
 
-1. **Save sends two queued changes, not one** (follows API `task-edit` decision 1). The queue already orders them, and each has its own replay rule and 409s.
-2. **Delete only on tasks you added** (the brief), narrowing spec 038 decision 5, which offered it on generated tasks too. The API keeps allowing it; the sheet doesn't offer it, so a session is ended with Not this time.
+1. **Settled: Save sends two queued changes, not one** (follows API `task-edit` decision 1). The queue already orders them, and each has its own replay rule and 409s.
+2. **Settled: Delete only on tasks you added** (the brief), narrowing spec 038 decision 5, which offered it on generated tasks too. The API keeps allowing it; the sheet doesn't offer it, so a session is ended with Not this time.
 3. **Not this time asks once and needs a connection,** as Remove does (082 decision 2). The brief doesn't say; a drop has no undo.
 4. **Swap picks at once, without Save,** as the prototype does: choosing from the list is the action, and the sheet closes with "Swapped: Laundry is on Wed, Nov 25."
 5. **Offline rename of a task that's since been done:** the API answers 409 and the queue drops it, as for any queued change; the next read shows the done task under its old name. Nothing more.
