@@ -1,0 +1,49 @@
+/* Order in a sheet: its place, then ↑ ↓ at the right (specs 113, 115). */
+.order-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0.75rem 0;
+}
+
+.order-row > div {
+  flex: 1;
+}
+
+.order-row p {
+  margin: 0.125rem 0 0;
+}
+
+.order-row button {
+  width: 2.75rem;
+  height: 2.75rem;
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+  background: transparent;
+  color: var(--accent);
+  font: inherit;
+  font-size: 1.125rem;
+}
+
+.order-row button:disabled {
+  color: var(--muted);
+  opacity: 0.5;
+}
+
+.order-row button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.order-row .order-row-message {
+  flex-basis: 100%;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.order-row-label {
+  color: var(--muted);
+  font-size: 0.875rem;
+  font-weight: 600;
+}

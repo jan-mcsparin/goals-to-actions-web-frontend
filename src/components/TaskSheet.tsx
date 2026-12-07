@@ -9,6 +9,7 @@ import './sheet.css'
 import './TaskSheet.css'
 import { useBackdropClose } from './useBackdropClose.ts'
 import { useModalDialog } from './useModalDialog.ts'
+import { OrderRow } from './OrderRow.tsx'
 
 type TaskSheetProps = {
   open: boolean
@@ -164,7 +165,9 @@ function TaskForm({ task, offer, onTick, onSave, onSwap, onDrop, onDelete, onOpe
         </>
       )}
 
-      {offer.order && onReorder && <OrderRow place={offer.order} message={orderMessage} onReorder={onReorder} />}
+      {offer.order && onReorder && (
+        <OrderRow label={orderLine(offer.order)} up={offer.order.place > 1} down={offer.order.place < offer.order.of} message={orderMessage} onMove={onReorder} />
+      )}
 
       {swapping && onSwap ? (
         <SwapList tasks={offer.swap} onPick={onSwap} />
@@ -196,31 +199,6 @@ function TaskForm({ task, offer, onTick, onSave, onSwap, onDrop, onDelete, onOpe
         </button>
       )}
     </form>
-  )
-}
-
-type OrderRowProps = { place: { place: number; of: number }; message?: string; onReorder: (direction: 'up' | 'down') => void }
-
-// "4th of 5" with ↑ ↓, off at either end.
-function OrderRow({ place, message, onReorder }: OrderRowProps) {
-  return (
-    <div className="task-sheet-order">
-      <div>
-        <span className="task-sheet-label">Order</span>
-        <p>{orderLine(place)}</p>
-      </div>
-      <button type="button" aria-label="Move up" disabled={place.place === 1} onClick={() => onReorder('up')}>
-        ↑
-      </button>
-      <button type="button" aria-label="Move down" disabled={place.place === place.of} onClick={() => onReorder('down')}>
-        ↓
-      </button>
-      {message && (
-        <p className="task-sheet-order-message" role="alert">
-          {message}
-        </p>
-      )}
-    </div>
   )
 }
 
