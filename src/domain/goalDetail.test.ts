@@ -289,9 +289,9 @@ describe("goalPage, a one-off goal's steps (spec 031)", () => {
 
     expect(page.steps).toMatchObject({ count: '1 of 3 done', canTick: true })
     expect(page.steps?.rows.map((row) => [row.title, row.done, row.line])).toEqual([
-      ['Empty the left wall', true, undefined],
+      ['Empty the left wall', true, 'Done'],
       ['Haul boxes to the dump', false, 'Fri, Nov 13'],
-      ['Put up the shelves', false, undefined],
+      ['Put up the shelves', false, 'Not in a week yet'],
     ])
     expect(page.timeline).toBeUndefined()
     expect(page.nextCheckIn).toBeUndefined()

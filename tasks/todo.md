@@ -1,7 +1,7 @@
 # 113: A one-off goal's steps as tasks
 
 - [x] 1. Client and queue (`sendTaskLater`, `reorderSteps`, the `later` change)
-- [ ] 2. Rows and the count
+- [x] 2. Rows and the count
 - [ ] 3. What the sheet offers a step (`domain/taskSheet.ts`)
 - [ ] 4. The sheet's new parts (Later, Order)
 - [ ] 5. The goal's page

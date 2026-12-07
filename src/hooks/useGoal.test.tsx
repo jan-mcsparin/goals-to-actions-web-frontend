@@ -510,7 +510,7 @@ describe("useGoal, a one-off goal's steps (spec 031)", () => {
       goalLabel: 'Clear out the garage',
       place: null,
     })
-    expect(result.current.page?.steps?.rows.at(-1)).toMatchObject({ title: 'Book the movers', line: 'Due Fri, Dec 4' })
+    expect(result.current.page?.steps?.rows.at(-1)).toMatchObject({ title: 'Book the movers', line: 'Not in a week yet · due Fri, Dec 4' })
     expect(result.current.page?.steps?.count).toBe('3 of 7 done')
   })
 
@@ -559,7 +559,7 @@ describe("useGoal, a one-off goal's steps (spec 031)", () => {
 
     const { result } = renderHook(() => useGoal('goal-garage', FROM_TAB, TODAY))
 
-    await waitFor(() => expect(result.current.page?.steps?.count).toBe('0 of 0 done'))
+    await waitFor(() => expect(result.current.page?.steps?.count).toBe('No steps yet'))
   })
 
   it('deletes a step once asked, then reads the goal again', async () => {

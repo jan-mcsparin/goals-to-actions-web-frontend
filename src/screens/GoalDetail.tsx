@@ -420,7 +420,7 @@ function StepsSection({ steps, onToggle, onOpen, onAdd }: StepsSectionProps) {
             </button>
             <button type="button" className="goal-step-open" onClick={() => onOpen(row)}>
               <span className="task-title">{row.title}</span>
-              {row.line && <span className="task-subline">{row.line}</span>}
+              <span className="task-subline">{row.line}</span>
             </button>
           </li>
         ))}

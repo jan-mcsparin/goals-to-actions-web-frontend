@@ -888,7 +888,7 @@ describe("GoalDetail, a one-off goal's steps (spec 031)", () => {
       ['Put up the shelves', 'false'],
     ])
     expect(within(section).getByText('Fri, Nov 13')).toBeDefined()
-    expect(within(section).getByText('In the bank')).toBeDefined()
+    expect(within(section).getByText("In this week's bank")).toBeDefined()
     expect(screen.queryByRole('region', { name: 'Milestones' })).toBeNull()
     expect(screen.queryByRole('region', { name: 'Next check-in' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Check in' })).toBeNull()
