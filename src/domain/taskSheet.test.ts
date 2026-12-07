@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { aTask } from '../test/tasks.ts'
-import { changesFor, draftOf, offers, stepWeekStatus, swapFor, type SheetContext } from './taskSheet.ts'
+import { changesFor, draftOf, offers, stepOffer, stepWeekStatus, swapFor, type SheetContext } from './taskSheet.ts'
 
 const WEEK = '2026-11-09'
 const NEXT = '2026-11-16'
@@ -256,11 +256,10 @@ describe("a one-off goal's step, on its goal's page (spec 113)", () => {
     expect(draftOf(inBank).when).toBe('bank')
   })
 
-  it('a done step: tick to undo, no When and no Order', () => {
+  it('a done step: tick to undo, no When', () => {
     const offer = offers(step({ state: 'done', plannedDay: '2026-11-10' }), onPage)
 
     expect(offer).toMatchObject({ editable: false, when: null })
-    expect(offer.order).toBeUndefined()
   })
 
   it('opened from Today, a step is a task you added: its goal, Swap, no Later or Order', () => {
@@ -293,6 +292,23 @@ describe("a one-off goal's step, on its goal's page (spec 113)", () => {
       changes: [{ kind: 'place', taskId: 'passes', week: WEEK, day: '2026-11-19', task: waiting }],
       message: 'Set for Thu, Nov 19.',
     })
+  })
+
+  it('a dated step already waiting keeps its due date when renamed', () => {
+    const datedWaiting = step({ week: null, dueDate: '2026-12-04' })
+
+    expect(changesFor(datedWaiting, { ...draftOf(datedWaiting), title: 'Buy passes' }, TODAY).changes).toEqual([
+      { kind: 'edit', taskId: 'passes', edit: { title: 'Buy passes', dueDate: '2026-12-04', timeOfDay: null } },
+    ])
+  })
+
+  it("on an active goal's page, Order for a done step and one left on a past day; none on a paused goal's", () => {
+    const done = step({ state: 'done', plannedDay: '2026-11-10' })
+    const leftBehind = step({ plannedDay: '2026-11-10', placedByHand: true })
+
+    expect(stepOffer(done, onPage, true).order).toEqual(place)
+    expect(stepOffer(leftBehind, onPage, true)).toMatchObject({ editable: false, order: place })
+    expect(stepOffer(onADay, onPage, false).order).toBeUndefined()
   })
 
   it('staying on Later sends nothing, or the rename alone', () => {

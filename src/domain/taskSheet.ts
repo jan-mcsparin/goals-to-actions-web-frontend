@@ -99,7 +99,8 @@ export function offers(task: Task, { today, weekStatus, swapSources, step }: She
 // paused, reached or ended goal's step can still be deleted, as before (spec 113).
 export function stepOffer(step: Task, context: SheetContext, goalActive: boolean): SheetOffer {
   const offer = offers(step, context)
-  if (goalActive) return offer
+  // Order for every step of an active goal, done or on a past day too: where it sits in the list.
+  if (goalActive) return { ...offer, order: context.step }
   return { ...offer, editable: false, canTick: false, when: null, swap: [], drop: null, order: undefined, note: undefined }
 }
 
@@ -131,8 +132,9 @@ export function changesFor(
 ): { changes: SheetChange[]; message?: string } {
   const changes: SheetChange[] = []
   const title = draft.title.trim() || task.title
-  // Later has no due date: a dated step would join its due week on its own (spec 113, decision 2).
-  const dueDate = draft.when === 'later' ? null : draft.dueDate
+  // Sending a step Later clears its due date: a dated step would join its due week on its own
+  // (spec 113, decision 2). One already waiting keeps the date it has.
+  const dueDate = draft.when === 'later' && task.week !== null ? null : draft.dueDate
   if (title !== task.title || dueDate !== task.dueDate || !sameTime(draft.timeOfDay, task.timeOfDay)) {
     changes.push({
       kind: 'edit',
