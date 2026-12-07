@@ -9,6 +9,7 @@ import { enqueue } from '../api/queue.ts'
 import type { GoalDetail, Task, Week } from '../api/types.ts'
 import { stepChanges, taskReady, type TaskDraft } from '../domain/add.ts'
 import { REMOVE_FAILED } from '../domain/deleting.ts'
+import type { Change } from '../domain/replay.ts'
 import { reordered, stepPlace } from '../domain/steps.ts'
 import { changesFor, stepOffer, stepWeekStatus, type Draft, type SheetChange, type SheetOffer } from '../domain/taskSheet.ts'
 import { checkOffAt } from '../domain/tasks.ts'
@@ -17,6 +18,7 @@ import { useDelete, type UseDelete } from './useDelete.ts'
 
 export const REORDER_OFFLINE = "Can't reorder offline. Try again when you're back online."
 export const REORDER_FAILED = "Couldn't move that. Try again."
+export const REORDER_WAITING = 'Your new step is still saving. Try again in a moment.'
 
 export type UseSteps = {
   checkOffStep: (stepId: string) => void
@@ -39,14 +41,17 @@ export type UseSteps = {
 
 type StepsDeps = {
   goalId: string
+  // The page as shown: the last read with the queue's changes over it.
   detail?: GoalDetail
+  // The last read alone: the steps the server knows.
+  saved?: GoalDetail
   today: string
   reload: () => Promise<void>
   setDetail: (detail: GoalDetail) => void
   setMessage: (message: string | undefined) => void
 }
 
-export function useSteps({ goalId, detail, today, reload, setDetail, setMessage }: StepsDeps): UseSteps {
+export function useSteps({ goalId, detail, saved, today, reload, setDetail, setMessage }: StepsDeps): UseSteps {
   const weeks = useStoredWeeks(today)
   const [orderMessage, setOrderMessage] = useState<string>()
   const droppingStep = useDelete<Task>({ send: (step) => dropTask(step.id), done: reload, failed: setMessage, failure: REMOVE_FAILED })
@@ -56,7 +61,7 @@ export function useSteps({ goalId, detail, today, reload, setDetail, setMessage 
   const reordering = useRef(false)
 
   function send(change: SheetChange) {
-    void enqueue({ ...change, id: newDeviceId() } as Parameters<typeof enqueue>[0])
+    void enqueue({ ...change, id: newDeviceId() } as Change)
   }
 
   function checkOffStep(stepId: string) {
@@ -94,6 +99,11 @@ export function useSteps({ goalId, detail, today, reload, setDetail, setMessage 
   async function reorder(stepId: string, direction: 'up' | 'down') {
     const ids = reordered(steps, stepId, direction)
     if (!ids || reordering.current) return
+    // A step added here and not yet sent isn't the server's yet, so its list wouldn't match (a 409).
+    if (!sameSteps(ids, saved?.steps ?? [])) {
+      setOrderMessage(REORDER_WAITING)
+      return
+    }
     reordering.current = true
     setOrderMessage(undefined)
     try {
@@ -119,8 +129,15 @@ export function useSteps({ goalId, detail, today, reload, setDetail, setMessage 
   }
 }
 
+function sameSteps(ids: string[], steps: Task[]): boolean {
+  const known = new Set(steps.map((step) => step.id))
+  return ids.length === known.size && ids.every((id) => known.has(id))
+}
+
 // The current week as Week counts it (after a wrap-up, the one after the phone's), and whether
-// next week is open, from the stored weeks; the phone's week until they're read.
+// next week is open, from the stored weeks; the phone's week until they're read. Read when the
+// page opens and when the day changes, not again: a page left open over Sunday 6 p.m. says next
+// week isn't open until it's opened again. The API still decides; this only shapes the offer.
 type StoredWeeks = { thisWeek: string; nextWeekOpen: boolean; current?: Week }
 
 function useStoredWeeks(today: string): StoredWeeks {

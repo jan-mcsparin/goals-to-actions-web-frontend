@@ -281,7 +281,7 @@ export function useGoal(goalId: string, from: GoalOrigin, today: string): UseGoa
     return resumeGoal(goalId)
   }
 
-  const steps = useSteps({ goalId, detail, today, reload, setDetail, setMessage })
+  const steps = useSteps({ goalId, detail, saved: loaded, today, reload, setDetail, setMessage })
   const page = detail && goalPage(detail, today)
   return {
     page,

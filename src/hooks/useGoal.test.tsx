@@ -569,6 +569,17 @@ describe("useGoal, a one-off goal's steps (spec 031)", () => {
     expect(rowOf(result, 'task-dump')).toMatchObject({ waiting: true, line: 'Not in a week yet' })
   })
 
+  it("doesn't send a reorder while a new step is still to be sent, and says to wait", async () => {
+    const { result } = await garage()
+    vi.mocked(reorderSteps).mockClear()
+    act(() => result.current.addStep({ ...emptyTaskDraft('later'), title: 'Buy hooks' }))
+
+    await act(() => result.current.reorder('task-dump', 'up'))
+
+    expect(reorderSteps).not.toHaveBeenCalled()
+    expect(result.current.orderMessage).toBe('Your new step is still saving. Try again in a moment.')
+  })
+
   it('sends one reorder for two taps while the first is on its way', async () => {
     const { result } = await garage()
     vi.mocked(reorderSteps).mockClear()

@@ -63,7 +63,9 @@ Settled by Jan, 2026-12-07, as recommended.
 - **`AddStepSheet` stays, rewritten** around `TaskForm` with `forStep` (What, four When choices, no goal); its "Step added." shows in the sheet, since the page's toast sits under the open dialog.
 - **A paused, reached or ended goal's step** opens the sheet read-only with Delete only (`stepOffer`), as the old step sheet had it.
 - **The mock's `addTask`** now leaves a one-off goal's step with no day and no due date waiting, as the API does; it used to bank it. Its `moveTaskToBank` banks a waiting step in this week.
-- **Order fails** with "Couldn't move that. Try again.", or offline "Can't reorder offline. Try again when you're back online."
+- **Order fails** with "Couldn't move that. Try again.", or offline "Can't reorder offline. Try again when you're back online." While a step added on the page is still to be sent, it isn't sent and says "Your new step is still saving. Try again in a moment.": the server's list wouldn't match. One reorder at a time.
+- **Order is on every step of an active goal,** done ones and one left on a past day too; Later only from an open week.
+- **Later clears a due date only when the step moves there:** a dated step already waiting keeps its date when renamed.
 - **A waiting step's row** with a due date reads "Not in a week yet · due Fri, Dec 4".
 
 ## Commands
