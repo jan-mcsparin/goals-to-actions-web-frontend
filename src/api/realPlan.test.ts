@@ -20,6 +20,7 @@ import {
   listRecurringItems,
   moveTaskToBank,
   placeTask,
+  sendTaskLater,
   swapTasks,
   uncheckTask,
   updateTask,
@@ -120,6 +121,7 @@ describe('what the person does to a task', () => {
       '/api/tasks/t1/swap',
       { week: '2026-11-23', bankWeek: '2026-11-16', bankTaskId: 't2', day: '2026-11-24' },
     ],
+    ['later', () => sendTaskLater('t1'), 'POST', '/api/tasks/t1/later', undefined],
     [
       'edit',
       () => updateTask('t1', { title: 'Call the vet', dueDate: null, timeOfDay: null }),

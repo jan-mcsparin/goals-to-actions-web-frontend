@@ -10,6 +10,7 @@ import {
   markGoalReached,
   pauseGoal,
   reopenGoal,
+  reorderSteps,
   resumeGoal,
   setWeeklyTarget,
   updateGoal,
@@ -19,6 +20,8 @@ import { resetStore, store } from '../api/mockStore.ts'
 import { flush, queued, resetQueue } from '../api/queue.ts'
 import type { GoalDetail, SavedGoal } from '../api/types.ts'
 import type { CurrentPage } from '../domain/goalDetail.ts'
+import { emptyTaskDraft, type TaskDraft } from '../domain/add.ts'
+import { draftOf } from '../domain/taskSheet.ts'
 import { useGoal } from './useGoal.ts'
 
 vi.mock('../api/client.ts', async (importOriginal) => {
@@ -38,6 +41,7 @@ vi.mock('../api/client.ts', async (importOriginal) => {
     endGoal: vi.fn(actual.endGoal),
     markGoalReached: vi.fn(actual.markGoalReached),
     updateGoal: vi.fn(actual.updateGoal),
+    reorderSteps: vi.fn(actual.reorderSteps),
   }
 })
 
@@ -499,36 +503,49 @@ describe("useGoal, a one-off goal's steps (spec 031)", () => {
     expect(rowOf(result, 'task-shelves-up')?.done).toBe(false)
   })
 
-  it('adds a step with its goal and due date through the queue, waiting until the server places it', async () => {
+  const draft = (fields: Partial<TaskDraft>): TaskDraft => ({ ...emptyTaskDraft('later'), ...fields })
+
+  it('adds a step for Later through the queue: it waits, shown at once (spec 113)', async () => {
     const { result } = await garage()
 
-    act(() => result.current.addStep('Book the movers', '2026-12-04'))
+    act(() => result.current.addStep(draft({ title: ' Book the movers ' })))
 
     expect(queued()[0]).toMatchObject({
       kind: 'addTask',
-      task: { title: 'Book the movers', goalId: 'goal-garage', dueDate: '2026-12-04' },
+      task: { title: 'Book the movers', goalId: 'goal-garage' },
       goalLabel: 'Clear out the garage',
       place: null,
     })
-    expect(result.current.page?.steps?.rows.at(-1)).toMatchObject({ title: 'Book the movers', line: 'Due Fri, Dec 4' })
+    expect(queued()[0]).not.toHaveProperty('task.dueDate')
+    expect(result.current.page?.steps?.rows.at(-1)).toMatchObject({ title: 'Book the movers', line: 'Not in a week yet' })
     expect(result.current.page?.steps?.count).toBe('3 of 7 done')
   })
 
-  it('adds a step with no date, and none with no title', async () => {
+  it("adds a step In the bank as two changes, and it shows in this week's bank", async () => {
     const { result } = await garage()
 
-    act(() => result.current.addStep('  ', ''))
-    act(() => result.current.addStep(' Buy hooks ', ''))
+    act(() => result.current.addStep(draft({ title: 'Buy hooks', placement: 'inBank' })))
 
-    expect(queued()).toHaveLength(1)
-    expect(queued()[0]).toMatchObject({ task: { title: 'Buy hooks', goalId: 'goal-garage' } })
-    expect(queued()[0]).not.toHaveProperty('task.dueDate')
+    expect(queued().map((change) => change.kind)).toEqual(['addTask', 'toBank'])
+    expect(queued()[1]).toMatchObject({ week: '2026-11-09', task: { title: 'Buy hooks', week: null } })
+    expect(result.current.page?.steps?.rows.at(-1)).toMatchObject({ title: 'Buy hooks', line: "In this week's bank" })
   })
 
-  it('puts a waiting step on a day through the queue, with this week and the step', async () => {
+  it('adds a step on a day where the day is, and none with no title', async () => {
     const { result } = await garage()
 
-    act(() => result.current.placeStep('task-shelves-up', '2026-11-13'))
+    act(() => result.current.addStep(draft({ title: '  ' })))
+    act(() => result.current.addStep(draft({ title: 'Buy hooks', placement: 'onADay', day: '2026-11-13' })))
+
+    expect(queued()).toHaveLength(1)
+    expect(queued()[0]).toMatchObject({ task: { day: '2026-11-13' }, place: { week: '2026-11-09', day: '2026-11-13' } })
+  })
+
+  it("saves a waiting step onto a day from its sheet: queued with this week and the step, shown at once", async () => {
+    const { result } = await garage()
+    const sheet = result.current.sheetFor('task-shelves-up')!
+
+    act(() => result.current.save(sheet.step, { ...draftOf(sheet.step), when: 'day', day: '2026-11-13' }))
 
     expect(queued()[0]).toMatchObject({
       kind: 'place',
@@ -538,6 +555,52 @@ describe("useGoal, a one-off goal's steps (spec 031)", () => {
       task: { id: 'task-shelves-up', week: null },
     })
     expect(rowOf(result, 'task-shelves-up')).toMatchObject({ waiting: false, line: 'Fri, Nov 13' })
+    expect(result.current.message).toBe('Set for Fri, Nov 13.')
+  })
+
+  it("offers a step's sheet with its place, and Later from a day sends it back to waiting", async () => {
+    const { result } = await garage()
+    const sheet = result.current.sheetFor('task-dump')!
+
+    expect(sheet.offer).toMatchObject({ heading: 'Step 4 of 6', when: { later: true }, order: { place: 4, of: 6 } })
+    act(() => result.current.save(sheet.step, { ...draftOf(sheet.step), when: 'later' }))
+
+    expect(queued()[0]).toMatchObject({ kind: 'later', taskId: 'task-dump' })
+    expect(rowOf(result, 'task-dump')).toMatchObject({ waiting: true, line: 'Not in a week yet' })
+  })
+
+  it("doesn't send a reorder while a new step is still to be sent, and says to wait", async () => {
+    const { result } = await garage()
+    vi.mocked(reorderSteps).mockClear()
+    act(() => result.current.addStep({ ...emptyTaskDraft('later'), title: 'Buy hooks' }))
+
+    await act(() => result.current.reorder('task-dump', 'up'))
+
+    expect(reorderSteps).not.toHaveBeenCalled()
+    expect(result.current.orderMessage).toBe('Your new step is still saving. Try again in a moment.')
+  })
+
+  it('sends one reorder for two taps while the first is on its way', async () => {
+    const { result } = await garage()
+    vi.mocked(reorderSteps).mockClear()
+
+    await act(async () => {
+      void result.current.reorder('task-dump', 'up')
+      await result.current.reorder('task-dump', 'up')
+    })
+
+    expect(reorderSteps).toHaveBeenCalledTimes(1)
+  })
+
+  it('moves a step up at once, and says so when it could not', async () => {
+    const { result } = await garage()
+
+    await act(() => result.current.reorder('task-dump', 'up'))
+    expect(result.current.page?.steps?.rows.map((row) => row.stepId).slice(2, 4)).toEqual(['task-dump', 'task-garage-step-3'])
+
+    vi.mocked(reorderSteps).mockRejectedValueOnce(new Error('offline'))
+    await act(() => result.current.reorder('task-dump', 'up'))
+    expect(result.current.orderMessage).toBe("Couldn't move that. Try again.")
   })
 
   it('reads the goal again once the queue has sent its changes', async () => {
@@ -559,7 +622,7 @@ describe("useGoal, a one-off goal's steps (spec 031)", () => {
 
     const { result } = renderHook(() => useGoal('goal-garage', FROM_TAB, TODAY))
 
-    await waitFor(() => expect(result.current.page?.steps?.count).toBe('0 of 0 done'))
+    await waitFor(() => expect(result.current.page?.steps?.count).toBe('No steps yet'))
   })
 
   it('deletes a step once asked, then reads the goal again', async () => {

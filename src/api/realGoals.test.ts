@@ -18,6 +18,7 @@ import {
   markGoalReached,
   pauseGoal,
   reopenGoal,
+  reorderSteps,
   resumeGoal,
   setWeeklyTarget,
   updateGoal,
@@ -109,6 +110,12 @@ describe('writes', () => {
     await updateGoal('g1', edit)
 
     expect(sent()).toEqual({ url: '/api/goals/g1', method: 'PATCH', body: edit })
+  })
+
+  it('reorders the steps by sending every id', async () => {
+    await reorderSteps('g1', ['s2', 's1'])
+
+    expect(sent()).toEqual({ url: '/api/goals/g1/steps/reorder', method: 'POST', body: { ids: ['s2', 's1'] } })
   })
 
   it('edits a milestone whole, and keeps one with no body', async () => {

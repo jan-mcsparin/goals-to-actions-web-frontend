@@ -1,11 +1,11 @@
-# 112: One task sheet
+# 113: A one-off goal's steps as tasks
 
-- [x] 1. Client and types
-- [x] 2. Queue and replay
-- [x] 3. What the sheet offers (`domain/taskSheet.ts`)
-- [x] 4. The row and the sheet
-- [x] 5. Today and any day
-- [x] 6. Week's bank
+- [x] 1. Client and queue (`sendTaskLater`, `reorderSteps`, the `later` change)
+- [x] 2. Rows and the count
+- [x] 3. What the sheet offers a step (`domain/taskSheet.ts`)
+- [x] 4. The sheet's new parts (Later, Order)
+- [x] 5. The goal's page
+- [x] 6. Add step
 - [x] Checkpoint: tests, lint, build by a Sonnet agent
 - [x] 7. Docs (this repo and parent repo)
 - [x] Review (fixes before the check)

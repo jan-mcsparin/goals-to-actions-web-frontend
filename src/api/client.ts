@@ -712,14 +712,16 @@ export async function addTask(task: NewTask, taskId = newDeviceId()): Promise<Ta
   if (existing) return taskOut(existing)
   const title = task.title.trim()
   if (!title) throw new Error('A task needs a title')
-  if (task.goalId) findActiveGoal(task.goalId)
+  const goal = task.goalId ? findActiveGoal(task.goalId) : undefined
 
   const today = toLocalDay(new Date())
+  // A one-off goal's step with no day and no due date waits on the goal, in no week (API #72).
+  const waits = goal?.type === 'oneOff' && !task.dueDate
   const added = newStoredTask({
     id: taskId,
     title,
     origin: 'byHand',
-    week: taskWeek(task.dueDate),
+    week: waits ? null : taskWeek(task.dueDate),
     goalId: task.goalId ?? null,
     dueDate: task.dueDate ?? null,
     timeOfDay: task.timeOfDay ? { ...task.timeOfDay } : null,
@@ -869,8 +871,11 @@ function findRecurringItem(itemId: string): RecurringItem {
 
 // Back to the bank, in the week the change was made in; the day is cleared and the rollover
 // count stays. Refused once the task has left that week, as the API does (a 409).
+// A waiting task added by hand, such as a one-off goal's step, goes in this week's bank (API #72).
 export async function moveTaskToBank(taskId: string, week: string): Promise<Task> {
   if (realApi) return realPlan.moveTaskToBank(taskId, week)
+  const waiting = findTask(taskId)
+  if (waiting.week === null && waiting.state === 'open' && waiting.origin === 'byHand') return bankWaiting(waiting)
   const task = findPlannedTask(taskId)
   checkWeek(task, week)
   replaceTask(task, inTheBank(task))
@@ -935,6 +940,42 @@ export async function updateTask(taskId: string, edit: TaskEdit): Promise<Task> 
   if (task.state !== 'open') throw new RefusedError(`A ${task.state} task can't be edited.`)
   replaceTask(task, { ...task, title: edit.title, dueDate: edit.dueDate ?? null, timeOfDay: edit.timeOfDay ?? null })
   return taskOut(task)
+}
+
+function bankWaiting(task: StoredTask): Task {
+  const goal = store.goals.find((candidate) => candidate.id === task.goalId)
+  replaceTask(task, inTheBank({ ...task, week: thisWeek() }))
+  task.setAside = goal !== undefined && goal.status !== 'active'
+  return taskOut(task)
+}
+
+// A one-off goal's step leaves its week, from a day or the bank, and waits on the goal again.
+// Refused for any other task and once done; sent again, nothing changes (API #72).
+export async function sendTaskLater(taskId: string): Promise<Task> {
+  if (realApi) return realPlan.sendTaskLater(taskId)
+  const task = findTask(taskId)
+  const goal = store.goals.find((candidate) => candidate.id === task.goalId)
+  if (task.origin !== 'byHand' || goal?.type !== 'oneOff') throw new RefusedError('Only a step can wait on its goal.')
+  if (task.state !== 'open') throw new RefusedError(`A ${task.state} step can't wait.`)
+  if (task.week !== null && task.week < thisWeek()) throw new RefusedError('That week has closed.')
+  replaceTask(task, { ...task, week: null, plannedDay: null, placedByHand: false })
+  task.setAside = false
+  return taskOut(task)
+}
+
+// Every step the goal's page lists, in the new order; a list that doesn't match is refused.
+export async function reorderSteps(goalId: string, ids: string[]): Promise<GoalDetail> {
+  if (realApi) return realGoals.reorderSteps(goalId, ids)
+  const goal = findGoal(goalId)
+  if (goal.type !== 'oneOff') throw new RefusedError('Only a one-off goal has steps.')
+  const steps = stepsOf(goal)
+  const listed = new Set(ids)
+  if (ids.length !== steps.length || listed.size !== ids.length || steps.some((step) => !listed.has(step.id))) {
+    throw new RefusedError("That isn't the goal's steps.")
+  }
+  const slots = steps.map((step) => store.tasks.indexOf(step))
+  ids.forEach((id, index) => (store.tasks[slots[index]] = steps.find((step) => step.id === id)!))
+  return getGoal(goalId)
 }
 
 // A waiting task (no row yet, such as a one-off goal's undated step) gets its row on the day, in
@@ -1134,7 +1175,8 @@ function listedGoal(goal: StoredGoal): ListedGoal {
   return { ...goalOut(goal), progress: progressOf(goal), weekProgress: weekProgressOf(goal) }
 }
 
-// A one-off goal's steps: its tasks in the order added, dropped ones left out.
+// A one-off goal's steps: its tasks in hand order (the order added, until reordered), dropped
+// ones left out.
 function stepsOf(goal: StoredGoal): StoredTask[] {
   if (goal.type !== 'oneOff') return []
   return store.tasks.filter((task) => task.goalId === goal.id && task.state !== 'dropped')

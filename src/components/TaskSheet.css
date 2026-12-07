@@ -36,12 +36,63 @@
 }
 
 .task-sheet-when {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
   margin-bottom: 0.75rem;
 }
 
 .task-sheet-when.is-one {
   grid-template-columns: 1fr;
+}
+
+.task-sheet-when.is-two {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.task-sheet-when.is-three {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+/* A step's Order: its place, then ↑ ↓ at the right (spec 113). */
+.task-sheet-order {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0.75rem 0;
+}
+
+.task-sheet-order > div {
+  flex: 1;
+}
+
+.task-sheet-order p {
+  margin: 0.125rem 0 0;
+}
+
+.task-sheet-order button {
+  width: 2.75rem;
+  height: 2.75rem;
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+  background: transparent;
+  color: var(--accent);
+  font: inherit;
+  font-size: 1.125rem;
+}
+
+.task-sheet-order button:disabled {
+  color: var(--muted);
+  opacity: 0.5;
+}
+
+.task-sheet-order button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.task-sheet-order .task-sheet-order-message {
+  flex-basis: 100%;
+  color: var(--muted);
+  font-size: 0.875rem;
 }
 
 /* Day and time side by side, each half. */

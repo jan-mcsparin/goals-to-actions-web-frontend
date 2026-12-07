@@ -1,5 +1,6 @@
 import { useId } from 'react'
 import type { Choice, Placement, TaskDraft } from '../domain/add.ts'
+import { LATER_LINE } from '../domain/steps.ts'
 import './AddSheet.css'
 import './editForm.css'
 import './segments.css'
@@ -9,6 +10,8 @@ const PLACEMENTS: { value: Placement; label: string }[] = [
   { value: 'inBank', label: 'In the bank' },
   { value: 'onADay', label: 'On a day' },
 ]
+// A one-off goal's step can also wait on the goal (spec 113).
+const STEP_PLACEMENTS = [...PLACEMENTS, { value: 'later' as const, label: 'Later' }]
 
 type TaskFormProps = {
   draft: TaskDraft
@@ -19,11 +22,13 @@ type TaskFormProps = {
   message?: string
   onChange: (changes: Partial<TaskDraft>) => void
   onSave: () => void
+  // Add step: no goal to pick, and When offers Later.
+  forStep?: boolean
 }
 
 // The Add sheet's Task tab: the title, When, the day or due date it shows, and the goal. Only the
 // title is required, and on a day, the day.
-export function TaskForm({ draft, goals, goalsMessage, today, canSave, message, onChange, onSave }: TaskFormProps) {
+export function TaskForm({ draft, goals, goalsMessage, today, canSave, message, onChange, onSave, forStep = false }: TaskFormProps) {
   const titleId = useId()
   const goalId = useId()
   const goalsNoteId = useId()
@@ -42,7 +47,7 @@ export function TaskForm({ draft, goals, goalsMessage, today, canSave, message, 
         if (canSave) onSave()
       }}
     >
-      <label htmlFor={titleId}>Title</label>
+      <label htmlFor={titleId}>{forStep ? 'What' : 'Title'}</label>
       <input
         id={titleId}
         data-autofocus
@@ -55,8 +60,8 @@ export function TaskForm({ draft, goals, goalsMessage, today, canSave, message, 
       <fieldset className="task-form-placement">
         <legend>When</legend>
         {/* Native radios: arrow keys move the choice. */}
-        <div className="task-form-when">
-          {PLACEMENTS.map((placement) => (
+        <div className={forStep ? 'task-form-when is-four' : 'task-form-when'}>
+          {(forStep ? STEP_PLACEMENTS : PLACEMENTS).map((placement) => (
             <label key={placement.value}>
               <input
                 type="radio"
@@ -71,7 +76,9 @@ export function TaskForm({ draft, goals, goalsMessage, today, canSave, message, 
         </div>
       </fieldset>
 
-      {draft.placement === 'onADay' ? (
+      {draft.placement === 'later' ? (
+        <p className="edit-form-note">{LATER_LINE}</p>
+      ) : draft.placement === 'onADay' ? (
         <>
           <div className="add-form-row task-form-day">
             <div>
@@ -124,24 +131,28 @@ export function TaskForm({ draft, goals, goalsMessage, today, canSave, message, 
         </>
       )}
 
-      <label htmlFor={goalId}>Goal</label>
-      <select
-        id={goalId}
-        value={draft.goalId}
-        aria-describedby={goalsMessage ? goalsNoteId : undefined}
-        onChange={(event) => onChange({ goalId: event.target.value })}
-      >
-        <option value="">None</option>
-        {goals.map((goal) => (
-          <option key={goal.id} value={goal.id}>
-            {goal.label}
-          </option>
-        ))}
-      </select>
-      {goalsMessage && (
-        <p id={goalsNoteId} className="edit-form-note">
-          {goalsMessage}
-        </p>
+      {!forStep && (
+        <>
+          <label htmlFor={goalId}>Goal</label>
+          <select
+            id={goalId}
+            value={draft.goalId}
+            aria-describedby={goalsMessage ? goalsNoteId : undefined}
+            onChange={(event) => onChange({ goalId: event.target.value })}
+          >
+            <option value="">None</option>
+            {goals.map((goal) => (
+              <option key={goal.id} value={goal.id}>
+                {goal.label}
+              </option>
+            ))}
+          </select>
+          {goalsMessage && (
+            <p id={goalsNoteId} className="edit-form-note">
+              {goalsMessage}
+            </p>
+          )}
+        </>
       )}
 
       {message && (

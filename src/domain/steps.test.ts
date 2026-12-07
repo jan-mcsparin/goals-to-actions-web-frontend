@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { NewTask } from '../api/types.ts'
 import { aTask } from '../test/tasks.ts'
 import type { Change } from './replay.ts'
-import { replaySteps, stepCount, stepRows } from './steps.ts'
+import { orderLine, reordered, replaySteps, stepCount, stepHeading, stepPlace, stepRows } from './steps.ts'
 
 const GOAL = 'goal-garage'
 const CHECK_OFF = { completedAt: '2026-11-11T16:00:00.000Z', completedOn: '2026-11-11', valueLogged: null }
@@ -12,11 +12,13 @@ function aStep(id: string, fields: Parameters<typeof aTask>[1] = {}) {
 }
 
 describe('stepRows', () => {
-  it('says where each step is: its day, with a time; the bank; its due date; or nothing while it waits', () => {
+  it("says where each step is: its day, with a time; this or next week's bank; or not in a week yet", () => {
     const rows = stepRows([
       aStep('on-a-day', { week: '2026-11-30', plannedDay: '2026-12-02' }),
       aStep('timed', { week: '2026-11-30', plannedDay: '2026-12-02', timeOfDay: { kind: 'at', time: '16:30' } }),
-      aStep('bank', { week: '2026-11-09' }),
+      aStep('bank', { week: '2026-11-30' }),
+      aStep('rolled', { week: '2026-11-23' }),
+      aStep('next-bank', { week: '2026-12-07' }),
       aStep('due', { dueDate: '2026-12-04' }),
       aStep('waiting'),
     ], '2026-12-01')
@@ -24,19 +26,21 @@ describe('stepRows', () => {
     expect(rows.map((row) => [row.stepId, row.line])).toEqual([
       ['on-a-day', 'Wed, Dec 2'],
       ['timed', 'Wed, Dec 2 at 4:30 p.m.'],
-      ['bank', 'In the bank'],
-      ['due', 'Due Fri, Dec 4'],
-      ['waiting', undefined],
+      ['bank', "In this week's bank"],
+      ['rolled', "In this week's bank"],
+      ['next-bank', "In next week's bank"],
+      ['due', 'Not in a week yet · due Fri, Dec 4'],
+      ['waiting', 'Not in a week yet'],
     ])
-    expect(rows.map((row) => row.waiting)).toEqual([false, false, false, true, true])
+    expect(rows.map((row) => row.waiting)).toEqual([false, false, false, false, false, true, true])
   })
 
-  it('shows a done step checked, with no second line, in its place', () => {
+  it('shows a done step checked, reading Done, in its place', () => {
     const rows = stepRows([aStep('first', { state: 'done', week: '2026-11-09', plannedDay: '2026-11-10' }), aStep('second')], '2026-12-01')
 
     expect(rows.map((row) => [row.stepId, row.done, row.line])).toEqual([
-      ['first', true, undefined],
-      ['second', false, undefined],
+      ['first', true, 'Done'],
+      ['second', false, 'Not in a week yet'],
     ])
     expect(rows[0].title).toBe('first')
   })
@@ -63,9 +67,28 @@ describe('stepRows', () => {
 
 describe('stepCount', () => {
   it('counts the steps done out of those listed', () => {
-    expect(stepCount([])).toBe('0 of 0 done')
+    expect(stepCount([])).toBe('No steps yet')
     expect(stepCount([aStep('a', { state: 'done' }), aStep('b')])).toBe('1 of 2 done')
     expect(stepCount([aStep('a', { state: 'done' }), aStep('b', { state: 'done' })])).toBe('2 of 2 done')
+  })
+})
+
+describe("a step's place in the hand order", () => {
+  const steps = ['a', 'b', 'c', 'd', 'e'].map((id) => aStep(id))
+
+  it('reads as Step 4 of 5 and 4th of 5', () => {
+    const place = stepPlace(steps, 'd')!
+
+    expect([stepHeading(place), orderLine(place)]).toEqual(['Step 4 of 5', '4th of 5'])
+    expect(orderLine(stepPlace(steps, 'a')!)).toBe('1st of 5')
+    expect(stepPlace(steps, 'z')).toBeUndefined()
+  })
+
+  it('moves a step one place up or down, and not past either end', () => {
+    expect(reordered(steps, 'd', 'up')).toEqual(['a', 'b', 'd', 'c', 'e'])
+    expect(reordered(steps, 'd', 'down')).toEqual(['a', 'b', 'c', 'e', 'd'])
+    expect(reordered(steps, 'a', 'up')).toBeUndefined()
+    expect(reordered(steps, 'e', 'down')).toBeUndefined()
   })
 })
 
@@ -115,5 +138,23 @@ describe('replaySteps', () => {
     )
 
     expect(steps[0]).toMatchObject({ week: '2026-11-09', plannedDay: null })
+  })
+
+  it("sends a step to the bank (a waiting one to the change's week), back to Later, and renames it", () => {
+    const steps = [aStep('day', { week: '2026-11-30', plannedDay: '2026-12-02' }), aStep('waiting'), aStep('bank', { week: '2026-11-30' })]
+    const changes: Change[] = [
+      { kind: 'toBank', id: 'c1', taskId: 'day', week: '2026-11-30' },
+      { kind: 'toBank', id: 'c2', taskId: 'waiting', week: '2026-11-30' },
+      { kind: 'later', id: 'c3', taskId: 'bank' },
+      { kind: 'edit', id: 'c4', taskId: 'day', edit: { title: 'Book the condo', dueDate: null, timeOfDay: null } },
+    ]
+
+    const shown = replaySteps(steps, changes, GOAL)
+
+    expect(shown.map((step) => [step.id, step.title, step.week, step.plannedDay])).toEqual([
+      ['day', 'Book the condo', '2026-11-30', null],
+      ['waiting', 'waiting', '2026-11-30', null],
+      ['bank', 'bank', null, null],
+    ])
   })
 })

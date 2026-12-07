@@ -8,6 +8,7 @@ import {
   moveTaskToBank,
   placeTask,
   rateUrge,
+  sendTaskLater,
   swapTasks,
   updateTask,
   uncheckTask,
@@ -40,6 +41,7 @@ vi.mock('./client.ts', async (importOriginal) => {
     placeTask: vi.fn(),
     moveTaskToBank: vi.fn(),
     swapTasks: vi.fn(),
+    sendTaskLater: vi.fn(),
     updateTask: vi.fn(),
     answerQuitDay: vi.fn(),
     clearQuitDay: vi.fn(),
@@ -54,7 +56,7 @@ const CHECK_OFF = { completedAt: '2026-11-11T16:00:00.000Z', completedOn: '2026-
 
 const checkOff = (id: string, taskId = 't1'): Change => ({ kind: 'checkOff', id, taskId, checkOff: CHECK_OFF })
 
-const sends = [addTask, checkOffTask, uncheckTask, placeTask, moveTaskToBank, swapTasks, updateTask, answerQuitDay, clearQuitDay, rateUrge, clearUrgeRating]
+const sends = [addTask, checkOffTask, uncheckTask, placeTask, moveTaskToBank, swapTasks, sendTaskLater, updateTask, answerQuitDay, clearQuitDay, rateUrge, clearUrgeRating]
 
 beforeEach(() => {
   resetPlanStore()
@@ -78,6 +80,7 @@ describe('enqueue and send', () => {
     const edit = { title: 'Call the vet', dueDate: null, timeOfDay: null }
     await enqueue({ kind: 'edit', id: 'c7', taskId: 't1', edit })
     await enqueue({ kind: 'swap', id: 'c8', taskId: 't1', week: NEXT_WEEK, bankWeek: WEEK, bankTaskId: 't2', day: '2026-11-17' })
+    await enqueue({ kind: 'later', id: 'c9', taskId: 't1' })
     await flush()
 
     expect(checkOffTask).toHaveBeenCalledWith('t1', CHECK_OFF)
@@ -87,6 +90,7 @@ describe('enqueue and send', () => {
     expect(swapTasks).toHaveBeenCalledWith('t1', { week: WEEK, bankTaskId: 't2', day: '2026-11-12' })
     expect(addTask).toHaveBeenCalledWith(task, 't3')
     expect(updateTask).toHaveBeenCalledWith('t1', edit)
+    expect(sendTaskLater).toHaveBeenCalledWith('t1')
     expect(swapTasks).toHaveBeenCalledWith('t1', { week: NEXT_WEEK, bankWeek: WEEK, bankTaskId: 't2', day: '2026-11-17' })
     expect(waitingCount()).toBe(0)
   })

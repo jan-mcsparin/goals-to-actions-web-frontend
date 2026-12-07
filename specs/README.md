@@ -113,14 +113,15 @@ Order: 079 → 080 and 082 → 081 → 083.
 
 ### Design review round 1 (drafted 2026-12-04)
 
-From the [brief](../../docs/briefs/design-review-round-1.md). The rest of its issues (#113 to #117, #119 to #122) are small enough that their acceptance criteria are the spec; re-plan (#123) gets one after #118 is built. Each needs its API piece first ([its map](../../api/specs/README.md), modules 18 to 20).
+From the [brief](../../docs/briefs/design-review-round-1.md). The rest of its issues (#114 to #117, #119 to #122) are small enough that their acceptance criteria are the spec; re-plan (#123) gets one after #118 is built. Each needs its API piece first ([its map](../../api/specs/README.md), modules 18 to 20).
 
 | Module id | Spec | Issue | Responsibility | Depends on |
 |---|---|---|---|---|
 | `task-sheet` | [112](112-task-sheet.md) | #112 | Circle ticks, name opens one task sheet: rename, time, day or bank, swap (across weeks too), Not this time, Delete; the ⋯ menu goes (done) | API #72 |
+| `one-off-steps` | [113](113-one-off-steps.md) | #113 | A one-off goal's steps as task rows; the task sheet with Step 4 of 5, Later and Order; Add step stays open | API #72, spec 112 |
 | `plan-next-week` | [118](118-plan-next-week.md) | #118 | Plan next week from Week on any day, Wrap up as its own link, the planning-time setting | API #76, #74 |
 
-Order: 112 (after API #70 and #72) → the goal-page issues → 118.
+Order: 112 (after API #70 and #72) → 113 and the other goal-page issues → 118.
 
 ## Decisions shared by these specs
 

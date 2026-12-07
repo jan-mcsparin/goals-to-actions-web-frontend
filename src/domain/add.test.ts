@@ -31,7 +31,10 @@ import {
   WEEKDAY_OPTIONS,
   type GoalDraft,
   type RepeatOption,
+  stepChanges,
+  type TaskDraft,
 } from './add.ts'
+import { aWeekRead } from '../test/weeks.ts'
 import { repeatText } from './recurring.ts'
 
 const WEDNESDAY = '2026-11-11'
@@ -622,5 +625,38 @@ describe('deadlineNote', () => {
     const quitting = { ...draft, type: 'quitting' as const, startDate: '2026-11-20' }
     expect(deadlineNote({ ...quitting, deadline: '2026-11-19' }, TODAY)).toBe("That's before the start date.")
     expect(deadlineNote({ ...quitting, deadline: '2026-11-20' }, TODAY)).toBeUndefined()
+  })
+})
+
+describe("a new step's changes (spec 113)", () => {
+  const ids = { taskId: 'step-1', goalId: 'goal-trip', goalLabel: 'Plan the ski trip' }
+  const current = aWeekRead({ week: '2026-11-09', nextWeekOpen: false })
+  const step = (fields: Partial<TaskDraft>): TaskDraft => ({ ...emptyTaskDraft('later'), title: 'Buy lift passes', ...fields })
+
+  it('Later: added with no day, no due date and no place', () => {
+    expect(stepChanges(step({ dueDate: '2026-11-13' }), ids, current, '2026-11-11')).toEqual([
+      { kind: 'addTask', taskId: 'step-1', task: { title: 'Buy lift passes', goalId: 'goal-trip' }, goalLabel: 'Plan the ski trip', place: null },
+    ])
+  })
+
+  it("In the bank: added, then sent to this week's bank carrying the step", () => {
+    const [added, banked] = stepChanges(step({ placement: 'inBank' }), ids, current, '2026-11-11')
+
+    expect(added).toMatchObject({ kind: 'addTask', place: null })
+    expect(banked).toMatchObject({ kind: 'toBank', taskId: 'step-1', week: '2026-11-09', task: { id: 'step-1', title: 'Buy lift passes', week: null } })
+  })
+
+  it('In the bank with a due date in an open week: the API banks it there, so one change', () => {
+    expect(stepChanges(step({ placement: 'inBank', dueDate: '2026-11-13' }), ids, current, '2026-11-11')).toEqual([
+      expect.objectContaining({ kind: 'addTask', place: { week: '2026-11-09', day: null } }),
+    ])
+  })
+
+  it('On today and on a day: added on the day', () => {
+    expect(stepChanges(step({ placement: 'onToday' }), ids, current, '2026-11-11')[0]).toMatchObject({
+      task: { day: '2026-11-11' },
+      place: { week: '2026-11-09', day: '2026-11-11' },
+    })
+    expect(stepChanges(step({ placement: 'onADay', day: '2026-11-13' }), ids, current, '2026-11-11')).toHaveLength(1)
   })
 })

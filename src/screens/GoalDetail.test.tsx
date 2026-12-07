@@ -888,7 +888,7 @@ describe("GoalDetail, a one-off goal's steps (spec 031)", () => {
       ['Put up the shelves', 'false'],
     ])
     expect(within(section).getByText('Fri, Nov 13')).toBeDefined()
-    expect(within(section).getByText('In the bank')).toBeDefined()
+    expect(within(section).getByText("In this week's bank")).toBeDefined()
     expect(screen.queryByRole('region', { name: 'Milestones' })).toBeNull()
     expect(screen.queryByRole('region', { name: 'Next check-in' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Check in' })).toBeNull()
@@ -907,52 +907,92 @@ describe("GoalDetail, a one-off goal's steps (spec 031)", () => {
     expect(within(section).getByText('3 of 6 done')).toBeDefined()
   })
 
-  it('puts a waiting step on a day from its sheet, today first', async () => {
+  async function openStep(section: HTMLElement, title: string, heading: string) {
+    await userEvent.setup().click(within(section).getByRole('button', { name: new RegExp(`^${title}`) }))
+    return screen.getByRole('dialog', { name: heading })
+  }
+
+  it('opens a step in the task sheet: Step 6 of 6, When with Later, and Order (spec 113)', async () => {
+    const section = await steps()
+
+    const sheet = await openStep(section, 'Put up the shelves', 'Step 6 of 6')
+
+    expect(within(sheet).getByRole('radio', { name: 'Later' })).toHaveProperty('checked', true)
+    expect(within(sheet).getByText('6th of 6')).toBeDefined()
+    expect(within(sheet).getByRole('button', { name: 'Move down' })).toHaveProperty('disabled', true)
+    expect(within(sheet).queryByRole('button', { name: 'Swap' })).toBeNull()
+    expect(within(sheet).queryByRole('button', { name: /^From / })).toBeNull()
+    expect(within(sheet).getByRole('button', { name: 'Not doing it' })).toBeDefined()
+    expect(within(sheet).getByRole('button', { name: 'Delete (made by mistake)' })).toBeDefined()
+  })
+
+  it('puts a waiting step on a day from its sheet, shown at once', async () => {
     const user = userEvent.setup()
     const section = await steps()
 
-    await user.click(within(section).getByRole('button', { name: /^Put up the shelves/ }))
-    const sheet = screen.getByRole('dialog', { name: 'Put up the shelves' })
-    const day = within(sheet).getByLabelText('Put on a day')
+    const sheet = await openStep(section, 'Put up the shelves', 'Step 6 of 6')
+    await user.click(within(sheet).getByRole('radio', { name: 'On a day' }))
+    const day = within(sheet).getByLabelText('Day')
     expect(day).toHaveProperty('value', TODAY)
     expect(day).toHaveProperty('min', TODAY)
     fireEvent.change(day, { target: { value: '2026-11-13' } })
-    await user.click(within(sheet).getByRole('button', { name: 'Put it there' }))
+    await user.click(within(sheet).getByRole('button', { name: 'Save' }))
 
     expect(queued()[0]).toMatchObject({ kind: 'place', taskId: 'task-shelves-up', day: '2026-11-13' })
     expect(await within(section).findAllByText('Fri, Nov 13')).toHaveLength(2)
+    expect(screen.getByText('Set for Fri, Nov 13.')).toBeDefined()
+  })
+
+  it("puts a waiting step in this week's bank, and sends one on a day Later", async () => {
+    const user = userEvent.setup()
+    const section = await steps()
+
+    let sheet = await openStep(section, 'Put up the shelves', 'Step 6 of 6')
+    await user.click(within(sheet).getByRole('radio', { name: 'In the bank' }))
+    await user.click(within(sheet).getByRole('button', { name: 'Save' }))
+    sheet = await openStep(section, 'Haul boxes to the dump', 'Step 4 of 6')
+    await user.click(within(sheet).getByRole('radio', { name: 'Later' }))
+    await user.click(within(sheet).getByRole('button', { name: 'Save' }))
+
+    expect(queued().map((change) => change.kind)).toEqual(['toBank', 'later'])
+    expect(within(section).getAllByText("In this week's bank")).toHaveLength(2)
+    expect(within(section).getByText('Not in a week yet')).toBeDefined()
   })
 
   it("can't tick a step put on a day in a week that hasn't started", async () => {
     const user = userEvent.setup()
     const section = await steps()
 
-    await user.click(within(section).getByRole('button', { name: /^Put up the shelves/ }))
-    const sheet = screen.getByRole('dialog', { name: 'Put up the shelves' })
-    fireEvent.change(within(sheet).getByLabelText('Put on a day'), { target: { value: '2026-11-17' } })
-    await user.click(within(sheet).getByRole('button', { name: 'Put it there' }))
+    const sheet = await openStep(section, 'Put up the shelves', 'Step 6 of 6')
+    await user.click(within(sheet).getByRole('radio', { name: 'On a day' }))
+    fireEvent.change(within(sheet).getByLabelText('Day'), { target: { value: '2026-11-17' } })
+    await user.click(within(sheet).getByRole('button', { name: 'Save' }))
 
     expect(await within(section).findByText('Tue, Nov 17')).toBeDefined()
     expect(stepCheck(section, 'Put up the shelves')).toHaveProperty('disabled', true)
     expect(stepCheck(section, 'Sort the garage shelves')).toHaveProperty('disabled', false)
   })
 
-  it('offers Put on a day only for a waiting step', async () => {
+  it('moves a step up from its sheet, and the sheet says its new place', async () => {
     const user = userEvent.setup()
     const section = await steps()
 
-    await user.click(within(section).getByRole('button', { name: /^Sort the garage shelves/ }))
-    const sheet = screen.getByRole('dialog', { name: 'Sort the garage shelves' })
-    expect(within(sheet).queryByRole('button', { name: 'Put it there' })).toBeNull()
-    expect(within(sheet).getByRole('button', { name: 'Delete step' })).toBeDefined()
+    const sheet = await openStep(section, 'Put up the shelves', 'Step 6 of 6')
+    await user.click(within(sheet).getByRole('button', { name: 'Move up' }))
+
+    expect(await within(sheet).findByText('5th of 6')).toBeDefined()
+    expect(within(section).getAllByRole('checkbox').map((box) => box.getAttribute('aria-label')).slice(4)).toEqual([
+      'Put up the shelves',
+      'Sort the garage shelves',
+    ])
   })
 
   it('deletes a step once asked', async () => {
     const user = userEvent.setup()
     const section = await steps()
 
-    await user.click(within(section).getByRole('button', { name: /^Put up the shelves/ }))
-    await user.click(within(screen.getByRole('dialog', { name: 'Put up the shelves' })).getByRole('button', { name: 'Delete step' }))
+    const sheet = await openStep(section, 'Put up the shelves', 'Step 6 of 6')
+    await user.click(within(sheet).getByRole('button', { name: 'Delete (made by mistake)' }))
     const asking = screen.getByRole('dialog', { name: 'Delete “Put up the shelves”? It goes as if it was never made.' })
     await user.click(within(asking).getByRole('button', { name: 'Delete' }))
 
@@ -960,27 +1000,54 @@ describe("GoalDetail, a one-off goal's steps (spec 031)", () => {
     expect(within(section).getByText('3 of 5 done')).toBeDefined()
   })
 
-  it('adds a step with or without a due date', async () => {
+  it('drops a step with Not doing it, once asked', async () => {
+    const user = userEvent.setup()
+    const section = await steps()
+
+    const sheet = await openStep(section, 'Put up the shelves', 'Step 6 of 6')
+    await user.click(within(sheet).getByRole('button', { name: 'Not doing it' }))
+    const asking = screen.getByRole('dialog', { name: /^Not doing “Put up the shelves”\?/ })
+    await user.click(within(asking).getByRole('button', { name: 'Not doing it' }))
+
+    await waitFor(() => expect(within(section).queryByText('Put up the shelves')).toBeNull())
+  })
+
+  it('adds steps one after another: Later first, the sheet staying open with What cleared and focused (spec 113)', async () => {
     const user = userEvent.setup()
     const section = await steps()
 
     await user.click(within(section).getByRole('button', { name: '+ Add step' }))
-    let sheet = screen.getByRole('dialog', { name: 'Add step' })
-    await user.type(within(sheet).getByLabelText('Title'), 'Book the movers')
-    fireEvent.change(within(sheet).getByLabelText('Due date (optional)'), { target: { value: '2026-12-04' } })
+    const sheet = screen.getByRole('dialog', { name: 'Add step' })
+    expect(within(sheet).getByText('For Clear out the garage. The sheet stays open for the next one.')).toBeDefined()
+    expect(within(sheet).getByRole('radio', { name: 'Later' })).toHaveProperty('checked', true)
+    expect(within(sheet).queryByRole('button', { name: 'Task' })).toBeNull()
+    expect(within(sheet).queryByLabelText('Goal')).toBeNull()
+    await user.type(within(sheet).getByLabelText('What'), 'Book the movers')
     await user.click(within(sheet).getByRole('button', { name: 'Save' }))
+
+    expect(screen.getByRole('dialog', { name: 'Add step' })).toBe(sheet)
+    expect(within(sheet).getByRole('status').textContent).toBe('Step added.')
+    expect(within(sheet).getByLabelText('What')).toHaveProperty('value', '')
+    expect(document.activeElement).toBe(within(sheet).getByLabelText('What'))
+    expect(within(sheet).getByRole('radio', { name: 'Later' })).toHaveProperty('checked', true)
+
+    await user.click(within(sheet).getByRole('radio', { name: 'In the bank' }))
+    await user.type(within(sheet).getByLabelText('What'), 'Buy hooks')
+    await user.click(within(sheet).getByRole('button', { name: 'Save' }))
+
     expect(within(section).getByText('Book the movers')).toBeDefined()
-    expect(within(section).getByText('3 of 7 done')).toBeDefined()
+    expect(within(section).getByText('Buy hooks')).toBeDefined()
+    expect(within(section).getByText('3 of 8 done')).toBeDefined()
+    expect(queued().map((change) => change.kind)).toEqual(['addTask', 'addTask', 'toBank'])
+    await user.click(within(sheet).getByRole('button', { name: 'Close' }))
+    expect(screen.queryByRole('dialog', { name: 'Add step' })).toBeNull()
+  })
 
-    await user.click(within(section).getByRole('button', { name: '+ Add step' }))
-    sheet = screen.getByRole('dialog', { name: 'Add step' })
-    await user.type(within(sheet).getByLabelText('Title'), 'Buy hooks')
-    await user.click(within(sheet).getByRole('button', { name: 'Save' }))
+  it('reads No steps yet on a one-off goal with none', async () => {
+    store.tasks = store.tasks.filter((task) => task.goalId !== 'goal-garage')
+    const section = await steps()
 
-    expect(queued().map((change) => change.kind === 'addTask' && change.task)).toEqual([
-      { title: 'Book the movers', goalId: 'goal-garage', dueDate: '2026-12-04' },
-      { title: 'Buy hooks', goalId: 'goal-garage' },
-    ])
+    expect(within(section).getByText('No steps yet')).toBeDefined()
   })
 
   it("shows a paused goal's steps read-only, with no Add step", async () => {
@@ -991,15 +1058,14 @@ describe("GoalDetail, a one-off goal's steps (spec 031)", () => {
     expect(within(section).queryByRole('button', { name: '+ Add step' })).toBeNull()
   })
 
-  it("keeps Delete step on a paused goal's step, with no Put on a day", async () => {
-    const user = userEvent.setup()
+  it("keeps Delete on a paused goal's step, and nothing else", async () => {
     await pauseGoal('goal-garage')
     const section = await steps()
 
-    await user.click(within(section).getByRole('button', { name: /^Put up the shelves/ }))
-    const sheet = screen.getByRole('dialog', { name: 'Put up the shelves' })
-    expect(within(sheet).queryByRole('button', { name: 'Put it there' })).toBeNull()
-    expect(within(sheet).getByRole('button', { name: 'Delete step' })).toBeDefined()
+    const sheet = await openStep(section, 'Put up the shelves', 'Step 6 of 6')
+    expect(within(sheet).queryByRole('button', { name: 'Save' })).toBeNull()
+    expect(within(sheet).queryByRole('button', { name: 'Move up' })).toBeNull()
+    expect(within(sheet).getByRole('button', { name: 'Delete (made by mistake)' })).toBeDefined()
   })
 
   it('shows a step ticked on Today done when the page opens', async () => {

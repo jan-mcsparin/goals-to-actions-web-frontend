@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest'
 import type { Task } from '../api/types.ts'
 import { offers, type SheetContext } from '../domain/taskSheet.ts'
 import { aTask } from '../test/tasks.ts'
+import { LATER_LINE } from '../domain/steps.ts'
 import { TaskSheet } from './TaskSheet.tsx'
 
 const TODAY = '2026-11-11'
@@ -12,8 +13,9 @@ const session = aTask('lift', { title: 'Lift', goalId: 'g1', goalLabel: 'Be stro
 const haircut = aTask('haircut', { title: 'Haircut', plannedDay: TODAY, placedByHand: true })
 const bike = aTask('bike', { title: 'Fix the bike tire' })
 
-function show(task: Task, more: Partial<SheetContext> = {}) {
+function show(task: Task, more: Partial<SheetContext> = {}, orderMessage?: string) {
   const handlers = {
+    onReorder: vi.fn(),
     onTick: vi.fn(),
     onSave: vi.fn(),
     onSwap: vi.fn(),
@@ -22,7 +24,7 @@ function show(task: Task, more: Partial<SheetContext> = {}) {
     onOpenGoal: vi.fn(),
     onClose: vi.fn(),
   }
-  render(<TaskSheet open task={task} offer={offers(task, { ...context, ...more })} {...handlers} />)
+  render(<TaskSheet open task={task} offer={offers(task, { ...context, ...more })} orderMessage={orderMessage} {...handlers} />)
   return handlers
 }
 
@@ -105,5 +107,45 @@ describe('TaskSheet', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Save' }))
 
     expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ timeOfDay: { kind: 'by', time: '16:30' } }))
+  })
+
+  describe("a one-off goal's step (spec 113)", () => {
+    const passes = aTask('passes', { title: 'Buy lift passes', goalId: 'g2', goalLabel: 'Plan the ski trip', origin: 'byHand' })
+
+    it('heads it Step 4 of 5, offers Later, and moves it up or down at once', async () => {
+      const { onReorder, onSave } = show(passes, { step: { place: 4, of: 5 } })
+
+      expect(screen.getByRole('heading', { name: 'Step 4 of 5' })).toBeTruthy()
+      expect(screen.getByText('4th of 5')).toBeTruthy()
+      await userEvent.click(screen.getByRole('button', { name: 'Move up' }))
+      expect(onReorder).toHaveBeenCalledWith('up')
+      expect(onSave).not.toHaveBeenCalled()
+    })
+
+    it('Later shows its line and no date, and saves', async () => {
+      const { onSave } = show(passes, { step: { place: 4, of: 5 } })
+
+      await userEvent.click(screen.getByRole('radio', { name: 'Later' }))
+
+      expect(screen.getByText(LATER_LINE)).toBeTruthy()
+      expect(screen.queryByLabelText('Due by (optional)')).toBeNull()
+      await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+      expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ when: 'later' }))
+    })
+
+    it("can't move the first step up or the last down, and says why a move didn't happen", () => {
+      show(passes, { step: { place: 1, of: 1 } }, "Can't reorder offline. Try again when you're back online.")
+
+      expect(screen.getByRole('button', { name: 'Move up' })).toHaveProperty('disabled', true)
+      expect(screen.getByRole('button', { name: 'Move down' })).toHaveProperty('disabled', true)
+      expect(screen.getByRole('alert').textContent).toBe("Can't reorder offline. Try again when you're back online.")
+    })
+
+    it('from Today: no Later and no Order', () => {
+      show(passes)
+
+      expect(screen.queryByRole('radio', { name: 'Later' })).toBeNull()
+      expect(screen.queryByRole('button', { name: 'Move up' })).toBeNull()
+    })
   })
 })

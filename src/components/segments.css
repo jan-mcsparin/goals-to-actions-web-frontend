@@ -1,11 +1,16 @@
 /* A choice as segments, like Settings' intensity: the Add sheet's When (three) and a weekly
-   target's kind (two). Native radios inside labels, so arrow keys move the choice. */
+   target's kind (two); Add step's When has four. Native radios inside labels, so arrow keys move
+   the choice. */
 .task-form-when {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   padding: 0.125rem;
   border: 1px solid var(--line);
   border-radius: 999px;
+}
+
+.task-form-when.is-four {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
 }
 
 .edit-form .task-form-when label {

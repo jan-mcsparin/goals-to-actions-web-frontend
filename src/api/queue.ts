@@ -18,6 +18,7 @@ import {
   moveTaskToBank,
   placeTask,
   rateUrge,
+  sendTaskLater,
   swapTasks,
   uncheckTask,
   updateTask,
@@ -214,6 +215,8 @@ function send(change: Change): Promise<unknown> {
     }
     case 'edit':
       return updateTask(change.taskId, change.edit)
+    case 'later':
+      return sendTaskLater(change.taskId)
     case 'addTask':
       return addTask(change.task, change.taskId)
     case 'answerQuitDay':

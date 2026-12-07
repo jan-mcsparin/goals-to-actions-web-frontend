@@ -60,6 +60,10 @@ export async function moveTaskToBank(taskId: string, week: string): Promise<Task
   return request('POST', `/tasks/${taskId}/bank`, { week }, QUEUED)
 }
 
+export async function sendTaskLater(taskId: string): Promise<Task> {
+  return request('POST', `/tasks/${taskId}/later`, undefined, QUEUED)
+}
+
 export async function placeTask(taskId: string, week: string, day: string): Promise<Task> {
   return request('POST', `/tasks/${taskId}/place`, { week, day }, QUEUED)
 }

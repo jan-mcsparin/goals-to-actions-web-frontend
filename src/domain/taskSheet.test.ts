@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { aTask } from '../test/tasks.ts'
-import { changesFor, draftOf, offers, swapFor, type SheetContext } from './taskSheet.ts'
+import { changesFor, draftOf, offers, stepOffer, stepWeekStatus, swapFor, type SheetContext } from './taskSheet.ts'
 
 const WEEK = '2026-11-09'
 const NEXT = '2026-11-16'
@@ -218,5 +218,112 @@ describe('swapFor', () => {
       bankWeek: WEEK,
       bankTask: bike,
     })
+  })
+})
+
+describe("a one-off goal's step, on its goal's page (spec 113)", () => {
+  const place = { place: 4, of: 5 }
+  const onPage: SheetContext = { ...open, step: place, swapSources: [bike] }
+  const step = (fields: Parameters<typeof aTask>[1] = {}) =>
+    aTask('passes', { title: 'Buy lift passes', goalId: 'goal-trip', goalLabel: 'Plan the ski trip', origin: 'byHand', ...fields })
+  const onADay = step({ plannedDay: '2026-11-13', placedByHand: true })
+  const inBank = step({ dueDate: '2026-11-20' })
+  const waiting = step({ week: null })
+
+  it('heads it Step 4 of 5, offers Later and Order, and leaves out the goal link and Swap', () => {
+    const offer = offers(onADay, onPage)
+
+    expect(offer).toMatchObject({
+      heading: 'Step 4 of 5',
+      when: { bank: true, later: true, min: TODAY },
+      swap: [],
+      drop: 'Not doing it',
+      canDelete: true,
+      order: place,
+    })
+    expect(offer.from).toBeUndefined()
+  })
+
+  it("offers no Later for a step on a day in a week that hasn't opened", () => {
+    const nextWeek = step({ week: NEXT, plannedDay: '2026-11-17', placedByHand: true })
+
+    expect(offers(nextWeek, { ...onPage, weekStatus: 'notOpen' }).when).toMatchObject({ bank: false, later: false })
+  })
+
+  it('a waiting step can be ticked and starts on Later', () => {
+    expect(offers(waiting, onPage).canTick).toBe(true)
+    expect(draftOf(waiting).when).toBe('later')
+    expect(draftOf(inBank).when).toBe('bank')
+  })
+
+  it('a done step: tick to undo, no When', () => {
+    const offer = offers(step({ state: 'done', plannedDay: '2026-11-10' }), onPage)
+
+    expect(offer).toMatchObject({ editable: false, when: null })
+  })
+
+  it('opened from Today, a step is a task you added: its goal, Swap, no Later or Order', () => {
+    const offer = offers(onADay, { ...open, swapSources: [bike] })
+
+    expect(offer).toMatchObject({ heading: 'Added by you', from: { goalId: 'goal-trip' }, when: { later: false }, swap: [bike] })
+    expect(offer.order).toBeUndefined()
+  })
+
+  it('Later from a day: Saved for later', () => {
+    expect(changesFor(onADay, { ...draftOf(onADay), when: 'later' }, TODAY)).toEqual({
+      changes: [{ kind: 'later', taskId: 'passes' }],
+      message: 'Saved for later.',
+    })
+  })
+
+  it('Later from the bank clears the due date first', () => {
+    expect(changesFor(inBank, { ...draftOf(inBank), when: 'later' }, TODAY).changes).toEqual([
+      { kind: 'edit', taskId: 'passes', edit: { title: 'Buy lift passes', dueDate: null, timeOfDay: null } },
+      { kind: 'later', taskId: 'passes' },
+    ])
+  })
+
+  it("from Later to this week's bank or a day, carrying the step", () => {
+    expect(changesFor(waiting, { ...draftOf(waiting), when: 'bank' }, TODAY)).toEqual({
+      changes: [{ kind: 'toBank', taskId: 'passes', week: WEEK, task: waiting }],
+      message: "In this week's bank.",
+    })
+    expect(changesFor(waiting, { ...draftOf(waiting), when: 'day', day: '2026-11-19' }, TODAY)).toEqual({
+      changes: [{ kind: 'place', taskId: 'passes', week: WEEK, day: '2026-11-19', task: waiting }],
+      message: 'Set for Thu, Nov 19.',
+    })
+  })
+
+  it('a dated step already waiting keeps its due date when renamed', () => {
+    const datedWaiting = step({ week: null, dueDate: '2026-12-04' })
+
+    expect(changesFor(datedWaiting, { ...draftOf(datedWaiting), title: 'Buy passes' }, TODAY).changes).toEqual([
+      { kind: 'edit', taskId: 'passes', edit: { title: 'Buy passes', dueDate: '2026-12-04', timeOfDay: null } },
+    ])
+  })
+
+  it("on an active goal's page, Order for a done step and one left on a past day; none on a paused goal's", () => {
+    const done = step({ state: 'done', plannedDay: '2026-11-10' })
+    const leftBehind = step({ plannedDay: '2026-11-10', placedByHand: true })
+
+    expect(stepOffer(done, onPage, true).order).toEqual(place)
+    expect(stepOffer(leftBehind, onPage, true)).toMatchObject({ editable: false, order: place })
+    expect(stepOffer(onADay, onPage, false).order).toBeUndefined()
+  })
+
+  it('staying on Later sends nothing, or the rename alone', () => {
+    expect(changesFor(waiting, draftOf(waiting), TODAY).changes).toEqual([])
+    expect(changesFor(waiting, { ...draftOf(waiting), title: 'Buy passes' }, TODAY)).toMatchObject({
+      changes: [{ kind: 'edit' }],
+      message: 'Saved.',
+    })
+  })
+
+  it("a step's week: waiting or this week is open; next week once it's open", () => {
+    expect(stepWeekStatus(waiting, WEEK, false)).toBe('open')
+    expect(stepWeekStatus(inBank, WEEK, false)).toBe('open')
+    expect(stepWeekStatus(step({ week: NEXT }), WEEK, false)).toBe('notOpen')
+    expect(stepWeekStatus(step({ week: NEXT }), WEEK, true)).toBe('open')
+    expect(stepWeekStatus(step({ week: '2026-11-23' }), WEEK, true)).toBe('notOpen')
   })
 })
