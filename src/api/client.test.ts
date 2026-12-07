@@ -1289,6 +1289,36 @@ describe('updateGoal', () => {
     )
   })
 
+  it('renames an amount goal’s open sessions with its label, as the API does', async () => {
+    store.weeklyTargets.push({ goalId: 'goal-look-good', kind: 'amount', sessions: 3, amount: 9, unit: 'miles', effectiveFrom: THIS_WEEK })
+    store.tasks.push(
+      aStoredTask('task-look-open', { title: 'Look good', goalId: 'goal-look-good', origin: 'weeklyTarget', week: THIS_WEEK, plannedDay: null }),
+      aStoredTask('task-look-done', {
+        title: 'Look good',
+        goalId: 'goal-look-good',
+        origin: 'weeklyTarget',
+        state: 'done',
+        week: THIS_WEEK,
+        plannedDay: WEDNESDAY_DAY,
+        completedOn: WEDNESDAY_DAY,
+      }),
+    )
+
+    await updateGoal('goal-look-good', { ...LOOK_GOOD, label: 'Look sharp', deadline: null })
+
+    const titles = Object.fromEntries(store.tasks.filter((task) => task.goalId === 'goal-look-good').map((task) => [task.id, task.title]))
+    expect(titles).toMatchObject({ 'task-look-open': 'Look sharp', 'task-look-done': 'Look good' })
+  })
+
+  it('leaves a count goal’s sessions named for their unit', async () => {
+    const strong = { label: 'Be stronger', measurableLine: 'Bench 175, squat 350, deadlift 400', baseline: null, aspirationId: 'asp-fit', deadline: null }
+    const before = store.tasks.filter((task) => task.goalId === 'goal-strong').map((task) => task.title)
+
+    await updateGoal('goal-strong', strong)
+
+    expect(store.tasks.filter((task) => task.goalId === 'goal-strong').map((task) => task.title)).toEqual(before)
+  })
+
   it('says when there’s no such goal', async () => {
     await expect(updateGoal('no-such-goal', { ...LOOK_GOOD, deadline: null })).rejects.toThrow(NotFoundError)
   })
