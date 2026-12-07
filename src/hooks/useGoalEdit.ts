@@ -1,4 +1,4 @@
-// Edit goal (spec 114): what the sheet starts from, the aspirations it offers
+// Edit goal (#114): what the sheet starts from, the aspirations it offers
 // (loaded on each opening, as the Add sheet does) and the save. The save is
 // useGoal's: it waits for the server, then reads the goal again.
 import { useState } from 'react'

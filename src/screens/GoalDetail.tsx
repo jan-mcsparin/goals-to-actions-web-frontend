@@ -532,7 +532,7 @@ type TimelineItemProps = {
   onOpenMilestone: (row: MilestoneRow) => void
 }
 
-// The Start and Goal rows open Edit goal; a milestone row opens its own sheet (spec 114).
+// The Start and Goal rows open Edit goal; a milestone row opens its own sheet (#114).
 function TimelineItem({ row, onExpand, onEdit, onOpenMilestone }: TimelineItemProps) {
   if (row.kind === 'fold') {
     return (

@@ -398,7 +398,7 @@ function withMilestoneChanged(
   }
 }
 
-// The aspiration's link under the line, unless back already goes there (spec 114).
+// The aspiration's link under the line, unless back already goes there (#114).
 export function showsAspirationLink(from: Parameters<typeof backLabel>[0], aspiration: AspirationRef): boolean {
   return !(from.screen === 'aspiration' && from.aspirationId === aspiration.id)
 }

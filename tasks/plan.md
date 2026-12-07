@@ -1,6 +1,6 @@
 # Implementation Plan: Edit a goal; a tidier goal header (#114)
 
-Spec: [`specs/114-edit-goal.md`](../specs/114-edit-goal.md). Tasks: [`todo.md`](todo.md). (Plans for earlier work are in git history.)
+Spec: `specs/114-edit-goal.md` (deleted once its decisions were in `../docs/`; in git history). Tasks: [`todo.md`](todo.md). (Plans for earlier work are in git history.)
 
 ## Overview
 

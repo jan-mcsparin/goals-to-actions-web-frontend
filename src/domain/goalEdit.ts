@@ -1,6 +1,6 @@
 // What Edit goal shows and sends: the goal as the person typed it, the
 // aspirations it can go under, and the fields its type has. The type itself
-// never changes (spec 114).
+// never changes (#114).
 import type { Aspiration, AspirationRef, Goal, GoalDetail, GoalEdit, GoalType } from '../api/types.ts'
 import { aspirationChoices, type Choice } from './add.ts'
 

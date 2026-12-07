@@ -18,7 +18,7 @@ type EditGoalSheetProps = {
   onClose: () => void
 }
 
-// Edit goal (spec 114): everything the person typed, never the type. The
+// Edit goal (#114): everything the person typed, never the type. The
 // fields live inside only while the sheet is open, so each opening starts
 // from the saved goal.
 export function EditGoalSheet({ open, initial, onClose, ...form }: EditGoalSheetProps) {

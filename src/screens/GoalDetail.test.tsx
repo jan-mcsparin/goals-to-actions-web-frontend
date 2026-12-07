@@ -1089,7 +1089,7 @@ describe("GoalDetail, a one-off goal's steps (spec 031)", () => {
   })
 })
 
-describe('GoalDetail, edit goal (spec 114)', () => {
+describe('GoalDetail, edit goal (#114)', () => {
   beforeEach(() => {
     vi.mocked(updateGoal).mockClear()
   })

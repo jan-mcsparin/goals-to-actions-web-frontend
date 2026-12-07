@@ -25,7 +25,6 @@ import { enqueue, onEmptied } from '../api/queue.ts'
 import type { Goal, GoalDetail, SavedGoal, UrgeLevel } from '../api/types.ts'
 import {
   backLabel,
-  showsAspirationLink,
   canCondense,
   condenseTimeline,
   goalPage,
@@ -34,6 +33,7 @@ import {
   parsedTarget,
   reopenDraft,
   showAllLabel,
+  showsAspirationLink,
   targetDraft,
   withCheckIn,
   withMilestone,
@@ -55,9 +55,9 @@ import { replaySteps } from '../domain/steps.ts'
 import { readTimelineExpanded, saveTimelineExpanded } from '../storage/timelinePreference.ts'
 import type { GoalOrigin } from './useNavigation.ts'
 import { useDelete, type UseDelete } from './useDelete.ts'
+import { useGoalEdit, type UseGoalEdit } from './useGoalEdit.ts'
 import { useLoaded } from './useLoaded.ts'
 import { useQueue } from './useQueue.ts'
-import { useGoalEdit, type UseGoalEdit } from './useGoalEdit.ts'
 import { useSteps, type UseSteps } from './useSteps.ts'
 import { SAVE_FAILED, useSavesOnTheirWay } from './useSavesOnTheirWay.ts'
 
@@ -115,7 +115,7 @@ export type UseGoal = {
   rateUrge: (day: string, level: UrgeLevel | null) => void
   // A one-off goal's steps (useSteps): the queued ones are read again once the queue has sent them.
 } & UseSteps &
-  // Edit goal (spec 114): sent whole, then the goal is read again.
+  // Edit goal (#114): sent whole, then the goal is read again.
   UseGoalEdit
 
 export function useGoal(goalId: string, from: GoalOrigin, today: string): UseGoal {
