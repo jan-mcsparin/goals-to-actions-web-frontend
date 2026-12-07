@@ -21,7 +21,6 @@ import {
   targetDraft,
   weekLabel,
   withCheckIn,
-  withMilestone,
   withReopened,
   withSavedTarget,
   withTarget,
@@ -196,16 +195,19 @@ describe('goalPage timeline', () => {
       detail: 'Goal',
       status: 'upcoming',
       next: false,
+      tagsNext: false,
     })
   })
 
-  it('words each status: hit and not yet with their results, the goal Reached', () => {
-    const rows = milestoneRows(
-      current(detail({ milestones: [milestone('m1', 'hit', { result: 'Bench 150' }), milestone('m2', 'hit'), milestone('m3', 'notYet', { result: 'Bench 152' }), milestone('m4', 'upcoming')] })),
-    )
+  it('words each status: hit with its result, a not-yet Next as "Not yet · Next", the goal Reached', () => {
+    const milestones = [milestone('m1', 'hit', { result: 'Bench 150' }), milestone('m2', 'hit'), milestone('m3', 'notYet', { result: 'Bench 152' }), milestone('m4', 'upcoming')]
+    const rows = milestoneRows(current(detail({ milestones })))
+    const ended = milestoneRows(goalPage(detail({ goal: goal({ status: 'ended', endedOn: '2026-11-10' }), milestones }), TODAY))
     const reached = goalPage(detail({ goal: goal({ status: 'reached', endedOn: '2026-11-10', deadline: '2027-03-01' }) }), TODAY)
 
-    expect(rows.map((row) => row.statusLine)).toEqual(['Hit · Bench 150', 'Hit', 'Not yet · Bench 152', undefined])
+    expect(rows.map((row) => row.statusLine)).toEqual(['Hit · Bench 150', 'Hit', 'Not yet · Next', undefined])
+    expect(rows.map((row) => row.tagsNext)).toEqual([false, false, false, false])
+    expect(ended[2].statusLine).toBe('Not yet · Bench 152')
     expect(reached.timeline!.rows.at(-1)).toMatchObject({ detail: 'Goal · Wk 22 · Mar 1', statusLine: 'Reached' })
   })
 
@@ -812,13 +814,6 @@ describe('the add milestone form', () => {
       measurableLine: 'Bench 150',
       targetDate: '2026-10-05',
     })
-  })
-
-  it('adds the milestone last, at once', () => {
-    const added = withMilestone(detail(), 'pending', { measurableLine: 'Bench 172' })
-
-    expect(added.milestones.map((row) => row.id)).toEqual(['m1', 'm2', 'm3', 'pending'])
-    expect(current(added).timeline!.count).toBe('1 of 5 hit')
   })
 })
 

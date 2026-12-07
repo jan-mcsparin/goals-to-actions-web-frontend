@@ -41,10 +41,12 @@ export type MilestoneRow = {
   week: string // "Wk 9", for fold rows
   status: MilestoneStatus
   result?: string
-  statusLine?: string // "Hit · Bench 150, …", "Not yet", "Passed on the way", or none while upcoming
+  statusLine?: string // "Hit · Bench 150, …", "Not yet · Next", "Not yet", "Passed on the way", or none while upcoming
   // On a reached goal, a milestone never checked in: passed on the way.
   passed: boolean
   next: boolean
+  // The "Next" tag beside the line; a not-yet Next already says so in its status line.
+  tagsNext: boolean
   checkable: boolean
 }
 
@@ -56,6 +58,7 @@ export type GoalEndRow = {
   status: 'hit' | 'upcoming'
   statusLine?: 'Reached'
   next: boolean
+  tagsNext: boolean
 }
 
 export type TimelineRow = StartRow | MilestoneRow | GoalEndRow
@@ -298,24 +301,6 @@ export function milestoneDateNote(day: string, { min, max }: DateRange, today: s
   return undefined
 }
 
-// The page with a new milestone last, upcoming, as the API saves it.
-export function withMilestone(
-  detail: GoalDetail,
-  id: string,
-  milestone: { measurableLine: string; targetDate?: string },
-): GoalDetail {
-  const added: Milestone = {
-    id,
-    position: detail.milestones.length + 1,
-    measurableLine: milestone.measurableLine,
-    targetDate: milestone.targetDate ?? null,
-    status: 'upcoming',
-    result: null,
-  }
-  const progress = { ...detail.progress, of: detail.progress.of + 1 }
-  return { ...detail, milestones: [...detail.milestones, added], progress }
-}
-
 // The page with a check-in today, as the API saves it: a result is the
 // latest, and a hit counts. Without a milestone it's the goal's own line,
 // and a hit there reaches the goal.
@@ -526,7 +511,7 @@ function timeline(detail: GoalDetail): Timeline {
   const rows = milestones.map((milestone): MilestoneRow => {
     const isNext = milestone === next
     const passed = goal.status === 'reached' && milestone.status !== 'hit'
-    const status = rowStatusLine(milestone, passed)
+    const status = rowStatusLine(milestone, passed, isNext)
     const week = weekOnly(goal.startDate, milestone.targetDate)
     return {
       kind: 'milestone',
@@ -539,6 +524,7 @@ function timeline(detail: GoalDetail): Timeline {
       ...(status && { statusLine: status }),
       passed,
       next: isNext,
+      tagsNext: isNext && milestone.status !== 'notYet',
       checkable: current && isNext,
     }
   })
@@ -550,6 +536,7 @@ function timeline(detail: GoalDetail): Timeline {
     status: goal.status === 'reached' ? 'hit' : 'upcoming',
     ...(goal.status === 'reached' && { statusLine: 'Reached' as const }),
     next: goalIsNext,
+    tagsNext: goalIsNext,
   }
 
   return {
@@ -571,9 +558,11 @@ function slippedCard({ goal }: GoalDetail): SlippedCard | undefined {
   return { line: `The deadline was ${day}.` }
 }
 
-// What a milestone row says under its line, if anything.
-function rowStatusLine(milestone: Milestone, passed: boolean): string | undefined {
+// What a milestone row says under its line, if anything. A not-yet milestone that's Next says
+// so, since it stays Next until it's hit (spec 115); its result is on the not-yet card.
+function rowStatusLine(milestone: Milestone, passed: boolean, isNext: boolean): string | undefined {
   if (passed) return 'Passed on the way'
+  if (isNext && milestone.status === 'notYet') return 'Not yet · Next'
   return milestone.status === 'upcoming' ? undefined : statusLine(milestone)
 }
 

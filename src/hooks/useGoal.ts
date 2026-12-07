@@ -4,7 +4,7 @@
 // found, so the screen can go back quietly.
 import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react'
 import {
-  addMilestone as saveMilestone,
+  adjustMilestone,
   checkIn as saveCheckIn,
   deleteGoal,
   deleteMilestone,
@@ -18,7 +18,6 @@ import {
   resumeGoal,
   setWeeklyTarget,
   updateGoal,
-  updateMilestone,
 } from '../api/client.ts'
 import { newDeviceId } from '../api/ids.ts'
 import { enqueue, onEmptied } from '../api/queue.ts'
@@ -29,14 +28,12 @@ import {
   condenseTimeline,
   goalPage,
   hitLine,
-  parsedMilestone,
   parsedTarget,
   reopenDraft,
   showAllLabel,
   showsAspirationLink,
   targetDraft,
   withCheckIn,
-  withMilestone,
   withReopened,
   withSavedTarget,
   withTarget,
@@ -58,6 +55,7 @@ import { useDelete, type UseDelete } from './useDelete.ts'
 import { useGoalEdit, type UseGoalEdit } from './useGoalEdit.ts'
 import { useLoaded } from './useLoaded.ts'
 import { useQueue } from './useQueue.ts'
+import { useMilestoneSheet, type UseMilestoneSheet } from './useMilestoneSheet.ts'
 import { useSteps, type UseSteps } from './useSteps.ts'
 import { SAVE_FAILED, useSavesOnTheirWay } from './useSavesOnTheirWay.ts'
 
@@ -90,7 +88,6 @@ export type UseGoal = {
   expand: () => void
   collapse: () => void
   setTarget: (draft: TargetDraft) => void
-  addMilestone: (draft: MilestoneDraft) => void
   checkIn: (milestoneId: string | undefined, outcome: 'hit' | 'notYet', result: string) => void
   reopen: (milestoneId: string, changes: ReopenChanges) => void
   // A milestone made by mistake, by id: asked once, then sent; the goal is read again once it's gone.
@@ -116,7 +113,9 @@ export type UseGoal = {
   // A one-off goal's steps (useSteps): the queued ones are read again once the queue has sent them.
 } & UseSteps &
   // Edit goal (#114): sent whole, then the goal is read again.
-  UseGoalEdit
+  UseGoalEdit &
+  // The milestone sheet (spec 115): saved, then the goal is read again.
+  UseMilestoneSheet
 
 export function useGoal(goalId: string, from: GoalOrigin, today: string): UseGoal {
   const { data: loaded, setData: setDetail, message, setMessage, notFound, reload, forget } = useLoaded(
@@ -137,7 +136,6 @@ export function useGoal(goalId: string, from: GoalOrigin, today: string): UseGoa
     },
     failed: setMessage,
   })
-  const pendingCount = useRef(0)
   const lastSave = useRef(0)
   const waiting = useRef(false)
   const queue = useQueue()
@@ -218,17 +216,6 @@ export function useGoal(goalId: string, from: GoalOrigin, today: string): UseGoa
     )
   }
 
-  function addMilestone(draft: MilestoneDraft) {
-    const milestone = detail && parsedMilestone(draft, detail.goal)
-    if (!milestone) return
-    const pendingId = `pending-${++pendingCount.current}`
-    saveOptimistically(
-      (before) => withMilestone(before, pendingId, milestone),
-      () => saveMilestone(goalId, milestone),
-      showPage,
-    )
-  }
-
   // Changes several records at once (status, tasks), so it waits for the
   // save and then loads the goal again. A second tap while it's on its way
   // does nothing. Says whether it saved; a failure shows on the page unless
@@ -264,7 +251,7 @@ export function useGoal(goalId: string, from: GoalOrigin, today: string): UseGoa
   }
 
   // Keep the date sends nothing but the milestone; Move and Adjust send its
-  // line and date whole, each as it was unless changed.
+  // line and date whole, each as it was unless changed, as the follow-up (API #73).
   function reopen(milestoneId: string, changes: ReopenChanges) {
     const milestone = detail?.milestones.find((row) => row.id === milestoneId)
     if (!milestone) return
@@ -274,7 +261,7 @@ export function useGoal(goalId: string, from: GoalOrigin, today: string): UseGoa
       (before) => withReopened(before, milestoneId, changes),
       () =>
         edited
-          ? updateMilestone(milestoneId, {
+          ? adjustMilestone(milestoneId, {
               measurableLine: changes.measurableLine ?? milestone.measurableLine,
               targetDate: changes.targetDate ?? milestone.targetDate,
             })
@@ -292,6 +279,7 @@ export function useGoal(goalId: string, from: GoalOrigin, today: string): UseGoa
   }
 
   const editing = useGoalEdit({ goalId, detail, saveThenReload })
+  const milestoneSheet = useMilestoneSheet({ goalId, detail, saveThenReload, reload })
   const steps = useSteps({ goalId, detail, saved: loaded, today, reload, setDetail, setMessage })
   const page = detail && goalPage(detail, today)
   return {
@@ -308,7 +296,6 @@ export function useGoal(goalId: string, from: GoalOrigin, today: string): UseGoa
     expand: () => showAll(true),
     collapse: () => showAll(false),
     setTarget,
-    addMilestone,
     checkIn,
     reopen,
     deletingMilestone,
@@ -323,6 +310,7 @@ export function useGoal(goalId: string, from: GoalOrigin, today: string): UseGoa
     rateUrge,
     ...steps,
     ...editing,
+    ...milestoneSheet,
   }
 }
 

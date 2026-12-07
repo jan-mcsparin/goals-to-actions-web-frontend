@@ -14,6 +14,8 @@ import {
   resumeGoal,
   setWeeklyTarget,
   updateGoal,
+  adjustMilestone,
+  reorderMilestones,
   updateMilestone,
 } from '../api/client.ts'
 import { resetStore, store } from '../api/mockStore.ts'
@@ -33,7 +35,9 @@ vi.mock('../api/client.ts', async (importOriginal) => {
     addMilestone: vi.fn(actual.addMilestone),
     checkIn: vi.fn(actual.checkIn),
     keepMilestone: vi.fn(actual.keepMilestone),
+    adjustMilestone: vi.fn(actual.adjustMilestone),
     updateMilestone: vi.fn(actual.updateMilestone),
+    reorderMilestones: vi.fn(actual.reorderMilestones),
     pauseGoal: vi.fn(actual.pauseGoal),
     resumeGoal: vi.fn(actual.resumeGoal),
     reopenGoal: vi.fn(actual.reopenGoal),
@@ -235,27 +239,77 @@ describe('useGoal, saving', () => {
     expect(setWeeklyTarget).not.toHaveBeenCalled()
   })
 
-  it('adds a milestone last at once, then keeps the saved one', async () => {
+  it('saves a new dated milestone, then reads the goal: it sits by its date', async () => {
     const { result } = await loaded()
 
-    act(() => result.current.addMilestone({ measurableLine: 'Bench 172', targetDate: '' }))
-
-    expect(result.current.page?.timeline?.count).toBe('1 of 7 hit')
-    await waitFor(() => expect(addMilestone).toHaveBeenCalledWith('goal-strong', { measurableLine: 'Bench 172' }))
-    await waitFor(() => {
-      const last = result.current.page?.timeline?.rows.at(-2)
-      expect(last).toMatchObject({ kind: 'milestone', measurableLine: 'Bench 172' })
-      expect((last as { milestoneId: string }).milestoneId).not.toMatch(/^pending-/)
+    act(() => result.current.openMilestone())
+    expect(result.current.milestoneSheet?.view.heading).toBe('New milestone')
+    let saved = false
+    await act(async () => {
+      saved = await result.current.saveMilestone({ measurableLine: 'Bench 158', targetDate: '2026-11-20' }, undefined)
     })
+
+    expect(saved).toBe(true)
+    expect(addMilestone).toHaveBeenCalledWith('goal-strong', result.current.milestoneSheet?.milestoneId, { measurableLine: 'Bench 158', targetDate: '2026-11-20' })
+    expect(reorderMilestones).not.toHaveBeenCalled()
+    expect(milestoneLines(result.current.page).slice(0, 4)).toEqual([
+      'Bench 150, squat 285, deadlift 325',
+      'Bench 155, squat 300, deadlift 345',
+      'Bench 158',
+      'Bench 160, squat 310, deadlift 355',
+    ])
+  })
+
+  it('moves a new undated milestone after adding it, up to become the first upcoming one', async () => {
+    const { result } = await loaded()
+
+    act(() => result.current.openMilestone())
+    await act(async () => void (await result.current.saveMilestone({ measurableLine: 'Bench 152', targetDate: '' }, 2)))
+
+    const id = result.current.milestoneSheet!.milestoneId
+    expect(reorderMilestones).toHaveBeenCalledWith('goal-strong', ['ms-strong-1', 'ms-strong-2', id, 'ms-strong-3', 'ms-strong-4', 'ms-strong-5'])
+    expect(milestoneLines(result.current.page)[2]).toBe('Bench 152')
+  })
+
+  it('after a failed move, shows the half-done save, says so in the sheet, and a retry adds once and moves it', async () => {
+    vi.mocked(reorderMilestones).mockRejectedValueOnce(new Error('offline'))
+    const { result } = await loaded()
+    act(() => result.current.openMilestone())
+
+    await act(async () => void (await result.current.saveMilestone({ measurableLine: 'Bench 152', targetDate: '' }, 2)))
+    await waitFor(() => expect(milestoneLines(result.current.page).at(-1)).toBe('Bench 152'))
+    expect(result.current.milestoneSheet).toMatchObject({ isNew: true, message: "Couldn't save that. Try again." })
+    expect(result.current.milestoneSheet?.view.heading).toBe('New milestone')
+
+    let saved = false
+    await act(async () => {
+      saved = await result.current.saveMilestone({ measurableLine: 'Bench 152', targetDate: '' }, 2)
+    })
+
+    expect(saved).toBe(true)
+    expect(milestoneLines(result.current.page).filter((line) => line === 'Bench 152')).toHaveLength(1)
+    expect(milestoneLines(result.current.page)[2]).toBe('Bench 152')
+  })
+
+  it('edits a not-yet milestone plainly: it stays not yet and Next', async () => {
+    const { result } = await loaded()
+
+    act(() => result.current.openMilestone('ms-strong-2'))
+    expect(result.current.milestoneSheet?.view).toMatchObject({ heading: 'Milestone 2 of 6', checkIn: true })
+    await act(async () => void (await result.current.saveMilestone({ measurableLine: 'Bench 156', targetDate: '2026-11-09' }, undefined)))
+
+    expect(updateMilestone).toHaveBeenCalledWith('ms-strong-2', { measurableLine: 'Bench 156', targetDate: '2026-11-09' })
+    expect((result.current.page as CurrentPage).notYet).toBeDefined()
+    expect((result.current.page as CurrentPage).nextCheckIn?.milestoneId).toBe('ms-strong-2')
   })
 
   it('reloads the goal and says so every time a save fails', async () => {
     vi.mocked(setWeeklyTarget).mockRejectedValueOnce(new Error('offline'))
-    vi.mocked(addMilestone).mockRejectedValueOnce(new Error('offline'))
+    vi.mocked(checkIn).mockRejectedValueOnce(new Error('offline'))
     const { result } = await loaded()
 
     act(() => result.current.setTarget({ kind: 'count', amount: '', sessions: '4', unit: 'lifting sessions' }))
-    act(() => result.current.addMilestone({ measurableLine: 'Bench 172', targetDate: '' }))
+    act(() => result.current.checkIn('ms-strong-2', 'hit', 'Bench 155'))
 
     await waitFor(() => expect(result.current.message).toBe("Couldn't save that. Try again."))
     await waitFor(() => {
@@ -267,29 +321,33 @@ describe('useGoal, saving', () => {
 
   it("keeps a save on its way on screen when another fails, then reads the goal once it's done", async () => {
     const actual = await vi.importActual<typeof import('../api/client.ts')>('../api/client.ts')
-    let finishMilestone: () => void = () => {}
-    vi.mocked(addMilestone).mockImplementationOnce(
-      (goalId, milestone) =>
-        new Promise<void>((resolve) => (finishMilestone = resolve)).then(() => actual.addMilestone(goalId, milestone)),
+    let finishCheckIn: () => void = () => {}
+    vi.mocked(checkIn).mockImplementationOnce(
+      (goalId, milestoneId, outcome, result) =>
+        new Promise<void>((resolve) => (finishCheckIn = resolve)).then(() => actual.checkIn(goalId, milestoneId, outcome, result)),
     )
     vi.mocked(setWeeklyTarget).mockRejectedValueOnce(new Error('offline'))
     const { result } = await loaded()
     const loads = vi.mocked(getGoal).mock.calls.length
 
-    act(() => result.current.addMilestone({ measurableLine: 'Bench 172', targetDate: '' }))
+    act(() => result.current.checkIn('ms-strong-2', 'hit', 'Bench 155'))
     await act(async () => result.current.setTarget({ kind: 'count', amount: '', sessions: '4', unit: 'lifting sessions' }))
 
     expect(result.current.message).toBe("Couldn't save that. Try again.")
-    expect(result.current.page?.timeline?.count).toBe('1 of 7 hit')
+    expect(result.current.page?.timeline?.count).toBe('2 of 6 hit')
     expect(getGoal).toHaveBeenCalledTimes(loads)
 
-    await act(async () => finishMilestone())
+    await act(async () => finishCheckIn())
 
     await waitFor(() => expect(getGoal).toHaveBeenCalledTimes(loads + 1))
     await waitFor(() => expect(targetLine(result.current.page)).toBe('3 lifting sessions'))
-    expect(result.current.page?.timeline?.count).toBe('1 of 7 hit')
+    expect(result.current.page?.timeline?.count).toBe('2 of 6 hit')
   })
 })
+
+function milestoneLines(page: unknown): string[] {
+  return ((page as CurrentPage).timeline?.rows ?? []).flatMap((row) => (row.kind === 'milestone' ? [row.measurableLine] : []))
+}
 
 describe('useGoal, checking in', () => {
   async function loaded(goalId = 'goal-strong') {
@@ -323,7 +381,7 @@ describe('useGoal, checking in', () => {
       when: 'Wk 12 · Dec 21',
     })
     await waitFor(() =>
-      expect(updateMilestone).toHaveBeenCalledWith('ms-strong-2', { measurableLine: 'Bench 155, squat 300, deadlift 345', targetDate: '2026-11-27' }),
+      expect(adjustMilestone).toHaveBeenCalledWith('ms-strong-2', { measurableLine: 'Bench 155, squat 300, deadlift 345', targetDate: '2026-11-27' }),
     )
   })
 
@@ -335,7 +393,7 @@ describe('useGoal, checking in', () => {
 
     act(() => result.current.reopen('ms-strong-3', { measurableLine: 'Bench 158' }))
     await waitFor(() =>
-      expect(updateMilestone).toHaveBeenCalledWith('ms-strong-3', { measurableLine: 'Bench 158', targetDate: '2026-11-30' }),
+      expect(adjustMilestone).toHaveBeenCalledWith('ms-strong-3', { measurableLine: 'Bench 158', targetDate: '2026-11-30' }),
     )
   })
 

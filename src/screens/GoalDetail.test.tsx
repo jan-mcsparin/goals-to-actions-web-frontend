@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { answerQuitDay, checkOffTask, createGoal, deleteGoal, deleteMilestone, getGoal, getWeek, NotFoundError, pauseGoal, setWeeklyTarget, updateGoal } from '../api/client.ts'
+import { answerQuitDay, checkOffTask, createGoal, deleteGoal, deleteMilestone, getGoal, getWeek, NotFoundError, pauseGoal, setWeeklyTarget, updateGoal, updateMilestone } from '../api/client.ts'
 import { resetStore, store } from '../api/mockStore.ts'
 import { queued, resetQueue } from '../api/queue.ts'
 import { deadlineMin } from '../domain/goalEdit.ts'
@@ -20,6 +20,7 @@ vi.mock('../api/client.ts', async (importOriginal) => {
     deleteGoal: vi.fn(actual.deleteGoal),
     updateGoal: vi.fn(actual.updateGoal),
     pauseGoal: vi.fn(actual.pauseGoal),
+    updateMilestone: vi.fn(actual.updateMilestone),
   }
 })
 
@@ -61,6 +62,12 @@ function renderGoal(goalId = 'goal-strong', from: GoalOrigin = { screen: 'aspira
     />,
   )
   return { ...view, onBack, onOpenAspiration, onNotFound, onKeepGoing }
+}
+
+// Every milestone on the timeline, not the condensed view.
+async function showAll() {
+  const button = await screen.findByRole('button', { name: /^Show all/ })
+  await userEvent.setup().click(button)
 }
 
 async function timeline() {
@@ -150,7 +157,7 @@ describe('GoalDetail, timeline', () => {
     expect(within(section).getByText('Start')).toBeDefined()
     expect(within(section).getByText('Bench 150, squat 285, deadlift 325')).toBeDefined()
     const next = within(section).getByText('Bench 155, squat 300, deadlift 345').closest('li') as HTMLElement
-    expect(within(next).getByText('Next')).toBeDefined()
+    expect(within(next).getByText('Not yet · Next')).toBeDefined()
     expect(within(next).getByText(/^Not yet/)).toBeDefined()
     expect(within(section).getByRole('button', { name: '3 more: Wk 9, No date, No date' })).toBeDefined()
     expect(within(section).queryByText('Bench 165, squat 325, deadlift 370')).toBeNull()
@@ -359,21 +366,128 @@ describe('GoalDetail, weekly target sheet', () => {
   })
 })
 
-describe('GoalDetail, add milestone sheet', () => {
-  it('adds a milestone last and counts it', async () => {
+describe('GoalDetail, the milestone sheet', () => {
+  function shownLines() {
+    return [...document.querySelectorAll('.is-milestone')].map((row) => row.textContent ?? '')
+  }
+
+  async function openRow(line: RegExp) {
+    const user = userEvent.setup()
+    await user.click(within(await timeline()).getByRole('button', { name: line }))
+    return { user, sheet: screen.getByRole('dialog') }
+  }
+
+  it('adds a milestone as "New milestone", closing once it is saved, and counts it', async () => {
     const user = userEvent.setup()
     renderGoal()
 
     await user.click(await screen.findByRole('button', { name: '+ Add milestone' }))
-    const sheet = screen.getByRole('dialog', { name: 'Add milestone' })
+    const sheet = screen.getByRole('dialog', { name: 'New milestone' })
     expect(within(sheet).getByRole('button', { name: 'Save' })).toHaveProperty('disabled', true)
+    expect(within(sheet).getByText('6th of 6')).toBeDefined()
     await user.type(within(sheet).getByRole('textbox', { name: 'Measurable line' }), 'Bench 172, squat 345, deadlift 395')
     await user.click(within(sheet).getByRole('button', { name: 'Save' }))
 
-    expect(screen.queryByRole('dialog')).toBeNull()
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
     expect(within(await timeline()).getByText('1 of 7 hit')).toBeDefined()
     await user.click(screen.getByRole('button', { name: 'Show all 7' }))
     expect(screen.getByText('Bench 172, squat 345, deadlift 395')).toBeDefined()
+  })
+
+  it('moves a new undated milestone up to become Next', async () => {
+    const user = userEvent.setup()
+    renderGoal('goal-endurance')
+
+    await user.click(await screen.findByRole('button', { name: '+ Add milestone' }))
+    const sheet = screen.getByRole('dialog', { name: 'New milestone' })
+    await user.type(within(sheet).getByRole('textbox', { name: 'Measurable line' }), 'Run 8k')
+    await user.click(within(sheet).getByRole('button', { name: 'Move up' }))
+    expect(within(sheet).getByText('3rd of 4')).toBeDefined()
+    expect(within(sheet).getByRole('button', { name: 'Move up' })).toHaveProperty('disabled', true)
+    await user.click(within(sheet).getByRole('button', { name: 'Save' }))
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(within(screen.getByRole('region', { name: 'Next check-in' })).getByText('Run 8k')).toBeDefined()
+  })
+
+  it('puts a milestone given a date in its place, and no other moves', async () => {
+    renderGoal()
+    await showAll()
+    const { user, sheet } = await openRow(/Bench 165/)
+    expect(within(sheet).getByRole('heading', { name: 'Milestone 4 of 6' })).toBeDefined()
+
+    fireEvent.change(within(sheet).getByLabelText('Date (optional)'), { target: { value: '2026-11-20' } })
+    expect(within(sheet).queryByText('Order')).toBeNull()
+    await user.click(within(sheet).getByRole('button', { name: 'Save' }))
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(shownLines().map((line) => line.match(/Bench \d+/)![0])).toEqual(['Bench 150', 'Bench 155', 'Bench 165', 'Bench 160', 'Bench 170'])
+  })
+
+  it('moves an undated milestone among the upcoming ones only: ↑ is off below the not-yet one', async () => {
+    renderGoal()
+    await showAll()
+    const { user, sheet } = await openRow(/Bench 165/)
+
+    expect(within(sheet).getByText('4th of 5')).toBeDefined()
+    await user.click(within(sheet).getByRole('button', { name: 'Move up' }))
+    expect(within(sheet).getByText('3rd of 5')).toBeDefined()
+    expect(within(sheet).getByRole('button', { name: 'Move up' })).toHaveProperty('disabled', true)
+    await user.click(within(sheet).getByRole('button', { name: 'Save' }))
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(shownLines().map((line) => line.match(/Bench \d+/)![0])).toEqual(['Bench 150', 'Bench 155', 'Bench 165', 'Bench 160', 'Bench 170'])
+  })
+
+  it('edits a not-yet milestone: it stays "Not yet · Next", and the card stays', async () => {
+    renderGoal()
+    const { user, sheet } = await openRow(/Bench 155/)
+    expect(within(sheet).getByText("Not yet at the last check-in. It stays Next until it's hit.")).toBeDefined()
+
+    const line = within(sheet).getByRole('textbox', { name: 'Measurable line' })
+    await user.clear(line)
+    await user.type(line, 'Bench 156, squat 300, deadlift 345')
+    await user.click(within(sheet).getByRole('button', { name: 'Save' }))
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    const row = within(await timeline()).getByRole('button', { name: /Bench 156/ })
+    expect(row.textContent).toContain('Not yet · Next')
+    expect(screen.getByRole('region', { name: 'Not yet' })).toBeDefined()
+  })
+
+  it('lets a hit milestone be corrected: line and date, no Check in, no Order', async () => {
+    renderGoal()
+    await showAll()
+    const { sheet } = await openRow(/Bench 150/)
+
+    expect(within(sheet).getByRole('heading', { name: 'Milestone 1 of 6' })).toBeDefined()
+    expect(within(sheet).getByRole('textbox', { name: 'Measurable line' })).toBeDefined()
+    expect(within(sheet).getByLabelText('Date (optional)')).toBeDefined()
+    expect(within(sheet).queryByRole('button', { name: 'Check in' })).toBeNull()
+    expect(within(sheet).queryByText('Order')).toBeNull()
+  })
+
+  it('tags Next once on a not-yet row: "Not yet · Next", no second "Next"', async () => {
+    renderGoal()
+    const row = within(await timeline()).getByRole('button', { name: /Bench 155/ })
+
+    expect(row.textContent).toContain('Not yet · Next')
+    expect(row.textContent?.match(/Next/g)).toHaveLength(1)
+  })
+
+  it('keeps the sheet and what was typed when the save fails', async () => {
+    vi.mocked(updateMilestone).mockRejectedValueOnce(new Error('offline'))
+    renderGoal()
+    await showAll()
+    const { user, sheet } = await openRow(/Bench 160/)
+    const line = within(sheet).getByRole('textbox', { name: 'Measurable line' })
+    await user.clear(line)
+    await user.type(line, 'Bench 161')
+    await user.click(within(sheet).getByRole('button', { name: 'Save' }))
+
+    expect(await within(sheet).findByText("Couldn't save that. Try again.")).toBeDefined()
+    expect(screen.getByRole('dialog')).toBe(sheet)
+    expect(within(sheet).getByRole('textbox', { name: 'Measurable line' })).toHaveProperty('value', 'Bench 161')
   })
 
   it('offers no adding on a reached goal', async () => {
@@ -511,17 +625,18 @@ describe('GoalDetail, checking in', () => {
 })
 
 describe('GoalDetail, deleting a milestone', () => {
-  it('opens a small sheet from any milestone row, with Check in only when it can be checked in', async () => {
+  it('opens its sheet from any milestone row, with Check in only on Next', async () => {
     const user = userEvent.setup()
     renderGoal()
 
     const rows = within(await timeline()).getAllByRole('button').filter((button) => button.closest('.is-milestone'))
     expect(rows.length).toBeGreaterThan(1)
     await user.click(rows[0])
-    const first = screen.getByRole('dialog')
+    const first = screen.getByRole('dialog', { name: 'Milestone 1 of 6' })
     expect(within(first).queryByRole('button', { name: 'Check in' })).toBeNull()
+    expect(within(first).getByRole('textbox', { name: 'Measurable line' })).toBeDefined()
     expect(within(first).getByRole('button', { name: 'Delete milestone' })).toBeDefined()
-    await user.click(within(first).getByRole('button', { name: 'Close' }))
+    await user.click(within(first).getByRole('button', { name: 'Cancel' }))
 
     const next = rows.find((row) => row.closest('.is-next'))!
     await user.click(next)

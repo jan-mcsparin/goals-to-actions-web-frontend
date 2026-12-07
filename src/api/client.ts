@@ -10,6 +10,7 @@ import { isFixedDay } from '../domain/recurring.ts'
 import { isIntensity } from '../domain/settings.ts'
 import { NotFoundError, RefusedError, SignedOutError } from './errors.ts'
 import { newDeviceId } from './ids.ts'
+import { placedByDate, reorderAllowed } from './mockMilestones.ts'
 import type { StoredCheckIn, StoredGoal, StoredMilestone, StoredTask } from './mockData.ts'
 import { store } from './mockStore.ts'
 import { checkInsIn, countsOf, dayCountsOf, deadlinesIn, expectedCounts, occurrencesIn, weekDays } from './mockWeek.ts'
@@ -369,19 +370,27 @@ function sessionTitle(target: Pick<WeeklyTarget, 'kind' | 'unit'>, label: string
   return single.charAt(0).toUpperCase() + single.slice(1)
 }
 
-// Goes after the goal's last milestone, upcoming, never past the deadline.
+// A dated one goes in by its date among the upcoming ones, an undated one last (API #73). The
+// same id again returns the page as it is.
 export async function addMilestone(
   goalId: string,
+  milestoneId: string,
   milestone: { measurableLine: string; targetDate?: string },
 ): Promise<GoalDetail> {
-  if (realApi) return realGoals.addMilestone(goalId, milestone)
+  if (realApi) return realGoals.addMilestone(goalId, milestoneId, milestone)
+  const existing = store.milestones.find((candidate) => candidate.id === milestoneId)
+  if (existing) {
+    if (existing.goalId !== goalId) throw new RefusedError('That id is already in use.')
+    return getGoal(goalId)
+  }
   const goal = findCurrentGoal(goalId)
   const measurableLine = milestone.measurableLine.trim()
   if (!measurableLine) throw new Error('A milestone needs a measurable line')
   const { targetDate } = milestone
   if (targetDate && !isWithinGoal(targetDate, goal)) throw new Error("A milestone's date must fall between the goal's start and its deadline")
 
-  store.milestones.push({ id: newDeviceId(), goalId, measurableLine, status: 'upcoming', targetDate: targetDate ?? null })
+  store.milestones.push({ id: milestoneId, goalId, measurableLine, status: 'upcoming', targetDate: targetDate ?? null })
+  if (targetDate) putInOrder(goalId, placedByDate(milestonesOf(goalId), milestoneId))
   return getGoal(goalId)
 }
 
@@ -411,11 +420,52 @@ export async function checkIn(
   return getGoal(goalId)
 }
 
-// Move the date and Adjust the milestone: the line and date, sent whole. A
-// not-yet milestone goes back to upcoming; a hit one stays hit. A later date
-// pushes the ones after it out. Its check-ins stay.
+// A plain edit (API #73): the line and date, sent whole. The status stays and no other
+// milestone moves; an upcoming one whose date changed goes in by its date.
 export async function updateMilestone(milestoneId: string, edit: MilestoneEdit): Promise<GoalDetail> {
   if (realApi) return realGoals.updateMilestone(milestoneId, edit)
+  const { milestone, goal, measurableLine, targetDate } = checkedEdit(milestoneId, edit)
+  const resorts = milestone.status === 'upcoming' && targetDate !== null && targetDate !== milestone.targetDate
+  milestone.targetDate = targetDate
+  milestone.measurableLine = measurableLine
+  if (resorts) putInOrder(goal.id, placedByDate(milestonesOf(goal.id), milestoneId))
+  return getGoal(goal.id)
+}
+
+// Move the date and Adjust the milestone, after a not yet: the line and date, sent whole. It
+// goes back to upcoming and stays where it is; a later date pushes the ones after it out. Its
+// check-ins stay. A hit one is refused.
+export async function adjustMilestone(milestoneId: string, edit: MilestoneEdit): Promise<GoalDetail> {
+  if (realApi) return realGoals.adjustMilestone(milestoneId, edit)
+  const { milestone, goal, measurableLine, targetDate } = checkedEdit(milestoneId, edit)
+  if (milestone.status === 'hit') throw new RefusedError("A milestone that's hit has nothing to adjust.")
+
+  if (targetDate) {
+    const moved = pushedDates(goal, milestonesOf(goal.id), milestoneId, targetDate)
+    for (const row of moved) findMilestone(row.id).targetDate = row.targetDate
+  }
+  milestone.targetDate = targetDate
+  milestone.measurableLine = measurableLine
+  milestone.status = 'upcoming'
+  return getGoal(goal.id)
+}
+
+// Every milestone of the goal, in the new order. Only undated upcoming ones may move, among
+// the upcoming ones (API #73).
+export async function reorderMilestones(goalId: string, ids: string[]): Promise<GoalDetail> {
+  if (realApi) return realGoals.reorderMilestones(goalId, ids)
+  findGoal(goalId)
+  const milestones = milestonesOf(goalId)
+  const listed = new Set(ids)
+  if (ids.length !== milestones.length || listed.size !== ids.length || milestones.some((milestone) => !listed.has(milestone.id))) {
+    throw new RefusedError('The order must list every milestone of the goal once.')
+  }
+  if (!reorderAllowed(milestones, ids)) throw new RefusedError('Only a milestone with no date can be moved.')
+  putInOrder(goalId, ids)
+  return getGoal(goalId)
+}
+
+function checkedEdit(milestoneId: string, edit: MilestoneEdit) {
   const milestone = findMilestone(milestoneId)
   const goal = findCurrentGoal(milestone.goalId)
   const measurableLine = edit.measurableLine.trim()
@@ -424,15 +474,13 @@ export async function updateMilestone(milestoneId: string, edit: MilestoneEdit):
   if (targetDate && !isWithinGoal(targetDate, goal)) {
     throw new Error("A milestone's date must fall between the goal's start and its deadline")
   }
+  return { milestone, goal, measurableLine, targetDate }
+}
 
-  if (targetDate) {
-    const moved = pushedDates(goal, milestonesOf(goal.id), milestoneId, targetDate)
-    for (const row of moved) findMilestone(row.id).targetDate = row.targetDate
-  }
-  milestone.targetDate = targetDate
-  milestone.measurableLine = measurableLine
-  if (milestone.status === 'notYet') milestone.status = 'upcoming'
-  return getGoal(goal.id)
+// The goal's milestones in the order given; a goal's order is its rows' order in the store.
+function putInOrder(goalId: string, ids: string[]) {
+  const others = store.milestones.filter((milestone) => milestone.goalId !== goalId)
+  store.milestones = [...others, ...ids.map(findMilestone)]
 }
 
 // Keep the date: a not-yet milestone back to upcoming. An upcoming one stays

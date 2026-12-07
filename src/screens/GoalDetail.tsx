@@ -4,7 +4,6 @@
 // has its steps (its tasks) instead (spec 031). A reached or ended goal shows
 // what it achieved. Every sheet opens only from a tap.
 import { useEffect, useState } from 'react'
-import { AddMilestoneSheet } from '../components/AddMilestoneSheet.tsx'
 import { AddStepSheet } from '../components/AddStepSheet.tsx'
 import { BackLink } from '../components/BackLink.tsx'
 import { CheckInSheet } from '../components/CheckInSheet.tsx'
@@ -54,7 +53,7 @@ type GoalDetailProps = {
 }
 
 // One sheet at a time, and only from a tap.
-type OpenSheet = 'target' | 'milestone' | 'milestoneActions' | 'checkIn' | 'move' | 'adjust' | 'end' | 'step' | 'addStep' | 'pushBack' | 'edit'
+type OpenSheet = 'target' | 'milestone' | 'checkIn' | 'move' | 'adjust' | 'end' | 'step' | 'addStep' | 'pushBack' | 'edit'
 
 // What a check-in is for: a milestone, or the goal itself (no milestoneId).
 type CheckInTarget = { milestoneId?: string; measurableLine: string }
@@ -66,8 +65,6 @@ export function GoalDetail({ goalId, from, today, onBack, onOpenAspiration, onNo
   const shownMessage = useFleetingMessage(message, { sticky: !page, onGone: clearMessage })
   const [sheet, setSheet] = useState<OpenSheet>()
   const [checkingIn, setCheckingIn] = useState<CheckInTarget>()
-  // The milestone row tapped: its sheet offers Check in and Delete.
-  const [openedMilestone, setOpenedMilestone] = useState<MilestoneRow>()
   // The record's day being answered: shown from the page, so a change shows at once.
   const [answeringDay, setAnsweringDay] = useState<string>()
   const answering = page?.record?.days.find((day) => day.day === answeringDay)
@@ -101,9 +98,10 @@ export function GoalDetail({ goalId, from, today, onBack, onOpenAspiration, onNo
     setSheet('edit')
   }
 
-  function openMilestone(row: MilestoneRow) {
-    setOpenedMilestone(row)
-    setSheet('milestoneActions')
+  // A row's milestone, or a new one from + Add milestone (spec 115).
+  function openMilestone(row?: MilestoneRow) {
+    goal.openMilestone(row?.milestoneId)
+    setSheet('milestone')
   }
 
   useEffect(() => {
@@ -121,7 +119,7 @@ export function GoalDetail({ goalId, from, today, onBack, onOpenAspiration, onNo
 
   // Its dialog's close event comes after Check in has opened the next sheet, so it closes only itself.
   function closeMilestoneSheet() {
-    setSheet((open) => (open === 'milestoneActions' ? undefined : open))
+    setSheet((open) => (open === 'milestone' ? undefined : open))
   }
 
   return (
@@ -173,7 +171,7 @@ export function GoalDetail({ goalId, from, today, onBack, onOpenAspiration, onNo
               timeline={timeline}
               onExpand={expand}
               onCollapse={collapse}
-              onAdd={() => setSheet('milestone')}
+              onAdd={() => openMilestone()}
               onEdit={openEdit}
               onOpenMilestone={openMilestone}
             />
@@ -227,27 +225,18 @@ export function GoalDetail({ goalId, from, today, onBack, onOpenAspiration, onNo
         }}
         onClose={closeSheet}
       />
-      <AddMilestoneSheet
+      <MilestoneSheet
         open={sheet === 'milestone'}
+        sheet={goal.milestoneSheet}
         dateRange={page?.kind === 'current' ? page.dateRange : undefined}
         today={today}
-        onSave={(draft) => {
-          goal.addMilestone(draft)
+        onCheckIn={openCheckIn}
+        onDelete={(milestoneId) => {
           closeSheet()
+          goal.deletingMilestone.ask(milestoneId)
         }}
-        onClose={closeSheet}
-      />
-      <MilestoneSheet
-        open={sheet === 'milestoneActions'}
-        title={openedMilestone?.measurableLine}
-        canCheckIn={openedMilestone?.checkable ?? false}
-        onCheckIn={() =>
-          openedMilestone &&
-          openCheckIn({ milestoneId: openedMilestone.milestoneId, measurableLine: openedMilestone.measurableLine })
-        }
-        onDelete={() => {
-          closeSheet()
-          if (openedMilestone) goal.deletingMilestone.ask(openedMilestone.milestoneId)
+        onSave={async (draft, place) => {
+          if (await goal.saveMilestone(draft, place)) closeSheet()
         }}
         onClose={closeMilestoneSheet}
       />
@@ -560,7 +549,7 @@ function TimelineItem({ row, onExpand, onEdit, onOpenMilestone }: TimelineItemPr
     <>
       <span className="timeline-top">
         <span className="timeline-title">{row.measurableLine}</span>
-        {row.next && <span className="timeline-next">Next</span>}
+        {row.tagsNext && <span className="timeline-next">Next</span>}
       </span>
       <span className="timeline-detail">{row.kind === 'goal' ? row.detail : row.when}</span>
       {row.statusLine && <span className="timeline-status">{row.statusLine}</span>}

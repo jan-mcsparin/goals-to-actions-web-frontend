@@ -457,9 +457,31 @@ export interface paths {
         head?: never;
         /**
          * Update Milestone
-         * @description Also how a "not yet" is moved (a new date) or adjusted (a new line).
+         * @description A plain edit of the line and date. The status stays and no other milestone moves; an
+         *     upcoming milestone whose date changes is put in its place by date.
          */
         patch: operations["updateMilestone"];
+        trace?: never;
+    };
+    "/api/milestones/{milestone_id}/adjust": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Adjust Milestone
+         * @description After a "not yet": move its date or adjust its line, and make it upcoming again. A date
+         *     moved later pushes the later dated milestones out by as much, never past the deadline.
+         */
+        post: operations["adjustMilestone"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/milestones/{milestone_id}/keep": {
@@ -3655,6 +3677,61 @@ export interface operations {
         };
     };
     updateMilestone: {
+        parameters: {
+            query?: never;
+            header: {
+                "x-time-zone": string;
+            };
+            path: {
+                milestone_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MilestoneEdit"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoalPage"];
+                };
+            };
+            /** @description No such row, or it belongs to someone else. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorMessage"];
+                };
+            };
+            /** @description The rules don't allow this change. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorMessage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    adjustMilestone: {
         parameters: {
             query?: never;
             header: {
