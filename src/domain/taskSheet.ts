@@ -1,9 +1,10 @@
 // The task sheet (spec 112): what it offers for a task, and what Save and Swap send. The sheet
 // renders this; the hooks queue what it returns. No React.
-import { addDays, fromLocalDay, mondayOfDay, toLocalDay } from '../api/dates.ts'
+import { addDays, fromLocalDay, mondayOfDay, toLocalDay, weekAfter } from '../api/dates.ts'
 import type { Task, TimeOfDay, Week } from '../api/types.ts'
 import { weekdayAndDate } from './add.ts'
 import type { Change } from './replay.ts'
+import { stepHeading, type StepPlace } from './steps.ts'
 import { isDone } from './tasks.ts'
 
 export const PAST_DAY_NOTE = 'This day has passed. Tick it off if you did it.'
@@ -14,11 +15,15 @@ export type SheetContext = {
   weekStatus: Week['status']
   // The bank tasks a swap can draw from, in the order to list them.
   swapSources: Task[]
+  // A one-off goal's step opened on its goal's page: its place in the hand order (spec 113).
+  step?: StepPlace
 }
 
 export type WhenOffer = {
   // Whether In the bank is offered beside On a day.
   bank: boolean
+  // Whether Later is offered: a step, on its goal's page.
+  later: boolean
   // The days the date input allows; no max for a task added by hand, which can go to any week.
   min: string
   max?: string
@@ -36,6 +41,8 @@ export type SheetOffer = {
   swap: Task[]
   drop: 'Not this time' | 'Not doing it' | null
   canDelete: boolean
+  // A step's place, for Order ↑ ↓.
+  order?: StepPlace
 }
 
 // What the sheet's fields hold.
@@ -43,15 +50,16 @@ export type Draft = {
   title: string
   dueDate: string | null
   timeOfDay: TimeOfDay | null
-  when: 'day' | 'bank'
+  // Later: a step waiting on its goal, in no week.
+  when: 'day' | 'bank' | 'later'
   day: string | null
 }
 
 // A change as the sheet makes it: the hook gives it its id.
 export type SheetChange = Change extends infer C ? (C extends Change ? Omit<C, 'id'> : never) : never
 
-export function offers(task: Task, { today, weekStatus, swapSources }: SheetContext): SheetOffer {
-  const base = { heading: headingOf(task), from: fromOf(task) }
+export function offers(task: Task, { today, weekStatus, swapSources, step }: SheetContext): SheetOffer {
+  const base = step ? { heading: stepHeading(step), from: undefined } : { heading: headingOf(task), from: fromOf(task) }
   const past = weekStatus === 'closed' || (task.plannedDay !== null && task.plannedDay < today)
   if (past || task.state !== 'open') {
     return {
@@ -75,13 +83,22 @@ export function offers(task: Task, { today, weekStatus, swapSources }: SheetCont
     ...(task.fixedDay && { note: fixedDayNote(task) }),
     when: {
       bank: !task.fixedDay && !notOpen,
+      later: step !== undefined,
       min: task.week && !byHand && task.week > today ? task.week : today,
       max: byHand || !task.week ? undefined : toLocalDay(addDays(fromLocalDay(task.week), 6)),
     },
-    swap: onDay && !task.fixedDay && !notOpen ? swapSources : [],
+    swap: onDay && !task.fixedDay && !notOpen && !step ? swapSources : [],
     drop: byHand ? 'Not doing it' : 'Not this time',
     canDelete: byHand,
+    ...(step && { order: step }),
   }
+}
+
+// The status of a step's week, as its goal's page knows it: one waiting or in this week counts as
+// open; one in next week, open once next week is (spec 113).
+export function stepWeekStatus(step: Task, thisWeek: string, nextWeekOpen: boolean): Week['status'] {
+  if (step.week === null || step.week <= thisWeek) return 'open'
+  return step.week === weekAfter(thisWeek) && nextWeekOpen ? 'open' : 'notOpen'
 }
 
 export function draftOf(task: Task): Draft {
@@ -89,7 +106,7 @@ export function draftOf(task: Task): Draft {
     title: task.title,
     dueDate: task.dueDate,
     timeOfDay: task.timeOfDay,
-    when: task.plannedDay === null ? 'bank' : 'day',
+    when: task.plannedDay !== null ? 'day' : task.week === null ? 'later' : 'bank',
     day: task.plannedDay,
   }
 }
@@ -105,14 +122,16 @@ export function changesFor(
 ): { changes: SheetChange[]; message?: string } {
   const changes: SheetChange[] = []
   const title = draft.title.trim() || task.title
-  if (title !== task.title || draft.dueDate !== task.dueDate || !sameTime(draft.timeOfDay, task.timeOfDay)) {
+  // Later has no due date: a dated step would join its due week on its own (spec 113, decision 2).
+  const dueDate = draft.when === 'later' ? null : draft.dueDate
+  if (title !== task.title || dueDate !== task.dueDate || !sameTime(draft.timeOfDay, task.timeOfDay)) {
     changes.push({
       kind: 'edit',
       taskId: task.id,
-      edit: { title, dueDate: draft.dueDate, timeOfDay: draft.timeOfDay },
+      edit: { title, dueDate, timeOfDay: draft.timeOfDay },
     })
   }
-  const edited = { ...task, title, dueDate: draft.dueDate, timeOfDay: draft.timeOfDay }
+  const edited = { ...task, title, dueDate, timeOfDay: draft.timeOfDay }
   const move = moveFor(edited, draft, today, thisWeek)
   if (move) changes.push(move.change)
   return { changes, message: move?.message ?? (changes.length > 0 ? 'Saved.' : undefined) }
@@ -144,7 +163,10 @@ function moveFor(
   thisWeek: string,
 ): { change: SheetChange; message: string } | undefined {
   const week = task.week
-  if (week === null) return undefined
+  if (draft.when === 'later') {
+    return week === null ? undefined : { change: { kind: 'later', taskId: task.id }, message: 'Saved for later.' }
+  }
+  if (week === null) return waitingMoveFor(task, draft, today, thisWeek)
   if (draft.when === 'bank') {
     if (task.plannedDay === null) return undefined
     const which = week === thisWeek ? 'this' : 'next'
@@ -155,6 +177,24 @@ function moveFor(
   return {
     change: { kind: 'place', taskId: task.id, week, day: draft.day, ...(otherWeek && { task }) },
     message: `Moved to ${weekdayAndDate(draft.day, today)}.`,
+  }
+}
+
+// A waiting step goes to this week's bank, or onto a day; it carries itself, so the week it lands
+// in shows it before the server answers.
+function waitingMoveFor(
+  task: Task,
+  draft: Draft,
+  today: string,
+  thisWeek: string,
+): { change: SheetChange; message: string } | undefined {
+  if (draft.when === 'bank') {
+    return { change: { kind: 'toBank', taskId: task.id, week: thisWeek, task }, message: "In this week's bank." }
+  }
+  if (draft.day === null) return undefined
+  return {
+    change: { kind: 'place', taskId: task.id, week: thisWeek, day: draft.day, task },
+    message: `Set for ${weekdayAndDate(draft.day, today)}.`,
   }
 }
 

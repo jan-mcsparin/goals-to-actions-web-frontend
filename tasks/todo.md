@@ -2,7 +2,7 @@
 
 - [x] 1. Client and queue (`sendTaskLater`, `reorderSteps`, the `later` change)
 - [x] 2. Rows and the count
-- [ ] 3. What the sheet offers a step (`domain/taskSheet.ts`)
+- [x] 3. What the sheet offers a step (`domain/taskSheet.ts`)
 - [ ] 4. The sheet's new parts (Later, Order)
 - [ ] 5. The goal's page
 - [ ] 6. Add step
