@@ -8,6 +8,9 @@ import { checkedOff, inTheBank, isDone, placedOnDay, uncheckedOff } from './task
 import { ordinal } from './recurring.ts'
 import { timeLabel } from './today.ts'
 
+// Said under Later, in the task sheet and Add step (spec 113).
+export const LATER_LINE = 'It waits on the goal until you put it in a week or on a day.'
+
 export type StepRow = {
   stepId: string
   title: string

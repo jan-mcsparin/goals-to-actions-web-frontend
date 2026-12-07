@@ -4,7 +4,8 @@ import { describe, expect, it, vi } from 'vitest'
 import type { Task } from '../api/types.ts'
 import { offers, type SheetContext } from '../domain/taskSheet.ts'
 import { aTask } from '../test/tasks.ts'
-import { LATER_LINE, TaskSheet } from './TaskSheet.tsx'
+import { LATER_LINE } from '../domain/steps.ts'
+import { TaskSheet } from './TaskSheet.tsx'
 
 const TODAY = '2026-11-11'
 const context: SheetContext = { today: TODAY, weekStatus: 'open', swapSources: [] }

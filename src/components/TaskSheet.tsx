@@ -1,7 +1,7 @@
 import { useId, useState } from 'react'
 import type { Task, TimeOfDay } from '../api/types.ts'
 import { draftOf, type Draft, type SheetOffer } from '../domain/taskSheet.ts'
-import { orderLine } from '../domain/steps.ts'
+import { LATER_LINE, orderLine } from '../domain/steps.ts'
 import { isDone } from '../domain/tasks.ts'
 import './editForm.css'
 import './segments.css'
@@ -29,8 +29,6 @@ type TaskSheetProps = {
 }
 
 const WHEN_COLUMNS: Record<number, string> = { 1: 'is-one', 2: 'is-two', 3: 'is-three' }
-
-export const LATER_LINE = 'It waits on the goal until you put it in a week or on a day.'
 
 // One sheet for every task (spec 112): the circle, the name, where it came from, When, Swap,
 // Not this time or Not doing it, Delete, and Save. What it offers comes from domain/taskSheet.ts.

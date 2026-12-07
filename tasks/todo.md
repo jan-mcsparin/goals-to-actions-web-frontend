@@ -5,7 +5,7 @@
 - [x] 3. What the sheet offers a step (`domain/taskSheet.ts`)
 - [x] 4. The sheet's new parts (Later, Order)
 - [x] 5. The goal's page
-- [ ] 6. Add step
+- [x] 6. Add step
 - [ ] Checkpoint: tests, lint, build by a Sonnet agent
 - [ ] 7. Docs (this repo and parent repo)
 - [ ] Review (fixes before the check)

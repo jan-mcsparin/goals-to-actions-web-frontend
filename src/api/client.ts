@@ -712,14 +712,16 @@ export async function addTask(task: NewTask, taskId = newDeviceId()): Promise<Ta
   if (existing) return taskOut(existing)
   const title = task.title.trim()
   if (!title) throw new Error('A task needs a title')
-  if (task.goalId) findActiveGoal(task.goalId)
+  const goal = task.goalId ? findActiveGoal(task.goalId) : undefined
 
   const today = toLocalDay(new Date())
+  // A one-off goal's step with no day and no due date waits on the goal, in no week (API #72).
+  const waits = goal?.type === 'oneOff' && !task.dueDate
   const added = newStoredTask({
     id: taskId,
     title,
     origin: 'byHand',
-    week: taskWeek(task.dueDate),
+    week: waits ? null : taskWeek(task.dueDate),
     goalId: task.goalId ?? null,
     dueDate: task.dueDate ?? null,
     timeOfDay: task.timeOfDay ? { ...task.timeOfDay } : null,

@@ -272,10 +272,9 @@ export function GoalDetail({ goalId, from, today, onBack, onOpenAspiration, onNo
       />
       <AddStepSheet
         open={sheet === 'addStep'}
-        onSave={(title, dueDate) => {
-          goal.addStep(title, dueDate)
-          closeSheet()
-        }}
+        goalLabel={page?.header.label ?? ''}
+        today={today}
+        onSave={goal.addStep}
         onClose={closeSheet}
       />
       <DeleteSheet

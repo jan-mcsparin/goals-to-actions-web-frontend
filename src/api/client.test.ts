@@ -523,6 +523,10 @@ describe("a one-off goal's steps (API #72)", () => {
     await expect(sendTaskLater('task-garage-step-1')).rejects.toBeInstanceOf(RefusedError)
   })
 
+  it('leaves a new step with no day and no due date waiting, as the API does', async () => {
+    expect(await addTask({ title: 'Buy hooks', goalId: 'goal-garage' }, 'new-step')).toMatchObject({ week: null, plannedDay: null })
+  })
+
   it("puts a waiting step in this week's bank", async () => {
     const banked = await moveTaskToBank('task-shelves-up', '2026-11-09')
 

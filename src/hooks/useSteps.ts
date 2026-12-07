@@ -6,9 +6,9 @@ import { deleteTask, dropTask, reorderSteps } from '../api/client.ts'
 import { mondayOfDay } from '../api/dates.ts'
 import { newDeviceId } from '../api/ids.ts'
 import { enqueue } from '../api/queue.ts'
-import type { GoalDetail, Task } from '../api/types.ts'
+import type { GoalDetail, Task, Week } from '../api/types.ts'
+import { stepChanges, taskReady, type TaskDraft } from '../domain/add.ts'
 import { REMOVE_FAILED } from '../domain/deleting.ts'
-import type { Change } from '../domain/replay.ts'
 import { reordered, stepPlace } from '../domain/steps.ts'
 import { changesFor, stepOffer, stepWeekStatus, type Draft, type SheetChange, type SheetOffer } from '../domain/taskSheet.ts'
 import { checkOffAt } from '../domain/tasks.ts'
@@ -21,8 +21,8 @@ export const REORDER_FAILED = "Couldn't move that. Try again."
 export type UseSteps = {
   checkOffStep: (stepId: string) => void
   uncheckStep: (stepId: string) => void
-  // A task under the goal: in a bank when it's due in an open week, else waiting. '' for no date.
-  addStep: (title: string, dueDate: string) => void
+  // Add step's Save: queued where the draft says, shown at once (spec 113).
+  addStep: (draft: TaskDraft) => void
   // The step and what its sheet offers; none once it's gone.
   sheetFor: (stepId: string) => { step: Task; offer: SheetOffer } | undefined
   // The sheet's Save: queued, then a toast saying where it went.
@@ -54,7 +54,7 @@ export function useSteps({ goalId, detail, today, reload, setDetail, setMessage 
   const steps = detail?.steps ?? []
 
   function send(change: SheetChange) {
-    void enqueue({ ...change, id: newDeviceId() } as Change)
+    void enqueue({ ...change, id: newDeviceId() } as Parameters<typeof enqueue>[0])
   }
 
   function checkOffStep(stepId: string) {
@@ -67,13 +67,11 @@ export function useSteps({ goalId, detail, today, reload, setDetail, setMessage 
     send({ kind: 'uncheck', taskId: stepId })
   }
 
-  // Where it goes is the server's to say (ADR-008), so it shows waiting until the goal is read again.
-  function addStep(title: string, dueDate: string) {
-    const trimmed = title.trim()
-    if (!trimmed || !detail) return
+  function addStep(draft: TaskDraft) {
+    if (!taskReady(draft) || !detail) return
     setMessage(undefined)
-    const task = { title: trimmed, goalId, ...(dueDate && { dueDate }) }
-    send({ kind: 'addTask', taskId: newDeviceId(), task, goalLabel: detail.goal.label, place: null })
+    const ids = { taskId: newDeviceId(), goalId, goalLabel: detail.goal.label }
+    for (const change of stepChanges({ ...draft, title: draft.title.trim() }, ids, weeks.current, today)) send(change)
   }
 
   function sheetFor(stepId: string) {
@@ -118,13 +116,15 @@ export function useSteps({ goalId, detail, today, reload, setDetail, setMessage 
 
 // The current week as Week counts it (after a wrap-up, the one after the phone's), and whether
 // next week is open, from the stored weeks; the phone's week until they're read.
-function useStoredWeeks(today: string): { thisWeek: string; nextWeekOpen: boolean } {
-  const [weeks, setWeeks] = useState({ thisWeek: mondayOfDay(today), nextWeekOpen: false })
+type StoredWeeks = { thisWeek: string; nextWeekOpen: boolean; current?: Week }
+
+function useStoredWeeks(today: string): StoredWeeks {
+  const [weeks, setWeeks] = useState<StoredWeeks>({ thisWeek: mondayOfDay(today), nextWeekOpen: false })
   useEffect(() => {
     let live = true
     storedCurrentAndNext()
       .then(([current]) => {
-        if (live && current) setWeeks({ thisWeek: current.week, nextWeekOpen: current.nextWeekOpen })
+        if (live && current) setWeeks({ thisWeek: current.week, nextWeekOpen: current.nextWeekOpen, current })
       })
       .catch(() => undefined)
     return () => {

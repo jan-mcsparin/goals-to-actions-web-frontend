@@ -20,6 +20,7 @@ import { resetStore, store } from '../api/mockStore.ts'
 import { flush, queued, resetQueue } from '../api/queue.ts'
 import type { GoalDetail, SavedGoal } from '../api/types.ts'
 import type { CurrentPage } from '../domain/goalDetail.ts'
+import { emptyTaskDraft, type TaskDraft } from '../domain/add.ts'
 import { draftOf } from '../domain/taskSheet.ts'
 import { useGoal } from './useGoal.ts'
 
@@ -502,30 +503,42 @@ describe("useGoal, a one-off goal's steps (spec 031)", () => {
     expect(rowOf(result, 'task-shelves-up')?.done).toBe(false)
   })
 
-  it('adds a step with its goal and due date through the queue, waiting until the server places it', async () => {
+  const draft = (fields: Partial<TaskDraft>): TaskDraft => ({ ...emptyTaskDraft('later'), ...fields })
+
+  it('adds a step for Later through the queue: it waits, shown at once (spec 113)', async () => {
     const { result } = await garage()
 
-    act(() => result.current.addStep('Book the movers', '2026-12-04'))
+    act(() => result.current.addStep(draft({ title: ' Book the movers ' })))
 
     expect(queued()[0]).toMatchObject({
       kind: 'addTask',
-      task: { title: 'Book the movers', goalId: 'goal-garage', dueDate: '2026-12-04' },
+      task: { title: 'Book the movers', goalId: 'goal-garage' },
       goalLabel: 'Clear out the garage',
       place: null,
     })
-    expect(result.current.page?.steps?.rows.at(-1)).toMatchObject({ title: 'Book the movers', line: 'Not in a week yet · due Fri, Dec 4' })
+    expect(queued()[0]).not.toHaveProperty('task.dueDate')
+    expect(result.current.page?.steps?.rows.at(-1)).toMatchObject({ title: 'Book the movers', line: 'Not in a week yet' })
     expect(result.current.page?.steps?.count).toBe('3 of 7 done')
   })
 
-  it('adds a step with no date, and none with no title', async () => {
+  it("adds a step In the bank as two changes, and it shows in this week's bank", async () => {
     const { result } = await garage()
 
-    act(() => result.current.addStep('  ', ''))
-    act(() => result.current.addStep(' Buy hooks ', ''))
+    act(() => result.current.addStep(draft({ title: 'Buy hooks', placement: 'inBank' })))
+
+    expect(queued().map((change) => change.kind)).toEqual(['addTask', 'toBank'])
+    expect(queued()[1]).toMatchObject({ week: '2026-11-09', task: { title: 'Buy hooks', week: null } })
+    expect(result.current.page?.steps?.rows.at(-1)).toMatchObject({ title: 'Buy hooks', line: "In this week's bank" })
+  })
+
+  it('adds a step on a day where the day is, and none with no title', async () => {
+    const { result } = await garage()
+
+    act(() => result.current.addStep(draft({ title: '  ' })))
+    act(() => result.current.addStep(draft({ title: 'Buy hooks', placement: 'onADay', day: '2026-11-13' })))
 
     expect(queued()).toHaveLength(1)
-    expect(queued()[0]).toMatchObject({ task: { title: 'Buy hooks', goalId: 'goal-garage' } })
-    expect(queued()[0]).not.toHaveProperty('task.dueDate')
+    expect(queued()[0]).toMatchObject({ task: { day: '2026-11-13' }, place: { week: '2026-11-09', day: '2026-11-13' } })
   })
 
   it("saves a waiting step onto a day from its sheet: queued with this week and the step, shown at once", async () => {

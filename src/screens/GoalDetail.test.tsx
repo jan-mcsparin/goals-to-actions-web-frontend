@@ -1012,27 +1012,42 @@ describe("GoalDetail, a one-off goal's steps (spec 031)", () => {
     await waitFor(() => expect(within(section).queryByText('Put up the shelves')).toBeNull())
   })
 
-  it('adds a step with or without a due date', async () => {
+  it('adds steps one after another: Later first, the sheet staying open with What cleared and focused (spec 113)', async () => {
     const user = userEvent.setup()
     const section = await steps()
 
     await user.click(within(section).getByRole('button', { name: '+ Add step' }))
-    let sheet = screen.getByRole('dialog', { name: 'Add step' })
-    await user.type(within(sheet).getByLabelText('Title'), 'Book the movers')
-    fireEvent.change(within(sheet).getByLabelText('Due date (optional)'), { target: { value: '2026-12-04' } })
+    const sheet = screen.getByRole('dialog', { name: 'Add step' })
+    expect(within(sheet).getByText('For Clear out the garage. The sheet stays open for the next one.')).toBeDefined()
+    expect(within(sheet).getByRole('radio', { name: 'Later' })).toHaveProperty('checked', true)
+    expect(within(sheet).queryByRole('button', { name: 'Task' })).toBeNull()
+    expect(within(sheet).queryByLabelText('Goal')).toBeNull()
+    await user.type(within(sheet).getByLabelText('What'), 'Book the movers')
     await user.click(within(sheet).getByRole('button', { name: 'Save' }))
+
+    expect(screen.getByRole('dialog', { name: 'Add step' })).toBe(sheet)
+    expect(within(sheet).getByRole('status').textContent).toBe('Step added.')
+    expect(within(sheet).getByLabelText('What')).toHaveProperty('value', '')
+    expect(document.activeElement).toBe(within(sheet).getByLabelText('What'))
+    expect(within(sheet).getByRole('radio', { name: 'Later' })).toHaveProperty('checked', true)
+
+    await user.click(within(sheet).getByRole('radio', { name: 'In the bank' }))
+    await user.type(within(sheet).getByLabelText('What'), 'Buy hooks')
+    await user.click(within(sheet).getByRole('button', { name: 'Save' }))
+
     expect(within(section).getByText('Book the movers')).toBeDefined()
-    expect(within(section).getByText('3 of 7 done')).toBeDefined()
+    expect(within(section).getByText('Buy hooks')).toBeDefined()
+    expect(within(section).getByText('3 of 8 done')).toBeDefined()
+    expect(queued().map((change) => change.kind)).toEqual(['addTask', 'addTask', 'toBank'])
+    await user.click(within(sheet).getByRole('button', { name: 'Close' }))
+    expect(screen.queryByRole('dialog', { name: 'Add step' })).toBeNull()
+  })
 
-    await user.click(within(section).getByRole('button', { name: '+ Add step' }))
-    sheet = screen.getByRole('dialog', { name: 'Add step' })
-    await user.type(within(sheet).getByLabelText('Title'), 'Buy hooks')
-    await user.click(within(sheet).getByRole('button', { name: 'Save' }))
+  it('reads No steps yet on a one-off goal with none', async () => {
+    store.tasks = store.tasks.filter((task) => task.goalId !== 'goal-garage')
+    const section = await steps()
 
-    expect(queued().map((change) => change.kind === 'addTask' && change.task)).toEqual([
-      { title: 'Book the movers', goalId: 'goal-garage', dueDate: '2026-12-04' },
-      { title: 'Buy hooks', goalId: 'goal-garage' },
-    ])
+    expect(within(section).getByText('No steps yet')).toBeDefined()
   })
 
   it("shows a paused goal's steps read-only, with no Add step", async () => {

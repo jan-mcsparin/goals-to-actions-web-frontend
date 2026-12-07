@@ -14,10 +14,13 @@ import type {
   SavedGoal,
   Schedule,
   Task,
+  Week,
 } from '../api/types.ts'
 import { dayLabel, EMPTY_TARGET, isWithinGoal, parsedTarget, type TargetDraft } from './goalDetail.ts'
 import { ordinal, repeatText, weekdayName, type Weekday } from './recurring.ts'
 import { savedTargetLine } from './targets.ts'
+import { newTask, predictedPlace } from './replay.ts'
+import type { SheetChange } from './taskSheet.ts'
 import { isPlanned, weekOf } from './tasks'
 
 // As the server placed it. One due beyond the open weeks waits with no week until its week opens.
@@ -47,7 +50,8 @@ export function taskReady(draft: Pick<TaskDraft, 'title' | 'placement' | 'day'>)
   return draft.title.trim() !== ''
 }
 
-export type Placement = 'onToday' | 'inBank' | 'onADay'
+// Later: a one-off goal's step waiting on the goal, in no week (spec 113).
+export type Placement = 'onToday' | 'inBank' | 'onADay' | 'later'
 
 // The Task form as typed. Empty strings are fields left blank. Day and atTime are On a day's;
 // dueDate, timeKind and time the other two's. Each keeps what was typed when the choice changes.
@@ -77,6 +81,7 @@ export function taskInput(draft: TaskDraft, today: string): NewTask {
     if (draft.atTime) input.timeOfDay = { kind: 'at', time: draft.atTime }
     return input
   }
+  if (draft.placement === 'later') return input
   if (draft.placement === 'onToday') input.day = today
   if (draft.dueDate) input.dueDate = draft.dueDate
   if (draft.timeKind && draft.time) input.timeOfDay = { kind: draft.timeKind, time: draft.time }
@@ -327,3 +332,22 @@ export function recurringEditReady(draft: RecurringDraft, item: RecurringItem): 
 }
 
 export const RECURRING_CONFIRMATION = "Added. It will show up in the plan when it's next due."
+
+// A new step under the goal, as queued changes (spec 113). The API puts a step with no day and no
+// due date nowhere: it waits. So In the bank adds it, then sends it to this week's bank, carrying
+// it so the bank shows it at once (decision 1); with a due date in an open week, it lands in that
+// week's bank by itself.
+export function stepChanges(
+  draft: TaskDraft,
+  ids: { taskId: string; goalId: string; goalLabel: string },
+  current: Week | undefined,
+  today: string,
+): SheetChange[] {
+  const task = { ...taskInput(draft, today), goalId: ids.goalId }
+  const waits = draft.placement === 'later' || (draft.placement === 'inBank' && !task.dueDate)
+  const place = waits ? null : predictedPlace(task, current, today)
+  const added: SheetChange = { kind: 'addTask', taskId: ids.taskId, task, goalLabel: ids.goalLabel, place }
+  if (draft.placement !== 'inBank' || place) return [added]
+  const week = current?.week ?? mondayOfDay(today)
+  return [added, { kind: 'toBank', taskId: ids.taskId, week, task: newTask(ids.taskId, task, ids.goalLabel, null) }]
+}
