@@ -74,6 +74,21 @@ describe('replay', () => {
     expect(shown.tasks[1]).toBe(ballot)
   })
 
+  it("puts a waiting step sent to the bank in that week's bank, and only that week's (spec 113)", () => {
+    const step = aTask('step', { week: null, plannedDay: null, goalId: 'goal-trip' })
+    const change: Change = { kind: 'toBank', id: 'c1', taskId: 'step', week: WEEK, task: step }
+
+    expect(where(replay(weekOf([laundry]), [change]))).toEqual({ laundry: TODAY, step: 'bank' })
+    expect(replay(weekOf([laundry]), [change]).tasks[1].week).toBe(WEEK)
+    expect(replay(aWeekRead({ week: NEXT, tasks: [] }), [change]).tasks).toEqual([])
+  })
+
+  it('takes a step sent Later out of its week', () => {
+    const shown = replay(weekOf([laundry, ballot]), [{ kind: 'later', id: 'c1', taskId: 'laundry' }])
+
+    expect(where(shown)).toEqual({ ballot: 'bank' })
+  })
+
   describe("a swap with this week's bank, from next week (API #72)", () => {
     const tire = aTask('tire', { week: NEXT, plannedDay: '2026-11-17', placedByHand: true })
     const passes = aTask('passes', { week: WEEK, plannedDay: null })

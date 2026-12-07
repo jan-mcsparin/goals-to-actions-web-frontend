@@ -3,8 +3,8 @@
 // before the queue sends (a display count, not a planning rule: ADR-008).
 import { fromLocalDay, mondayOfDay } from '../api/dates.ts'
 import type { Task } from '../api/types.ts'
-import { newTask, type Change } from './replay.ts'
-import { checkedOff, isDone, placedOnDay, uncheckedOff } from './tasks.ts'
+import { edited, newTask, type Change } from './replay.ts'
+import { checkedOff, inTheBank, isDone, placedOnDay, uncheckedOff } from './tasks.ts'
 import { timeLabel } from './today.ts'
 
 export type StepRow = {
@@ -43,6 +43,12 @@ export function replaySteps(steps: Task[], changes: Change[], goalId: string): T
         return withStep(shown, change.taskId, uncheckedOff)
       case 'place':
         return withStep(shown, change.taskId, (step) => placedOnDay({ ...step, week: mondayOfDay(change.day) }, change.day))
+      case 'toBank':
+        return withStep(shown, change.taskId, (step) => inTheBank({ ...step, week: step.week ?? change.week }))
+      case 'later':
+        return withStep(shown, change.taskId, (step) => ({ ...inTheBank(step), week: null }))
+      case 'edit':
+        return withStep(shown, change.taskId, (step) => edited(step, change.edit))
       case 'addTask':
         if (change.task.goalId !== goalId || shown.some((step) => step.id === change.taskId)) return shown
         return [...shown, newTask(change.taskId, change.task, change.goalLabel, change.place)]

@@ -43,6 +43,8 @@ import {
   setIntensity,
   setWeeklyTarget,
   moveTaskToBank,
+  reorderSteps,
+  sendTaskLater,
   swapTasks,
   uncheckTask,
   updateAspiration,
@@ -506,6 +508,34 @@ describe('updateTask', () => {
     await checkOffTask('task-dentist', TAPPED)
 
     await expect(updateTask('task-dentist', edit)).rejects.toBeInstanceOf(RefusedError)
+  })
+})
+
+describe("a one-off goal's steps (API #72)", () => {
+  it('sends a step Later from a day and from the bank; twice is once', async () => {
+    for (const id of ['task-dump', 'task-garage-shelves', 'task-garage-shelves']) {
+      expect(await sendTaskLater(id)).toMatchObject({ week: null, plannedDay: null })
+    }
+  })
+
+  it('refuses Later for a task that is not a step, and for a done step', async () => {
+    await expect(sendTaskLater('task-dentist')).rejects.toBeInstanceOf(RefusedError)
+    await expect(sendTaskLater('task-garage-step-1')).rejects.toBeInstanceOf(RefusedError)
+  })
+
+  it("puts a waiting step in this week's bank", async () => {
+    const banked = await moveTaskToBank('task-shelves-up', '2026-11-09')
+
+    expect(banked).toMatchObject({ week: '2026-11-09', plannedDay: null })
+  })
+
+  it('reorders the steps and refuses a list that is not them', async () => {
+    const ids = (await getGoal('goal-garage')).steps.map((step) => step.id)
+    const reversed = [...ids].reverse()
+
+    expect((await reorderSteps('goal-garage', reversed)).steps.map((step) => step.id)).toEqual(reversed)
+    await expect(reorderSteps('goal-garage', reversed.slice(1))).rejects.toBeInstanceOf(RefusedError)
+    await expect(reorderSteps('goal-strong', [])).rejects.toBeInstanceOf(RefusedError)
   })
 })
 

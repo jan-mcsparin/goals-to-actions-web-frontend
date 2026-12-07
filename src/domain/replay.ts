@@ -16,7 +16,10 @@ export type Change =
   | { kind: 'uncheck'; id: string; taskId: string }
   // `task` is the task as it was, sent with a move to another week so that week can show it.
   | { kind: 'place'; id: string; taskId: string; week: string; day: string; task?: Task }
-  | { kind: 'toBank'; id: string; taskId: string; week: string }
+  // `task` is carried for a waiting step, in no week yet, so the bank can show it (spec 113).
+  | { kind: 'toBank'; id: string; taskId: string; week: string; task?: Task }
+  // A one-off goal's step leaves its week and waits on the goal again (API #72).
+  | { kind: 'later'; id: string; taskId: string }
   // `bankWeek` is the bank task's week when it's another; then `bankTask` is the bank task as it
   // was, so the day's week can show it before the server answers (API #72).
   | {
@@ -54,7 +57,9 @@ function applyChange(week: Week, change: Change): Week {
     case 'place':
       return placed(week, change)
     case 'toBank':
-      return change.week === week.week ? withTask(week, change.taskId, inTheBank) : week
+      return banked(week, change)
+    case 'later':
+      return { ...week, tasks: week.tasks.filter((task) => task.id !== change.taskId) }
     case 'swap':
       if (change.bankWeek && change.bankWeek !== change.week) return swappedAcross(week, change)
       return change.week === week.week ? swapped(week, change.taskId, change.bankTaskId, change.day) : week
@@ -119,6 +124,15 @@ function placed(week: Week, change: Extract<Change, { kind: 'place' }>): Week {
   return { ...week, tasks: week.tasks.filter((task) => task.id !== change.taskId) }
 }
 
+// In the week the change was made in, the task's day is cleared; a waiting step it carries joins
+// that week's bank.
+function banked(week: Week, change: Extract<Change, { kind: 'toBank' }>): Week {
+  if (change.week !== week.week) return week
+  if (week.tasks.some((task) => task.id === change.taskId)) return withTask(week, change.taskId, inTheBank)
+  if (!change.task) return week
+  return { ...week, tasks: [...week.tasks, inTheBank({ ...change.task, week: week.week })] }
+}
+
 // The bank task takes the day task's place in the order, and the other way round.
 function swapped(week: Week, taskId: string, bankTaskId: string, day: string): Week {
   const toBank = week.tasks.find((task) => task.id === taskId)
@@ -145,7 +159,7 @@ function swappedAcross(week: Week, change: Extract<Change, { kind: 'swap' }>): W
   return { ...week, tasks: [...tasks, placedOnDay({ ...change.bankTask, week: week.week }, change.day)] }
 }
 
-function edited(task: Task, edit: TaskEdit): Task {
+export function edited(task: Task, edit: TaskEdit): Task {
   return { ...task, title: edit.title, dueDate: edit.dueDate ?? null, timeOfDay: edit.timeOfDay ?? null }
 }
 

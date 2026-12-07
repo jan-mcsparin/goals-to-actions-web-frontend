@@ -28,6 +28,11 @@ export async function updateGoal(goalId: string, edit: GoalEdit): Promise<Goal> 
   return request('PATCH', `/goals/${goalId}`, edit)
 }
 
+// Needs a connection: not queued (API #72).
+export async function reorderSteps(goalId: string, ids: string[]): Promise<GoalDetail> {
+  return request('POST', `/goals/${goalId}/steps/reorder`, { ids })
+}
+
 export async function setWeeklyTarget(goalId: string, target: WeeklyTargetInput): Promise<SavedGoal> {
   return request('PUT', `/goals/${goalId}/weekly-target`, target)
 }

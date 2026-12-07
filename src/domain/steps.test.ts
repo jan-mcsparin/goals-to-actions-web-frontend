@@ -116,4 +116,22 @@ describe('replaySteps', () => {
 
     expect(steps[0]).toMatchObject({ week: '2026-11-09', plannedDay: null })
   })
+
+  it("sends a step to the bank (a waiting one to the change's week), back to Later, and renames it", () => {
+    const steps = [aStep('day', { week: '2026-11-30', plannedDay: '2026-12-02' }), aStep('waiting'), aStep('bank', { week: '2026-11-30' })]
+    const changes: Change[] = [
+      { kind: 'toBank', id: 'c1', taskId: 'day', week: '2026-11-30' },
+      { kind: 'toBank', id: 'c2', taskId: 'waiting', week: '2026-11-30' },
+      { kind: 'later', id: 'c3', taskId: 'bank' },
+      { kind: 'edit', id: 'c4', taskId: 'day', edit: { title: 'Book the condo', dueDate: null, timeOfDay: null } },
+    ]
+
+    const shown = replaySteps(steps, changes, GOAL)
+
+    expect(shown.map((step) => [step.id, step.title, step.week, step.plannedDay])).toEqual([
+      ['day', 'Book the condo', '2026-11-30', null],
+      ['waiting', 'waiting', '2026-11-30', null],
+      ['bank', 'bank', null, null],
+    ])
+  })
 })
