@@ -298,24 +298,6 @@ export function milestoneDateNote(day: string, { min, max }: DateRange, today: s
   return undefined
 }
 
-// The page with a new milestone last, upcoming, as the API saves it.
-export function withMilestone(
-  detail: GoalDetail,
-  id: string,
-  milestone: { measurableLine: string; targetDate?: string },
-): GoalDetail {
-  const added: Milestone = {
-    id,
-    position: detail.milestones.length + 1,
-    measurableLine: milestone.measurableLine,
-    targetDate: milestone.targetDate ?? null,
-    status: 'upcoming',
-    result: null,
-  }
-  const progress = { ...detail.progress, of: detail.progress.of + 1 }
-  return { ...detail, milestones: [...detail.milestones, added], progress }
-}
-
 // The page with a check-in today, as the API saves it: a result is the
 // latest, and a hit counts. Without a milestone it's the goal's own line,
 // and a hit there reaches the goal.

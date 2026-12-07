@@ -21,7 +21,6 @@ import {
   targetDraft,
   weekLabel,
   withCheckIn,
-  withMilestone,
   withReopened,
   withSavedTarget,
   withTarget,
@@ -813,13 +812,6 @@ describe('the add milestone form', () => {
       measurableLine: 'Bench 150',
       targetDate: '2026-10-05',
     })
-  })
-
-  it('adds the milestone last, at once', () => {
-    const added = withMilestone(detail(), 'pending', { measurableLine: 'Bench 172' })
-
-    expect(added.milestones.map((row) => row.id)).toEqual(['m1', 'm2', 'm3', 'pending'])
-    expect(current(added).timeline!.count).toBe('1 of 5 hit')
   })
 })
 
