@@ -22,7 +22,7 @@ import {
 } from '../api/client.ts'
 import { newDeviceId } from '../api/ids.ts'
 import { enqueue, onEmptied } from '../api/queue.ts'
-import type { Goal, GoalDetail, GoalEdit, SavedGoal, UrgeLevel } from '../api/types.ts'
+import type { Goal, GoalDetail, SavedGoal, UrgeLevel } from '../api/types.ts'
 import {
   backLabel,
   canCondense,
@@ -33,6 +33,7 @@ import {
   parsedTarget,
   reopenDraft,
   showAllLabel,
+  showsAspirationLink,
   targetDraft,
   withCheckIn,
   withMilestone,
@@ -46,6 +47,7 @@ import {
   type ShownRow,
   type TargetDraft,
 } from '../domain/goalDetail.ts'
+import { goalEdit } from '../domain/goalEdit.ts'
 import { withQueuedQuitDays } from '../domain/quitting.ts'
 import { savedTargetLine } from '../domain/targets.ts'
 import type { Change } from '../domain/replay.ts'
@@ -53,6 +55,7 @@ import { replaySteps } from '../domain/steps.ts'
 import { readTimelineExpanded, saveTimelineExpanded } from '../storage/timelinePreference.ts'
 import type { GoalOrigin } from './useNavigation.ts'
 import { useDelete, type UseDelete } from './useDelete.ts'
+import { useGoalEdit, type UseGoalEdit } from './useGoalEdit.ts'
 import { useLoaded } from './useLoaded.ts'
 import { useQueue } from './useQueue.ts'
 import { useSteps, type UseSteps } from './useSteps.ts'
@@ -70,6 +73,8 @@ export type ShownTimeline = {
 export type UseGoal = {
   page?: GoalPage
   backTo?: string
+  // The aspiration's link under the line, left out when back already goes there.
+  showsAspirationLink: boolean
   timeline?: ShownTimeline
   // What the target sheet starts from.
   targetDraft?: TargetDraft
@@ -94,13 +99,13 @@ export type UseGoal = {
   // screen leaves the page.
   deletingGoal: UseDelete<string>
   deleted: boolean
-  // These change the goal's status and its tasks, so they wait for the save.
-  pause: () => Promise<void>
+  // These change the goal's status and its tasks, so they wait for the save; each says whether it saved.
+  pause: () => Promise<boolean>
   // From paused, from ended (Go again), or from reached (Reopen).
-  resume: () => Promise<void>
-  end: (outcome: 'reached' | 'ended') => Promise<void>
+  resume: () => Promise<boolean>
+  end: (outcome: 'reached' | 'ended') => Promise<boolean>
   // A slipped deadline moved to a new day from today on: the goal goes whole, then is read again.
-  pushBack: (deadline: string) => Promise<void>
+  pushBack: (deadline: string) => Promise<boolean>
   // A quitting goal's day, through the queue (ADR-010): shown on its day at once; the run
   // is the server's, read again once the queue has sent them.
   answerQuitDay: (day: string, held: boolean) => void
@@ -109,7 +114,9 @@ export type UseGoal = {
   // null clears the rating.
   rateUrge: (day: string, level: UrgeLevel | null) => void
   // A one-off goal's steps (useSteps): the queued ones are read again once the queue has sent them.
-} & UseSteps
+} & UseSteps &
+  // Edit goal (#114): sent whole, then the goal is read again.
+  UseGoalEdit
 
 export function useGoal(goalId: string, from: GoalOrigin, today: string): UseGoal {
   const { data: loaded, setData: setDetail, message, setMessage, notFound, reload, forget } = useLoaded(
@@ -224,9 +231,10 @@ export function useGoal(goalId: string, from: GoalOrigin, today: string): UseGoa
 
   // Changes several records at once (status, tasks), so it waits for the
   // save and then loads the goal again. A second tap while it's on its way
-  // does nothing.
-  async function saveThenReload(save: () => Promise<unknown>) {
-    if (waiting.current) return
+  // does nothing. Says whether it saved; a failure shows on the page unless
+  // the caller shows it (Edit goal, in its sheet).
+  async function saveThenReload(save: () => Promise<unknown>, failed = () => setMessage(SAVE_FAILED)): Promise<boolean> {
+    if (waiting.current) return false
     waiting.current = true
     ++lastSave.current // a save still on its way shows nothing over this one
     setMessage(undefined)
@@ -234,8 +242,10 @@ export function useGoal(goalId: string, from: GoalOrigin, today: string): UseGoa
     try {
       await save()
       setDetail(await getGoal(goalId))
+      return true
     } catch {
-      setMessage(SAVE_FAILED)
+      failed()
+      return false
     } finally {
       waiting.current = false
     }
@@ -281,11 +291,13 @@ export function useGoal(goalId: string, from: GoalOrigin, today: string): UseGoa
     return resumeGoal(goalId)
   }
 
+  const editing = useGoalEdit({ goalId, detail, saveThenReload })
   const steps = useSteps({ goalId, detail, saved: loaded, today, reload, setDetail, setMessage })
   const page = detail && goalPage(detail, today)
   return {
     page,
     backTo: backLabel(from, detail?.aspiration),
+    showsAspirationLink: !!detail?.aspiration && showsAspirationLink(from, detail.aspiration),
     timeline: page?.timeline && shownTimeline(page.timeline, expanded),
     targetDraft: detail && targetDraft(detail),
     reopenDraftFor: (milestoneId) => (detail ? reopenDraft(detail, milestoneId) : { measurableLine: '', targetDate: '' }),
@@ -310,6 +322,7 @@ export function useGoal(goalId: string, from: GoalOrigin, today: string): UseGoa
     clearQuitDay,
     rateUrge,
     ...steps,
+    ...editing,
   }
 }
 
@@ -318,11 +331,6 @@ export function useGoal(goalId: string, from: GoalOrigin, today: string): UseGoa
 function withQueued(loaded: GoalDetail, goalId: string, changes: Change[]): GoalDetail {
   const detail = { ...loaded, steps: replaySteps(loaded.steps ?? [], changes, goalId) }
   return loaded.quitRecord ? { ...detail, quitRecord: withQueuedQuitDays(loaded.quitRecord, goalId, changes) } : detail
-}
-
-// The goal as the person typed it, sent whole on an edit (the API's GoalEdit).
-function goalEdit({ label, measurableLine, baseline, aspirationId, deadline }: Goal): GoalEdit {
-  return { label, measurableLine, baseline, aspirationId, deadline }
 }
 
 // A milestone or check-in write returns the whole page.

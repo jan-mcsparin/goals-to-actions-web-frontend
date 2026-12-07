@@ -486,11 +486,16 @@ export async function goAgain(goalId: string): Promise<Goal> {
 }
 
 // The goal whole, as typed, with its deadline: a slipped one pushed back no longer slips. A
-// deadline can't come before the start or a milestone's date, as the API says.
+// deadline can't come before the start or a milestone's date, and a goal can't move under a
+// retired aspiration, as the API says.
 export async function updateGoal(goalId: string, edit: GoalEdit): Promise<Goal> {
   if (realApi) return realGoals.updateGoal(goalId, edit)
   const goal = findGoal(goalId)
   const { deadline } = edit
+  if (edit.aspirationId && edit.aspirationId !== goal.aspirationId) {
+    const aspiration = store.aspirations.find((row) => row.id === edit.aspirationId)
+    if (aspiration?.status === 'retired') throw new RefusedError("A goal can't be put under a retired aspiration.")
+  }
   if (deadline !== null && deadline !== undefined) {
     if (deadline < goal.startDate) throw new RefusedError("A deadline can't be before the start date.")
     const milestones = store.milestones.filter((milestone) => milestone.goalId === goalId)
@@ -498,6 +503,7 @@ export async function updateGoal(goalId: string, edit: GoalEdit): Promise<Goal> 
       throw new RefusedError("A deadline can't be before a milestone's date.")
     }
   }
+  renameSessions(goalId, goal.label, edit.label)
   Object.assign(goal, {
     label: edit.label,
     measurableLine: edit.measurableLine,
@@ -506,6 +512,17 @@ export async function updateGoal(goalId: string, edit: GoalEdit): Promise<Goal> 
     deadline: deadline ?? null,
   })
   return goalOut(goal)
+}
+
+// As the API does: a goal's open sessions from this week on, still named as its target names
+// them, take the new label's name. A count's sessions are named for their unit, so keep theirs.
+function renameSessions(goalId: string, oldLabel: string, newLabel: string) {
+  for (const task of store.tasks) {
+    if (task.goalId !== goalId || task.origin !== 'weeklyTarget' || task.state !== 'open') continue
+    if (task.week === null || task.week < thisWeek()) continue
+    const target = targetIn(goalId, task.week)
+    if (target && task.title === sessionTitle(target, oldLabel)) task.title = sessionTitle(target, newLabel)
+  }
 }
 
 // Ended for now, today. Its tasks stay as they are.

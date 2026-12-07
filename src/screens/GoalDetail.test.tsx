@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { answerQuitDay, checkOffTask, createGoal, deleteGoal, deleteMilestone, getGoal, getWeek, NotFoundError, pauseGoal, setWeeklyTarget, updateGoal } from '../api/client.ts'
 import { resetStore, store } from '../api/mockStore.ts'
 import { queued, resetQueue } from '../api/queue.ts'
+import { deadlineMin } from '../domain/goalEdit.ts'
 import { planStore } from '../storage/planStore.ts'
 import type { GoalOrigin } from '../hooks/useNavigation.ts'
 import { GoalDetail } from './GoalDetail.tsx'
@@ -18,6 +19,7 @@ vi.mock('../api/client.ts', async (importOriginal) => {
     deleteMilestone: vi.fn(actual.deleteMilestone),
     deleteGoal: vi.fn(actual.deleteGoal),
     updateGoal: vi.fn(actual.updateGoal),
+    pauseGoal: vi.fn(actual.pauseGoal),
   }
 })
 
@@ -80,9 +82,9 @@ describe('GoalDetail, offline', () => {
 })
 
 describe('GoalDetail, header', () => {
-  it('pins back, the type, the label, the measurable line and the aspiration link', async () => {
+  it('pins back, the type, the label and the measurable line', async () => {
     const user = userEvent.setup()
-    const { onBack, onOpenAspiration } = renderGoal()
+    const { onBack } = renderGoal()
 
     const heading = await screen.findByRole('heading', { level: 1, name: 'Be strong' })
     const top = heading.closest('.screen-top') as HTMLElement
@@ -91,8 +93,17 @@ describe('GoalDetail, header', () => {
 
     await user.click(within(top).getByRole('button', { name: 'Back to Be fit' }))
     expect(onBack).toHaveBeenCalled()
+  })
 
-    await user.click(within(top).getByRole('button', { name: 'Be fit ›' }))
+  it('shows the aspiration once: no link when back already goes there', async () => {
+    const user = userEvent.setup()
+    const fromAspiration = renderGoal()
+    await screen.findByRole('heading', { level: 1, name: 'Be strong' })
+    expect(screen.queryByRole('button', { name: 'Be fit ›' })).toBeNull()
+    fromAspiration.unmount()
+
+    const { onOpenAspiration } = renderGoal('goal-strong', { screen: 'today' })
+    await user.click(await screen.findByRole('button', { name: 'Be fit ›' }))
     expect(onOpenAspiration).toHaveBeenCalledWith('asp-fit')
   })
 
@@ -120,12 +131,13 @@ describe('GoalDetail, header', () => {
   })
 })
 
-describe('GoalDetail, where you started', () => {
-  it('shows the baseline and the latest result', async () => {
+describe('GoalDetail, latest', () => {
+  it('shows the latest result, and leaves the baseline to the Start row', async () => {
     renderGoal()
 
-    expect(await screen.findByText('Started at: Bench 145, squat 275, deadlift 315')).toBeDefined()
-    expect(screen.getByText('Latest: Bench 152, squat 300, deadlift 340 · Nov 6')).toBeDefined()
+    expect(await screen.findByText('Latest: Bench 152, squat 300, deadlift 340 · Nov 6')).toBeDefined()
+    expect(screen.queryByText(/^Started at/)).toBeNull()
+    expect(within(await timeline()).getByText('Bench 145, squat 275, deadlift 315')).toBeDefined()
   })
 })
 
@@ -1075,5 +1087,145 @@ describe("GoalDetail, a one-off goal's steps (spec 031)", () => {
 
     expect(stepCheck(section, 'Haul boxes to the dump').getAttribute('aria-checked')).toBe('true')
     expect(within(section).getByText('4 of 6 done')).toBeDefined()
+  })
+})
+
+describe('GoalDetail, edit goal (#114)', () => {
+  beforeEach(() => {
+    vi.mocked(updateGoal).mockClear()
+  })
+
+  function editSheet() {
+    return screen.getByRole('dialog', { name: 'Edit goal' })
+  }
+
+  it('opens from Edit in the header, filled in, and saves a rename and a move', async () => {
+    const user = userEvent.setup()
+    renderGoal('goal-strong', { screen: 'today' })
+
+    await user.click(await screen.findByRole('button', { name: 'Edit goal' }))
+    const sheet = editSheet()
+    expect((within(sheet).getByLabelText('Goal') as HTMLInputElement).value).toBe('Be strong')
+    expect((within(sheet).getByLabelText('Where you started') as HTMLInputElement).value).toBe('Bench 145, squat 275, deadlift 315')
+    await within(sheet).findByRole('option', { name: 'Keep a calm home' })
+    expect(within(sheet).queryByRole('option', { name: /Speak Spanish/ })).toBeNull()
+
+    const name = within(sheet).getByLabelText('Goal')
+    await user.clear(name)
+    await user.type(name, 'Be stronger')
+    await user.selectOptions(within(sheet).getByLabelText('What’s this for?'), 'asp-home')
+    await user.click(within(sheet).getByRole('button', { name: 'Save' }))
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Be stronger' })).toBeDefined()
+    expect(screen.getByRole('button', { name: 'Keep a calm home ›' })).toBeDefined()
+    expect(vi.mocked(updateGoal).mock.calls[0]).toMatchObject(['goal-strong', { label: 'Be stronger', aspirationId: 'asp-home' }])
+  })
+
+  it('opens from the timeline’s Start and Goal rows', async () => {
+    const user = userEvent.setup()
+    renderGoal()
+
+    const section = await timeline()
+    await user.click(within(section).getByRole('button', { name: /^Start/ }))
+    expect(editSheet()).toBeDefined()
+    await user.click(within(editSheet()).getByRole('button', { name: 'Cancel' }))
+
+    await user.click(within(section).getByRole('button', { name: /^Bench 175, squat 350, deadlift 400/ }))
+    expect(editSheet()).toBeDefined()
+  })
+
+  it('checks in on the goal itself from Next check-in, its row opening Edit goal', async () => {
+    const user = userEvent.setup()
+    renderGoal('goal-look-good')
+
+    for (const line of ['Body fat at 19%', 'Body fat at 17%']) {
+      const checkIn = await screen.findByRole('region', { name: 'Next check-in' })
+      await user.click(within(checkIn).getByRole('button', { name: 'Check in' }))
+      await user.click(within(screen.getByRole('dialog', { name: line })).getByRole('button', { name: 'Hit it' }))
+    }
+    await user.click(within(await timeline()).getByRole('button', { name: /^Body fat at 15%/ }))
+
+    expect(editSheet()).toBeDefined()
+    expect(screen.queryByRole('dialog', { name: 'Body fat at 15%' })).toBeNull()
+  })
+
+  it('limits the deadline to the start and every milestone’s date', async () => {
+    const user = userEvent.setup()
+    renderGoal('goal-endurance')
+
+    await user.click(await screen.findByRole('button', { name: 'Edit goal' }))
+
+    const { goal, milestones } = await getGoal('goal-endurance')
+    const deadline = within(editSheet()).getByLabelText('Deadline (optional)')
+    expect(deadline.getAttribute('min')).toBe(deadlineMin(goal, milestones))
+  })
+
+  it('says so in the sheet when the save fails, keeping what was typed', async () => {
+    const user = userEvent.setup()
+    vi.mocked(updateGoal).mockRejectedValueOnce(new Error('offline'))
+    renderGoal()
+
+    await user.click(await screen.findByRole('button', { name: 'Edit goal' }))
+    const name = within(editSheet()).getByLabelText('Goal')
+    await user.clear(name)
+    await user.type(name, 'Be stronger')
+    await user.click(within(editSheet()).getByRole('button', { name: 'Save' }))
+
+    expect(await within(editSheet()).findByText("Couldn't save that. Try again.")).toBeDefined()
+    expect((within(editSheet()).getByLabelText('Goal') as HTMLInputElement).value).toBe('Be stronger')
+    expect(screen.getByRole('heading', { level: 1, name: 'Be strong' })).toBeDefined()
+
+    await user.click(within(editSheet()).getByRole('button', { name: 'Save' }))
+    expect(await screen.findByRole('heading', { level: 1, name: 'Be stronger' })).toBeDefined()
+    expect(screen.queryByRole('dialog', { name: 'Edit goal' })).toBeNull()
+  })
+
+  it('says so in the sheet when another save is still on its way', async () => {
+    const user = userEvent.setup()
+    vi.mocked(pauseGoal).mockReturnValueOnce(new Promise(() => {}))
+    renderGoal()
+
+    await user.click(await screen.findByRole('button', { name: 'Pause' }))
+    await user.click(screen.getByRole('button', { name: 'Edit goal' }))
+    await user.click(within(editSheet()).getByRole('button', { name: 'Save' }))
+
+    expect(await within(editSheet()).findByText("Couldn't save that. Try again.")).toBeDefined()
+    expect(updateGoal).not.toHaveBeenCalled()
+  })
+
+  it('starts each opening without the last failure', async () => {
+    const user = userEvent.setup()
+    vi.mocked(updateGoal).mockRejectedValueOnce(new Error('offline'))
+    renderGoal()
+
+    await user.click(await screen.findByRole('button', { name: 'Edit goal' }))
+    await user.click(within(editSheet()).getByRole('button', { name: 'Save' }))
+    await within(editSheet()).findByText("Couldn't save that. Try again.")
+    await user.click(within(editSheet()).getByRole('button', { name: 'Cancel' }))
+    await user.click(screen.getByRole('button', { name: 'Edit goal' }))
+
+    expect(within(editSheet()).queryByText("Couldn't save that. Try again.")).toBeNull()
+  })
+
+  it('asks a one-off goal Done when, and not where it started', async () => {
+    const user = userEvent.setup()
+    renderGoal('goal-passport', { screen: 'aspirations' })
+
+    await user.click(await screen.findByRole('button', { name: 'Edit goal' }))
+
+    expect(within(editSheet()).getByLabelText('Done when')).toBeDefined()
+    expect(within(editSheet()).queryByLabelText('Where you started')).toBeNull()
+    expect(within(editSheet()).getByText(/^One-off goal\. To change the type/)).toBeDefined()
+  })
+
+  it('edits a reached goal, which can stay under its retired aspiration', async () => {
+    const user = userEvent.setup()
+    renderGoal('goal-spanish-a2', { screen: 'aspirations' })
+
+    await user.click(await screen.findByRole('button', { name: 'Edit goal' }))
+
+    const select = within(editSheet()).getByLabelText('What’s this for?') as HTMLSelectElement
+    await within(editSheet()).findByRole('option', { name: 'Be fit' })
+    expect(select.selectedOptions[0].textContent).toBe('Speak Spanish (retired)')
   })
 })

@@ -6,6 +6,7 @@ import {
   achievementLine,
   milestoneDateNote,
   backLabel,
+  showsAspirationLink,
   canCondense,
   condenseTimeline,
   goalPage,
@@ -172,9 +173,12 @@ describe('goalPage started and latest', () => {
     expect(page.started?.latest).toBe('Latest: Second · Nov 8')
   })
 
-  it('leaves out Latest with no results, and the section with no baseline', () => {
+  it('leaves out Latest with no results, and Started at with no baseline', () => {
     expect(current(detail({ milestones: [] })).started).toEqual({ startedAt: 'Started at: Bench 145, squat 275, deadlift 315' })
-    expect(current(detail({ goal: goal({ baseline: null }) })).started).toBeUndefined()
+    expect(current(detail({ goal: goal({ baseline: null }) })).started).toEqual({
+      latest: 'Latest: Bench 150, squat 290, deadlift 330 · Nov 2',
+    })
+    expect(current(detail({ goal: goal({ baseline: null }), milestones: [] })).started).toBeUndefined()
   })
 })
 
@@ -192,7 +196,6 @@ describe('goalPage timeline', () => {
       detail: 'Goal',
       status: 'upcoming',
       next: false,
-      checkable: false,
     })
   })
 
@@ -234,7 +237,7 @@ describe('goalPage timeline', () => {
     const allHit = current(detail({ milestones: [milestone('m1', 'hit')] }))
     const none = current(detail({ milestones: [] }))
 
-    expect(allHit.timeline!.rows.at(-1)).toMatchObject({ kind: 'goal', next: true, checkable: true })
+    expect(allHit.timeline!.rows.at(-1)).toMatchObject({ kind: 'goal', next: true })
     expect(none.timeline!.rows.map((row) => row.kind)).toEqual(['start', 'goal'])
     expect(none.timeline!.count).toBe('0 of 1 hit')
   })
@@ -251,7 +254,7 @@ describe('goalPage timeline', () => {
     expect(milestoneRows(current(detail({ goal: goal({ status: 'paused' }) })))[1].checkable).toBe(true)
     for (const status of ['reached', 'ended'] as const) {
       const page = goalPage(detail({ goal: goal({ status, endedOn: '2026-11-10' }) }), TODAY)
-      expect(page.timeline!.rows.some((row) => row.kind !== 'start' && row.checkable)).toBe(false)
+      expect(page.timeline!.rows.some((row) => row.kind === 'milestone' && row.checkable)).toBe(false)
       expect(page.timeline!.rows.some((row) => row.kind !== 'start' && row.next)).toBe(false)
     }
   })
@@ -686,6 +689,18 @@ describe('backLabel', () => {
   it('says nothing it can’t be sure of', () => {
     expect(backLabel({ screen: 'aspiration', aspirationId: 'gone' }, BE_FIT)).toBeUndefined()
     expect(backLabel({ screen: 'aspiration', aspirationId: 'fit' }, undefined)).toBeUndefined()
+  })
+})
+
+describe('showsAspirationLink', () => {
+  it('leaves the link out when back already goes to that aspiration', () => {
+    expect(showsAspirationLink({ screen: 'aspiration', aspirationId: 'fit' }, BE_FIT)).toBe(false)
+  })
+
+  it('shows it from anywhere else', () => {
+    expect(showsAspirationLink({ screen: 'aspirations' }, BE_FIT)).toBe(true)
+    expect(showsAspirationLink({ screen: 'today' }, BE_FIT)).toBe(true)
+    expect(showsAspirationLink({ screen: 'aspiration', aspirationId: 'calm' }, BE_FIT)).toBe(true)
   })
 })
 

@@ -20,8 +20,10 @@ export type Header = {
   aspiration?: { aspirationId: string; name: string }
 }
 
+// The page shows only Latest; the timeline's Start row has the baseline.
+// The End sheet leads with both.
 export type Started = {
-  startedAt: string
+  startedAt?: string
   latest?: string
 }
 
@@ -54,7 +56,6 @@ export type GoalEndRow = {
   status: 'hit' | 'upcoming'
   statusLine?: 'Reached'
   next: boolean
-  checkable: boolean
 }
 
 export type TimelineRow = StartRow | MilestoneRow | GoalEndRow
@@ -396,18 +397,23 @@ function withMilestoneChanged(
   }
 }
 
+// Where a goal's page was opened from, for its back link and its aspiration link.
+export type GoalFrom =
+  | { screen: 'aspirations' }
+  | { screen: 'aspiration'; aspirationId: string }
+  | { screen: 'comingUp' }
+  | { screen: 'today' }
+  | { screen: 'day'; date: string }
+  | { screen: 'week' }
+
+// The aspiration's link under the line, unless back already goes there (#114).
+export function showsAspirationLink(from: GoalFrom, aspiration: AspirationRef): boolean {
+  return !(from.screen === 'aspiration' && from.aspirationId === aspiration.id)
+}
+
 // Where back goes, named only when sure: the tab, or the aspiration the goal
 // was opened from while it's still the goal's own.
-export function backLabel(
-  from:
-    | { screen: 'aspirations' }
-    | { screen: 'aspiration'; aspirationId: string }
-    | { screen: 'comingUp' }
-    | { screen: 'today' }
-    | { screen: 'day'; date: string }
-    | { screen: 'week' },
-  aspiration: AspirationRef | null | undefined,
-): string | undefined {
+export function backLabel(from: GoalFrom, aspiration: AspirationRef | null | undefined): string | undefined {
   if (from.screen === 'aspirations') return 'Aspirations'
   if (from.screen === 'comingUp') return 'Coming up'
   if (from.screen === 'today') return 'Today'
@@ -503,9 +509,9 @@ const TYPE_LABELS: Record<GoalType, string> = { building: 'Building', quitting: 
 
 // Latest is the API's: the goal's newest check-in with a result.
 function startedLines({ goal, latest }: GoalDetail): Started | undefined {
-  if (!goal.baseline) return undefined
+  if (!goal.baseline && !latest) return undefined
   return {
-    startedAt: `Started at: ${goal.baseline}`,
+    ...(goal.baseline && { startedAt: `Started at: ${goal.baseline}` }),
     ...(latest && { latest: `Latest: ${latest.result} · ${shortDate(latest.checkedInOn)}` }),
   }
 }
@@ -544,7 +550,6 @@ function timeline(detail: GoalDetail): Timeline {
     status: goal.status === 'reached' ? 'hit' : 'upcoming',
     ...(goal.status === 'reached' && { statusLine: 'Reached' as const }),
     next: goalIsNext,
-    checkable: goalIsNext,
   }
 
   return {
