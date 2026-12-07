@@ -1,6 +1,6 @@
 # Implementation Plan: The milestone sheet: edit, order and add milestones (#115)
 
-Spec: [`specs/115-milestone-sheet.md`](../specs/115-milestone-sheet.md) (temporary; deleted in the last commit once what's worth keeping is in `../docs/`). Tasks: [`todo.md`](todo.md). (Plans for earlier work are in git history.)
+Spec: `specs/115-milestone-sheet.md` (deleted once its decisions were in `../docs/`; in git history). Tasks: [`todo.md`](todo.md). (Plans for earlier work are in git history.)
 
 ## Overview
 

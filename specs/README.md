@@ -119,7 +119,7 @@ From the [brief](../../docs/briefs/design-review-round-1.md). The rest of its is
 |---|---|---|---|---|
 | `task-sheet` | [112](112-task-sheet.md) | #112 | Circle ticks, name opens one task sheet: rename, time, day or bank, swap (across weeks too), Not this time, Delete; the ⋯ menu goes (done) | API #72 |
 | `one-off-steps` | [113](113-one-off-steps.md) | #113 | A one-off goal's steps as task rows; the task sheet with Step 4 of 5, Later and Order; Add step stays open | API #72, spec 112 |
-| `milestone-sheet` | [115](115-milestone-sheet.md) | #115 | Any milestone opens its sheet: line, date, Order for undated upcoming ones, Delete, Check in on Next; + Add milestone uses it | API #73 |
+| `milestone-sheet` | 115 (deleted; in git history) | #115 | Any milestone opens its sheet: line, date, Order for undated upcoming ones, Delete, Check in on Next; + Add milestone uses it (done) | API #73 |
 | `plan-next-week` | [118](118-plan-next-week.md) | #118 | Plan next week from Week on any day, Wrap up as its own link, the planning-time setting | API #76, #74 |
 
 Order: 112 (after API #70 and #72) → 113 and the other goal-page issues → 118.
