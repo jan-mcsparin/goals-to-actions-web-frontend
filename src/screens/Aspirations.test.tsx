@@ -27,15 +27,17 @@ function renderTab() {
   const onOpenGoal = vi.fn()
   const onOpenUpkeep = vi.fn()
   const onOpenSettings = vi.fn()
+  const onStart = vi.fn()
   render(
     <Aspirations
       onOpenAspiration={onOpenAspiration}
       onOpenGoal={onOpenGoal}
       onOpenUpkeep={onOpenUpkeep}
       onOpenSettings={onOpenSettings}
+      onStart={onStart}
     />,
   )
-  return { onOpenAspiration, onOpenGoal, onOpenUpkeep, onOpenSettings }
+  return { onOpenAspiration, onOpenGoal, onOpenUpkeep, onOpenSettings, onStart }
 }
 
 const NOTHING: AspirationsOverview = {
@@ -171,7 +173,7 @@ describe('Aspirations', () => {
   })
 
   it('opens from what it last showed when loading fails, and says nothing', async () => {
-    const first = render(<Aspirations onOpenAspiration={vi.fn()} onOpenGoal={vi.fn()} onOpenUpkeep={vi.fn()} onOpenSettings={vi.fn()} />)
+    const first = render(<Aspirations onOpenAspiration={vi.fn()} onOpenGoal={vi.fn()} onOpenUpkeep={vi.fn()} onOpenSettings={vi.fn()} onStart={vi.fn()} />)
     await screen.findByRole('region', { name: 'Be fit' })
     await act(async () => {})
     first.unmount()
@@ -253,16 +255,36 @@ describe('Aspirations', () => {
       ).toBeDefined()
     })
 
-    it('invites a first sentence when nothing is set up, with Keep life running still there', async () => {
+    it('starts a new account with its first aspiration, with Keep life running still there', async () => {
+      const user = userEvent.setup()
       vi.mocked(getAspirations).mockResolvedValueOnce(NOTHING)
-      renderTab()
+      const { onStart } = renderTab()
 
-      expect(
-        await screen.findByText('Nothing here yet. Start with one sentence: a goal, or who you want to be.'),
-      ).toBeDefined()
+      const card = await screen.findByRole('region', { name: 'Start with what matters to you' })
+      expect(within(card).getByText(/^Name an aspiration: who you want to be/)).toBeDefined()
+      await user.click(within(card).getByRole('button', { name: 'Name your first aspiration' }))
+      expect(onStart).toHaveBeenCalledWith(expect.objectContaining({ kind: 'aspiration' }))
       expect(screen.getByRole('button', { name: /^Keep life running/ }).textContent).toContain('No recurring items')
       expect(screen.queryByText(/In order of priority/)).toBeNull()
       expect(screen.queryByText(/^Retired/)).toBeNull()
+    })
+
+    it('offers a goal for the first aspiration until a goal exists', async () => {
+      const user = userEvent.setup()
+      const { aspirations } = await getAspirations()
+      vi.mocked(getAspirations).mockResolvedValueOnce({ ...NOTHING, aspirations })
+      const { onStart } = renderTab()
+
+      const card = await screen.findByRole('region', { name: 'Next: a goal for Be fit' })
+      await user.click(within(card).getByRole('button', { name: 'Add a goal' }))
+      expect(onStart).toHaveBeenCalledWith(expect.objectContaining({ kind: 'goal', aspirationId: aspirations[0].id }))
+    })
+
+    it('shows no start card once there are goals', async () => {
+      renderTab()
+
+      await screen.findByRole('region', { name: 'Be fit' })
+      expect(screen.queryByRole('region', { name: /^Start with|^Next: a goal/ })).toBeNull()
     })
   })
 })

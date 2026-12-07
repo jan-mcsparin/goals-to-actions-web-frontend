@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
@@ -10,6 +10,7 @@ import {
   createGoal,
   deleteTask,
   dropTask,
+  getAspirations,
   getWeek,
   placeTask,
   rateUrge,
@@ -26,6 +27,7 @@ vi.mock('../api/client.ts', async (importOriginal) => {
     ...actual,
     checkOffTask: vi.fn(actual.checkOffTask),
     getWeek: vi.fn(actual.getWeek),
+    getAspirations: vi.fn(actual.getAspirations),
     placeTask: vi.fn(actual.placeTask),
     moveTaskToBank: vi.fn(actual.moveTaskToBank),
     swapTasks: vi.fn(actual.swapTasks),
@@ -559,6 +561,36 @@ describe('Day', () => {
     expect(pinned?.contains(screen.getByRole('progressbar'))).toBe(true)
     expect(pinned?.textContent).toContain('0 of 11 done')
     expect(pinned?.contains(screen.getByRole('button', { name: 'List' }))).toBe(false)
+  })
+
+  it('starts a new account on Today: the card above the empty day, opening Add (#116)', async () => {
+    const user = userEvent.setup()
+    const week = await getWeek('2026-11-09')
+    vi.mocked(getWeek).mockResolvedValueOnce({ ...week, tasks: [] })
+    vi.mocked(getAspirations).mockResolvedValueOnce({ aspirations: [], goals: [], recurringItems: [], weekGoals: [] })
+    const onStart = vi.fn()
+
+    render(<Day date={WEDNESDAY_DAY} today={WEDNESDAY_DAY} onStart={onStart} />)
+
+    const card = await screen.findByRole('region', { name: 'Start with what matters to you' })
+    const empty = screen.getByText('Nothing planned today. The day is yours.')
+    expect(card.compareDocumentPosition(empty) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(screen.queryByText(/done$/)).toBeNull()
+    await user.click(within(card).getByRole('button', { name: 'Name your first aspiration' }))
+    expect(onStart).toHaveBeenCalledWith(expect.objectContaining({ kind: 'aspiration' }))
+  })
+
+  it('shows no start card once there are goals, nor on a day opened from Week', async () => {
+    render(<Day date={WEDNESDAY_DAY} today={WEDNESDAY_DAY} onStart={vi.fn()} />)
+    await screen.findByRole('progressbar', { name: 'Done today' })
+    await waitFor(() => expect(getAspirations).toHaveBeenCalled())
+    expect(screen.queryByRole('region', { name: /^Start with|^Next: a goal/ })).toBeNull()
+    cleanup()
+
+    vi.mocked(getAspirations).mockClear()
+    render(<Day date={WEDNESDAY_DAY} today={WEDNESDAY_DAY} />)
+    await screen.findByRole('progressbar', { name: 'Done today' })
+    expect(getAspirations).not.toHaveBeenCalled()
   })
 
   it('shows a warm empty state when nothing is planned', async () => {

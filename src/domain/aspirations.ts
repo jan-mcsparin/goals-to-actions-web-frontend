@@ -42,7 +42,6 @@ export type AspirationsView = {
   otherGoals?: OtherGoals
   upkeepLine: string
   retired: RetiredAspiration[]
-  isEmpty: boolean
 }
 
 export function aspirationsView(overview: AspirationsOverview): AspirationsView {
@@ -51,7 +50,6 @@ export function aspirationsView(overview: AspirationsOverview): AspirationsView 
     otherGoals: otherGoals(overview),
     upkeepLine: upkeepLine(overview),
     retired: retiredAspirations(overview),
-    isEmpty: overview.aspirations.length === 0 && overview.goals.length === 0,
   }
 }
 

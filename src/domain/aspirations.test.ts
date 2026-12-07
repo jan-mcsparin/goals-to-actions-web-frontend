@@ -286,14 +286,6 @@ describe('retiredAspirations', () => {
 })
 
 describe('aspirationsView', () => {
-  it('is empty only when there are no aspirations and no goals', () => {
-    expect(aspirationsView(overviewOf({ aspirations: [] })).isEmpty).toBe(true)
-    expect(aspirationsView(overviewOf({})).isEmpty).toBe(false)
-    expect(
-      aspirationsView(overviewOf({ aspirations: [], goals: [goal('passport', { aspirationId: null })] })).isEmpty,
-    ).toBe(false)
-  })
-
   it('puts the cards, other goals, upkeep line and retired list together', () => {
     const view = aspirationsView(
       overviewOf({

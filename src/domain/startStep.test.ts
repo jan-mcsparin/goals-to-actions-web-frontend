@@ -8,7 +8,7 @@ function aspiration(id: string, position: number | null, extra: Partial<Aspirati
 }
 
 function goals(aspirationId: string | null, status: 'active' | 'reached' = 'active') {
-  return listed([{ ...GOAL_DEFAULTS, id: 'g', label: 'G', aspirationId, status }])
+  return listed([{ ...GOAL_DEFAULTS, id: 'g', label: 'G', measurableLine: 'G', startDate: '2026-10-05', type: 'building', aspirationId, status }])
 }
 
 describe('startStep', () => {
