@@ -1,6 +1,7 @@
 import { useId, useState } from 'react'
 import type { Task, TimeOfDay } from '../api/types.ts'
 import { draftOf, type Draft, type SheetOffer } from '../domain/taskSheet.ts'
+import { orderLine } from '../domain/steps.ts'
 import { isDone } from '../domain/tasks.ts'
 import './editForm.css'
 import './segments.css'
@@ -20,8 +21,15 @@ type TaskSheetProps = {
   onDelete: () => void
   // Opens the goal it came from.
   onOpenGoal?: (goalId: string) => void
+  // A step's Order ↑ ↓, which acts at once; the line says why it didn't (spec 113).
+  onReorder?: (direction: 'up' | 'down') => void
+  orderMessage?: string
   onClose: () => void
 }
+
+const WHEN_COLUMNS: Record<number, string> = { 1: 'is-one', 2: 'is-two', 3: 'is-three' }
+
+export const LATER_LINE = 'It waits on the goal until you put it in a week or on a day.'
 
 // One sheet for every task (spec 112): the circle, the name, where it came from, When, Swap,
 // Not this time or Not doing it, Delete, and Save. What it offers comes from domain/taskSheet.ts.
@@ -47,13 +55,14 @@ export function TaskSheet({ open, task, offer, onClose, ...actions }: TaskSheetP
 
 type TaskFormProps = Omit<TaskSheetProps, 'open' | 'task' | 'offer' | 'onClose'> & { task: Task; offer: SheetOffer }
 
-function TaskForm({ task, offer, onTick, onSave, onSwap, onDrop, onDelete, onOpenGoal }: TaskFormProps) {
+function TaskForm({ task, offer, onTick, onSave, onSwap, onDrop, onDelete, onOpenGoal, onReorder, orderMessage }: TaskFormProps) {
   const [draft, setDraft] = useState(() => draftOf(task))
   const [swapping, setSwapping] = useState(false)
   const ids = { title: useId(), day: useId(), time: useId(), kind: useId(), due: useId(), when: useId() }
   const changed = JSON.stringify(draft) !== JSON.stringify(draftOf(task)) && draft.title.trim() !== ''
   const update = (fields: Partial<Draft>) => setDraft((before) => ({ ...before, ...fields }))
   const done = isDone(task)
+  const choices = 1 + (offer.when?.bank ? 1 : 0) + (offer.when?.later ? 1 : 0)
 
   return (
     <form
@@ -98,7 +107,7 @@ function TaskForm({ task, offer, onTick, onSave, onSwap, onDrop, onDelete, onOpe
             When
           </span>
           <div
-            className={offer.when.bank ? 'task-form-when task-sheet-when' : 'task-form-when task-sheet-when is-one'}
+            className={`task-form-when task-sheet-when ${WHEN_COLUMNS[choices]}`}
             role="radiogroup"
             aria-labelledby={ids.when}
           >
@@ -115,6 +124,12 @@ function TaskForm({ task, offer, onTick, onSave, onSwap, onDrop, onDelete, onOpe
               <label>
                 <input type="radio" name={ids.when} checked={draft.when === 'bank'} onChange={() => update({ when: 'bank' })} />
                 In the bank
+              </label>
+            )}
+            {offer.when.later && (
+              <label>
+                <input type="radio" name={ids.when} checked={draft.when === 'later'} onChange={() => update({ when: 'later' })} />
+                Later
               </label>
             )}
           </div>
@@ -134,6 +149,8 @@ function TaskForm({ task, offer, onTick, onSave, onSwap, onDrop, onDelete, onOpe
               </div>
               <TimeField ids={ids} time={draft.timeOfDay} onChange={(timeOfDay) => update({ timeOfDay })} />
             </div>
+          ) : draft.when === 'later' ? (
+            <p className="edit-form-note">{LATER_LINE}</p>
           ) : (
             <>
               <label htmlFor={ids.due}>Due by (optional)</label>
@@ -147,6 +164,8 @@ function TaskForm({ task, offer, onTick, onSave, onSwap, onDrop, onDelete, onOpe
           )}
         </>
       )}
+
+      {offer.order && onReorder && <OrderRow place={offer.order} message={orderMessage} onReorder={onReorder} />}
 
       {swapping ? (
         <SwapList tasks={offer.swap} onPick={onSwap} />
@@ -178,6 +197,31 @@ function TaskForm({ task, offer, onTick, onSave, onSwap, onDrop, onDelete, onOpe
         </button>
       )}
     </form>
+  )
+}
+
+type OrderRowProps = { place: { place: number; of: number }; message?: string; onReorder: (direction: 'up' | 'down') => void }
+
+// "4th of 5" with ↑ ↓, off at either end.
+function OrderRow({ place, message, onReorder }: OrderRowProps) {
+  return (
+    <div className="task-sheet-order">
+      <div>
+        <span className="task-sheet-label">Order</span>
+        <p>{orderLine(place)}</p>
+      </div>
+      <button type="button" aria-label="Move up" disabled={place.place === 1} onClick={() => onReorder('up')}>
+        ↑
+      </button>
+      <button type="button" aria-label="Move down" disabled={place.place === place.of} onClick={() => onReorder('down')}>
+        ↓
+      </button>
+      {message && (
+        <p className="task-sheet-order-message" role="alert">
+          {message}
+        </p>
+      )}
+    </div>
   )
 }
 
