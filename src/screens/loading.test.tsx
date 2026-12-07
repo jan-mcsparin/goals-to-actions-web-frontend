@@ -29,18 +29,18 @@ vi.mock('../api/client.ts', async (importOriginal) => {
 const TODAY = '2026-11-11'
 const none = () => {}
 
-const SCREENS: [string, ReactElement, string][] = [
-  ['Today', <Day date={TODAY} today={TODAY} />, 'Wednesday'],
-  ['Week', <Week today={TODAY} onShowWeek={none} onOpenDay={none} onOpenComingUp={none} onStart={none} />, 'This week'],
-  ['Coming up', <ComingUp backTo="Week" onBack={none} onOpenDay={none} onOpenGoal={none} onShowWeek={none} />, 'Coming up'],
-  ['Aspirations', <Aspirations onOpenAspiration={none} onOpenGoal={none} onOpenUpkeep={none} onOpenSettings={none} onStart={none} />, 'Aspirations'],
-  ['Keep life running', <Upkeep today={TODAY} onBack={none} />, 'Keep life running'],
-  ['Settings', <Settings onBack={none} onSignOut={none} />, 'Settings'],
+const SCREENS: [string, () => ReactElement, string][] = [
+  ['Today', () => <Day date={TODAY} today={TODAY} />, 'Wednesday'],
+  ['Week', () => <Week today={TODAY} onShowWeek={none} onOpenDay={none} onOpenComingUp={none} onStart={none} />, 'This week'],
+  ['Coming up', () => <ComingUp backTo="Week" onBack={none} onOpenDay={none} onOpenGoal={none} onShowWeek={none} />, 'Coming up'],
+  ['Aspirations', () => <Aspirations onOpenAspiration={none} onOpenGoal={none} onOpenUpkeep={none} onOpenSettings={none} onStart={none} />, 'Aspirations'],
+  ['Keep life running', () => <Upkeep today={TODAY} onBack={none} />, 'Keep life running'],
+  ['Settings', () => <Settings onBack={none} onSignOut={none} />, 'Settings'],
 ]
 
 describe('a screen whose read is on its way (#116)', () => {
   it.each(SCREENS)('%s shows its heading and "Loading…", not a blank page', async (_, element, heading) => {
-    render(element)
+    render(element())
 
     expect(await screen.findByText('Loading…')).toBeDefined()
     expect(screen.getByRole('heading', { level: 1 }).textContent).toContain(heading)
@@ -48,10 +48,10 @@ describe('a screen whose read is on its way (#116)', () => {
   })
 
   it.each([
-    ['an aspiration', <Aspiration aspirationId="fit" today={TODAY} onBack={none} onOpenGoal={none} onRetired={none} onAddGoal={none} onAddRecurring={none} />],
-    ['a goal', <GoalDetail goalId="strong" from={{ screen: 'aspirations' }} today={TODAY} onBack={none} onOpenAspiration={none} onNotFound={none} onKeepGoing={none} />],
+    ['an aspiration', () => <Aspiration aspirationId="fit" today={TODAY} onBack={none} onOpenGoal={none} onRetired={none} onAddGoal={none} onAddRecurring={none} />],
+    ['a goal', () => <GoalDetail goalId="strong" from={{ screen: 'aspirations' }} today={TODAY} onBack={none} onOpenAspiration={none} onNotFound={none} onKeepGoing={none} />],
   ])('%s shows the way back and "Loading…"', async (_, element) => {
-    render(element)
+    render(element())
 
     expect(await screen.findByText('Loading…')).toBeDefined()
     expect(screen.getByRole('button', { name: /Back|‹/ })).toBeDefined()
