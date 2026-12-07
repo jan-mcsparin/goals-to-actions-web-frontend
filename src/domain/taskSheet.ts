@@ -83,7 +83,8 @@ export function offers(task: Task, { today, weekStatus, swapSources, step }: She
     ...(task.fixedDay && { note: fixedDayNote(task) }),
     when: {
       bank: !task.fixedDay && !notOpen,
-      later: step !== undefined,
+      // The API sends a step Later only from an open week.
+      later: step !== undefined && !notOpen,
       min: task.week && !byHand && task.week > today ? task.week : today,
       max: byHand || !task.week ? undefined : toLocalDay(addDays(fromLocalDay(task.week), 6)),
     },

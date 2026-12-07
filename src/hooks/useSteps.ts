@@ -1,7 +1,7 @@
 // A one-off goal's steps on its goal's page (specs 031, 113): ticked, saved from the task sheet
 // and added through the queue (ADR-010), so they show at once; Not doing it and Delete asked once
 // and sent; Order sent at once, as it isn't queued, and shown as the server answers.
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { deleteTask, dropTask, reorderSteps } from '../api/client.ts'
 import { mondayOfDay } from '../api/dates.ts'
 import { newDeviceId } from '../api/ids.ts'
@@ -52,6 +52,8 @@ export function useSteps({ goalId, detail, today, reload, setDetail, setMessage 
   const droppingStep = useDelete<Task>({ send: (step) => dropTask(step.id), done: reload, failed: setMessage, failure: REMOVE_FAILED })
   const deletingStep = useDelete<string>({ send: deleteTask, done: reload, failed: setMessage })
   const steps = detail?.steps ?? []
+  // A second ↑ or ↓ while one is on its way would be worked out from the old order.
+  const reordering = useRef(false)
 
   function send(change: SheetChange) {
     void enqueue({ ...change, id: newDeviceId() } as Parameters<typeof enqueue>[0])
@@ -91,12 +93,15 @@ export function useSteps({ goalId, detail, today, reload, setDetail, setMessage 
 
   async function reorder(stepId: string, direction: 'up' | 'down') {
     const ids = reordered(steps, stepId, direction)
-    if (!ids) return
+    if (!ids || reordering.current) return
+    reordering.current = true
     setOrderMessage(undefined)
     try {
       setDetail(await reorderSteps(goalId, ids))
     } catch {
       setOrderMessage(navigator.onLine === false ? REORDER_OFFLINE : REORDER_FAILED)
+    } finally {
+      reordering.current = false
     }
   }
 

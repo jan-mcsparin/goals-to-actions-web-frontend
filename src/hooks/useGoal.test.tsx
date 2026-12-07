@@ -569,6 +569,18 @@ describe("useGoal, a one-off goal's steps (spec 031)", () => {
     expect(rowOf(result, 'task-dump')).toMatchObject({ waiting: true, line: 'Not in a week yet' })
   })
 
+  it('sends one reorder for two taps while the first is on its way', async () => {
+    const { result } = await garage()
+    vi.mocked(reorderSteps).mockClear()
+
+    await act(async () => {
+      void result.current.reorder('task-dump', 'up')
+      await result.current.reorder('task-dump', 'up')
+    })
+
+    expect(reorderSteps).toHaveBeenCalledTimes(1)
+  })
+
   it('moves a step up at once, and says so when it could not', async () => {
     const { result } = await garage()
 

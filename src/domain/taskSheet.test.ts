@@ -244,6 +244,12 @@ describe("a one-off goal's step, on its goal's page (spec 113)", () => {
     expect(offer.from).toBeUndefined()
   })
 
+  it("offers no Later for a step on a day in a week that hasn't opened", () => {
+    const nextWeek = step({ week: NEXT, plannedDay: '2026-11-17', placedByHand: true })
+
+    expect(offers(nextWeek, { ...onPage, weekStatus: 'notOpen' }).when).toMatchObject({ bank: false, later: false })
+  })
+
   it('a waiting step can be ticked and starts on Later', () => {
     expect(offers(waiting, onPage).canTick).toBe(true)
     expect(draftOf(waiting).when).toBe('later')
