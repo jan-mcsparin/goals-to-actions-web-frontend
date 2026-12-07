@@ -110,7 +110,7 @@ function AddSheetBody({ origin, today, onSaved, onChanged, onClose }: AddSheetBo
       )}
       {add.tab === 'aspiration' &&
         (add.savedAspiration ? (
-          <AspirationSaved onAddGoal={add.addGoalForSaved} onDone={onClose} />
+          <AspirationSaved name={add.savedAspiration.label} onAddGoal={add.addGoalForSaved} onDone={onClose} />
         ) : (
           <AspirationForm
             draft={add.aspiration}

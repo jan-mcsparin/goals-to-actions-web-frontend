@@ -406,7 +406,7 @@ describe('AddSheet on the Aspiration tab', () => {
     expect(screen.getByRole('button', { name: 'Save' })).toHaveProperty('disabled', false)
   })
 
-  it('saves without a why and stays open on "Saved.", then Done closes it', async () => {
+  it('saves without a why and stays open on "Be generous is saved.", then Done closes it', async () => {
     const { user, onSaved, onChanged } = await openAspirationTab()
     await user.type(screen.getByRole('textbox', { name: 'Name' }), 'Be generous')
 
@@ -415,7 +415,8 @@ describe('AddSheet on the Aspiration tab', () => {
     expect(store.aspirations.find((row) => row.name === 'Be generous')?.why).toBeNull()
     expect(onChanged).toHaveBeenCalledTimes(1)
     expect(onSaved).not.toHaveBeenCalled()
-    expect(screen.getByText('Saved.')).toBeDefined()
+    expect(screen.getByRole('status').textContent).toBe('Be generous is saved.')
+    expect(screen.getByText('Next, a goal: something you can measure on the way there.')).toBeDefined()
     expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Add a goal for this' }))
     await user.click(screen.getByRole('button', { name: 'Done' }))
     expect(screen.queryByRole('dialog')).toBeNull()
