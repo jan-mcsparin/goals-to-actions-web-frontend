@@ -7,5 +7,5 @@
 - [x] 5. Loading states on every screen
 - [x] Checkpoint: tests, lint, build by a Sonnet agent
 - [ ] 6. Docs (parent repo), notes on #118 and #123
-- [ ] Review (fixes before the check)
+- [x] Review (fixes before the check)
 - [ ] 7. The check at 390 px, then the PRs
