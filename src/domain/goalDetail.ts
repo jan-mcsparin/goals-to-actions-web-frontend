@@ -45,6 +45,8 @@ export type MilestoneRow = {
   // On a reached goal, a milestone never checked in: passed on the way.
   passed: boolean
   next: boolean
+  // The "Next" tag beside the line; a not-yet Next already says so in its status line.
+  tagsNext: boolean
   checkable: boolean
 }
 
@@ -56,6 +58,7 @@ export type GoalEndRow = {
   status: 'hit' | 'upcoming'
   statusLine?: 'Reached'
   next: boolean
+  tagsNext: boolean
 }
 
 export type TimelineRow = StartRow | MilestoneRow | GoalEndRow
@@ -521,6 +524,7 @@ function timeline(detail: GoalDetail): Timeline {
       ...(status && { statusLine: status }),
       passed,
       next: isNext,
+      tagsNext: isNext && milestone.status !== 'notYet',
       checkable: current && isNext,
     }
   })
@@ -532,6 +536,7 @@ function timeline(detail: GoalDetail): Timeline {
     status: goal.status === 'reached' ? 'hit' : 'upcoming',
     ...(goal.status === 'reached' && { statusLine: 'Reached' as const }),
     next: goalIsNext,
+    tagsNext: goalIsNext,
   }
 
   return {

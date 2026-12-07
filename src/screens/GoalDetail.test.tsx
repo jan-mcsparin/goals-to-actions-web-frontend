@@ -157,7 +157,7 @@ describe('GoalDetail, timeline', () => {
     expect(within(section).getByText('Start')).toBeDefined()
     expect(within(section).getByText('Bench 150, squat 285, deadlift 325')).toBeDefined()
     const next = within(section).getByText('Bench 155, squat 300, deadlift 345').closest('li') as HTMLElement
-    expect(within(next).getByText('Next')).toBeDefined()
+    expect(within(next).getByText('Not yet · Next')).toBeDefined()
     expect(within(next).getByText(/^Not yet/)).toBeDefined()
     expect(within(section).getByRole('button', { name: '3 more: Wk 9, No date, No date' })).toBeDefined()
     expect(within(section).queryByText('Bench 165, squat 325, deadlift 370')).toBeNull()
@@ -453,6 +453,26 @@ describe('GoalDetail, the milestone sheet', () => {
     const row = within(await timeline()).getByRole('button', { name: /Bench 156/ })
     expect(row.textContent).toContain('Not yet · Next')
     expect(screen.getByRole('region', { name: 'Not yet' })).toBeDefined()
+  })
+
+  it('lets a hit milestone be corrected: line and date, no Check in, no Order', async () => {
+    renderGoal()
+    await showAll()
+    const { sheet } = await openRow(/Bench 150/)
+
+    expect(within(sheet).getByRole('heading', { name: 'Milestone 1 of 6' })).toBeDefined()
+    expect(within(sheet).getByRole('textbox', { name: 'Measurable line' })).toBeDefined()
+    expect(within(sheet).getByLabelText('Date (optional)')).toBeDefined()
+    expect(within(sheet).queryByRole('button', { name: 'Check in' })).toBeNull()
+    expect(within(sheet).queryByText('Order')).toBeNull()
+  })
+
+  it('tags Next once on a not-yet row: "Not yet · Next", no second "Next"', async () => {
+    renderGoal()
+    const row = within(await timeline()).getByRole('button', { name: /Bench 155/ })
+
+    expect(row.textContent).toContain('Not yet · Next')
+    expect(row.textContent?.match(/Next/g)).toHaveLength(1)
   })
 
   it('keeps the sheet and what was typed when the save fails', async () => {

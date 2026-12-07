@@ -560,7 +560,7 @@ function TimelineItem({ row, onExpand, onEdit, onOpenMilestone }: TimelineItemPr
     <>
       <span className="timeline-top">
         <span className="timeline-title">{row.measurableLine}</span>
-        {row.next && <span className="timeline-next">Next</span>}
+        {row.tagsNext && <span className="timeline-next">Next</span>}
       </span>
       <span className="timeline-detail">{row.kind === 'goal' ? row.detail : row.when}</span>
       {row.statusLine && <span className="timeline-status">{row.statusLine}</span>}

@@ -195,6 +195,7 @@ describe('goalPage timeline', () => {
       detail: 'Goal',
       status: 'upcoming',
       next: false,
+      tagsNext: false,
     })
   })
 
@@ -205,6 +206,7 @@ describe('goalPage timeline', () => {
     const reached = goalPage(detail({ goal: goal({ status: 'reached', endedOn: '2026-11-10', deadline: '2027-03-01' }) }), TODAY)
 
     expect(rows.map((row) => row.statusLine)).toEqual(['Hit · Bench 150', 'Hit', 'Not yet · Next', undefined])
+    expect(rows.map((row) => row.tagsNext)).toEqual([false, false, false, false])
     expect(ended[2].statusLine).toBe('Not yet · Bench 152')
     expect(reached.timeline!.rows.at(-1)).toMatchObject({ detail: 'Goal · Wk 22 · Mar 1', statusLine: 'Reached' })
   })
