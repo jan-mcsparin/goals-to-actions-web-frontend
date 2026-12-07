@@ -193,6 +193,22 @@ li.week-chip {
   background: color-mix(in srgb, var(--text) 6%, var(--bg));
 }
 
+.week-start {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.125rem;
+}
+
+.week-start-link {
+  min-height: 2.75rem;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--accent);
+  font: inherit;
+}
+
 .week-wrap-up {
   min-height: 2.75rem;
   border: 1px solid var(--line);

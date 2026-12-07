@@ -103,6 +103,7 @@ function App() {
               onOpenGoal={(goalId) =>
                 goTo({ screen: 'goal', goalId, from: current.week ? { screen: 'week', week: current.week } : { screen: 'week' } })
               }
+              onStart={startAdd}
             />
           )}
           {current.screen === 'day' && (
