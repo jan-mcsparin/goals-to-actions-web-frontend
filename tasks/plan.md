@@ -1,51 +1,44 @@
-# Implementation Plan: The milestone sheet: edit, order and add milestones (#115)
+# Plan: a first step for a new account, and no blank pages (#116)
 
-Spec: `specs/115-milestone-sheet.md` (deleted once its decisions were in `../docs/`; in git history). Tasks: [`todo.md`](todo.md). (Plans for earlier work are in git history.)
+From the [brief](../../docs/briefs/design-review-round-1.md), part C; screens `c1`–`c4`; wording from `../docs/prototype/round-1.dc.html`. No spec: the specs README says #116's acceptance criteria are its spec. No API change: everything comes from reads the app already makes.
 
-## Overview
+## What's already there
 
-Tapping any milestone opens one sheet to edit its line and date, with Order ↑ ↓ for an undated upcoming one, Check in on Next and Delete last; + Add milestone opens the same sheet as "New milestone". Save waits for the server, then reads the goal again, since only the server knows the order. The not-yet card's Move and Adjust switch to `adjustMilestone`, which closes the gap API #73 left.
+- **An empty Today** already hides "0 of 0 done" and the bar (`Day.tsx`, `isEmpty`; tested in `Day.test.tsx`, "shows a warm empty state"). Nothing to build; the check covers it.
+- **Add a goal for this** after an aspiration saves exists (`AspirationSaved`); only its words change to `c4`'s.
+- **Plan next week and Re-plan** aren't on Week yet (#118, #123). Nothing to hide now; those issues get a note to stay hidden while the start card shows.
 
-One PR, branch `milestone-sheet`, with the updated spec and this plan as its first commit; closes #115. Parent-repo docs and checks go in their own PR.
+## Decisions
 
-## Architecture decisions
+1. **The start card has two steps**, as in the prototype, worked out from the Aspirations tab's read (`getAspirations`):
+   - **No aspirations:** "Start with what matters to you", "Name an aspiration: who you want to be, or what you want your life to have. Goals go under it, and your days fill from them.", **Name your first aspiration** (Add, Aspiration tab).
+   - **Aspirations but no goals at all:** "Next: a goal for <first active aspiration>", "A goal is something you can measure on the way there. Its weekly target is what fills your days.", **Add a goal** (Add, Goal tab, that aspiration).
+   - **Any goal** (in any state, under an aspiration or not): no card. Retired aspirations count as aspirations, so a returning person isn't treated as new.
 
-- **Contract first, gap closed first.** Task 1 regenerates the types and moves Move and Adjust onto `adjustMilestone`, so the not-yet card works again before anything else changes.
-- **The mock imitates #73 in its own module,** `api/mockMilestones.ts` (mock-only, beside `mockData.ts`): `placedByDate` and `reorderAllowed`, as the API's `app/milestones/order.py`. `client.ts` is already 1,371 lines, so the rules don't go in it. The mock's store keeps a goal's milestones in array order; a renumbering rewrites that goal's slice of the array.
-- **`addMilestone(goalId, id, milestone)`** takes the id from its caller (made when the sheet opens), on the real client and the mock; the mock, like the API, returns the page as it is for an id it already has.
-- **The sheet's rules go in a new `domain/milestoneSheet.ts`** (`goalDetail.ts` is 673 lines):
-  - `milestoneSheet(detail, milestoneId | undefined, today)`: heading ("Milestone 2 of 6" or "New milestone"), whether Check in shows (Next only) and the not-yet line, whether it's read-only (a goal that isn't current: Delete only), the date note ("Milestones run in date order." / "No date: choose where it sits on the timeline.");
-  - `orderPlace(milestones, id | undefined)`: where it sits among the milestones (a new one: last), and whether ↑ and ↓ are on (↑ off when the one above is hit or not yet, or it's first; ↓ off when it's last), with the label ("3rd of 6", via `ordinal` from `recurring.ts`);
-  - `orderAfter(milestones, id, place)`: the id list to send, or nothing when it hasn't moved. It works from the milestones without `id`, so after a failed reorder a retried add (now last on the page) isn't counted twice.
-- **`OrderRow` moves out of `TaskSheet.tsx` into `components/OrderRow.tsx`** and is used by both sheets; the task sheet's ↑ ↓ act at once, the milestone sheet's change the form's place until Save (spec decision 1).
-- **`useGoal.saveMilestone(draft, { id, isNew, place })`** goes through `saveThenReload`: `addMilestone` or `updateMilestone`, then `reorderMilestones` when `orderAfter` gives a list. It returns whether it saved, so the sheet closes only then; a failure keeps the sheet and what was typed, and shows "Couldn't save that. Try again." `addMilestone` (optimistic) and `withMilestone` go.
-- **"Not yet · Next"** is the row's status text when the not-yet milestone is Next (it always is), in `goalDetail.ts`'s timeline rows.
-- **One sheet state on the page:** `GoalDetail` replaces `'milestone'` (add) and `'milestoneActions'` with one `'milestone'` sheet and the milestone it's for (none for a new one).
+   It's worked out from the data, with no "new account" flag, so someone who deletes every goal sees the goal step again. That's the empty state saying where to start, not a prompt.
+2. **Where it shows:** Today, above the day (and its empty line); the Aspirations tab, in place of today's "Nothing here yet…" line; Week, as the one-line "Your weeks fill from your goals." with **Name your first aspiration ›** (or **Add a goal ›**), between the header and Days.
+3. **Week hides its counts line and bar while the card shows**, the first-run condition, rather than whenever the counts are zero.
+4. **Today and Week get the card from the Aspirations tab's read**, under the same kept key (`useLoaded('aspirations', …)`), so it shows from the phone at once and refreshes behind. That's one more small read when they open; it doesn't hold anything up. It reads again when the Add sheet saves (App's `revision`).
+5. **Loading:** each screen, while nothing is shown and nothing has failed, shows its heading (where it has one before data) and a quiet "Loading…", which fades in after about 0.4 s. A kept response from the phone appears in milliseconds, so most opens never show it. One shared component, `components/Loading.tsx`; the `aria-busy` the screens already set stays.
+6. **After an aspiration saves:** "**Be fit** is saved." and "Next, a goal: something you can measure on the way there.", then Done · **Add a goal for this** (`c4`).
 
 ## Tasks
 
-1. **Contract and client.** `npm run api:types`. `realGoals.ts`: `addMilestone(goalId, id, …)`, `updateMilestone` (plain), `adjustMilestone`, `reorderMilestones`. `client.ts` and `api/mockMilestones.ts`: the mock answers as #73 does (dated add sorts in, undated last, same id twice unchanged; plain edit keeps the status, pushes nothing, re-sorts an upcoming one whose date changed; adjust as today's update; reorder's rule). `useGoal.reopen` sends Move and Adjust as `adjustMilestone`. Tests: `client.test.ts` for each mock answer, including a refused reorder; `realGoals.test.ts` for the routes and bodies. (M)
-2. **Sheet rules.** `domain/milestoneSheet.ts` and its tests: headings (Next, a dated one, an undated one, a new one, a hit one, a goal that isn't current), the not-yet line, the date notes, Order's label and ↑ ↓ limits (first, last, below a hit or not-yet one, a new one), `orderAfter` (moved, unmoved, a new id already on the page). "Not yet · Next" on the row in `goalDetail.ts`, with its test. (S)
-3. **The sheet.** `components/OrderRow.tsx` out of `TaskSheet.tsx` (its tests stay green). `components/MilestoneSheet.tsx` rewritten as the form: line, date (with the range notes `AddMilestoneSheet` has), the date note, Order while undated and upcoming (hidden as soon as a date is typed, back on clearing it, decision 7), Check in first on Next, Delete last, Cancel and Save; read-only with Delete only on a goal that isn't current. `MilestoneSheet.test.tsx`: each offer, ↑ ↓ change the label but send nothing until Save, a date hides Order, Save sends the draft and the place. (M)
-4. **The page.** `useGoal.saveMilestone`; `GoalDetail.tsx` opens one sheet from a row and from + Add milestone, closes it when the save comes back saved. `AddMilestoneSheet.tsx`, `addMilestone` (optimistic) and `withMilestone` removed. `GoalDetail.test.tsx` through the mock: change a dated milestone's date (it re-sorts, the others stay); add an undated one and move it up to become Next; a failed move after an add, tried again (one milestone, moved); edit a not-yet one (still "Not yet · Next", the card stays); ↑ off below a not-yet one; Move the date clears the card. (M)
+1. **Start step rules.** `domain/startStep.ts`: `startStep(overview) → { kind: 'aspiration' } | { kind: 'goal', aspirationId, name } | undefined`, with the card's words. Tests: none, retired only, aspirations and no goals, other goals only, a goal under one. `hooks/useStartStep.ts` reads it for Today and Week.
+2. **The card on Today and the Aspirations tab.** `components/StartCard.tsx` (+ css): title, text, button that opens Add on the right tab. Today above the day, in every state of the day; Aspirations in place of the empty line. Page tests for both.
+3. **Week's pointer and counts.** The one line with its link; counts line and bar hidden while it shows. Page tests.
+4. **The saved aspiration's words** (`AspirationSaved`, given the name). Test.
+5. **Loading states.** `components/Loading.tsx` (+ css with the delayed fade); used by Day, Week, Coming up, Aspirations, Aspiration, Keep life running, Goal detail and Settings. A test per screen that the line shows before the read settles.
+   - Checkpoint: tests, lint, build (Sonnet agent).
+6. **Docs** (parent repo, own branch): screens README (the start card on Today, Aspirations, Week; loading; the saved line); checks ASP-01 and ASP-02 rewritten, and a first-run check (fresh user: Today, Week, Aspirations, then an aspiration, then a goal). Brief status. A note on #118 and #123.
+   - Review, with fixes.
+7. **The check at 390 × 844** by a Sonnet agent on a fresh user, then the PRs (web-frontend closes #116; the docs PR).
 
-**Checkpoint:** tests, lint and build by a Sonnet agent.
+## Files
 
-5. **Docs** (parent repo, own branch and PR): `docs/screens/README.md` (the milestone row's sheet, + Add milestone), `docs/flows.md` flow 6 (the sheet: edit, Order, Check in on Next), `docs/checks/03-milestones.md` (MS-03's "Whenever you choose" without a full stop; MS-08 sets 170's date from its sheet; new checks for editing a date, Order on an undated one, a not-yet one edited), the brief's status line. Here: `specs/README.md` row done; the spec deleted. (S)
-
-**Review** (fixes before the check).
-
-6. **The check:** a Sonnet agent runs `docs/checks/03-milestones.md` at 390 × 844 against the running app and API; then the PRs. (S)
+New: `domain/startStep.ts` (+ test), `hooks/useStartStep.ts`, `components/StartCard.tsx` (+ css), `components/Loading.tsx` (+ css). Changed: `screens/Day.tsx`, `Week.tsx`, `Aspirations.tsx`, `Aspiration.tsx`, `Upkeep.tsx`, `GoalDetail.tsx`, `ComingUp.tsx`, `Settings.tsx` and their tests, `components/AspirationForm.tsx`, `App.tsx` (the card's Add openings, `revision`).
 
 ## Risks
 
-| Risk | Impact | Mitigation |
-| --- | --- | --- |
-| The mock's order drifts from the API's | Med: tests pass on a wrong picture | `mockMilestones.ts` mirrors `order.py` case for case; task 6 runs against the real API |
-| Save is two calls (add, then reorder) and the second fails | Low | The id is made once; `orderAfter` leaves the saved one out, so a retry repeats the add harmlessly and sends the move again |
-| A reorder the API refuses (409) despite the ↑ ↓ limits, e.g. after a change on another device | Low | The usual "Couldn't save that. Try again." and a fresh read, which shows the server's order |
-| The milestone sheet and the task sheet's Order drift apart | Low | One `OrderRow` component |
-
-## Open questions
-
-None. Two small calls made here, for your OK: the mock's order rules in a new `api/mockMilestones.ts`, and the sheet's rules in a new `domain/milestoneSheet.ts`, rather than growing `client.ts` and `goalDetail.ts`.
+- **A flash of "Loading…"** on fast opens: the delayed fade-in covers it; the check looks for it.
+- **Today's extra read** could fail offline: a failure just means no card, and Today says nothing about it.
