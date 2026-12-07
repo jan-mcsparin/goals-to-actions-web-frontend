@@ -4,7 +4,10 @@ import { DayPickerSheet } from '../components/DayPickerSheet.tsx'
 import { DeleteSheet } from '../components/DeleteSheet.tsx'
 import { QuitDayRow } from '../components/QuitDayRow.tsx'
 import { StillMattersCard } from '../components/StillMattersCard.tsx'
+import { Loading } from '../components/Loading.tsx'
 import { ScreenMessage } from '../components/ScreenMessage.tsx'
+import { StartCard } from '../components/StartCard.tsx'
+import type { StartStep } from '../domain/startStep.ts'
 import { TaskRow } from '../components/TaskRow.tsx'
 import { TaskSheet } from '../components/TaskSheet.tsx'
 import { ValueSheet } from '../components/ValueSheet.tsx'
@@ -16,6 +19,7 @@ import { deleteTaskLine, dropTaskLine } from '../domain/deleting.ts'
 import type { NotOpenDay } from '../domain/notOpenDay.ts'
 import type { Section, TaskRow as TaskRowData } from '../domain/today.ts'
 import { useDay, type StillMattersAsk } from '../hooks/useDay.ts'
+import { useStartStep } from '../hooks/useStartStep.ts'
 import { useFleetingMessage } from '../hooks/useFleetingMessage.ts'
 import './Day.css'
 
@@ -31,9 +35,11 @@ type DayProps = {
   signedOut?: boolean
   // The task sheet's link to the goal a task came from.
   onOpenGoal?: (goalId: string) => void
+  // Today only: a new account's start card opens Add (#116).
+  onStart?: (step: StartStep) => void
 }
 
-export function Day({ date, today, onBack, backLabel, onOpenComingUp, signedOut, onOpenGoal }: DayProps) {
+export function Day({ date, today, onBack, backLabel, onOpenComingUp, signedOut, onOpenGoal, onStart }: DayProps) {
   const {
     heading,
     weekTitle,
@@ -93,7 +99,8 @@ export function Day({ date, today, onBack, backLabel, onOpenComingUp, signedOut,
   if (!day) {
     return (
       <main className="today" aria-busy={!message}>
-        {message && <DayTop heading={heading} weekTitle={backLabel ?? weekTitle} onBack={onBack} />}
+        <DayTop heading={heading} weekTitle={backLabel ?? weekTitle} onBack={onBack} />
+        {!message && <Loading />}
         <ScreenMessage message={shownMessage.shown} onDismiss={shownMessage.dismiss} />
       </main>
     )
@@ -113,6 +120,8 @@ export function Day({ date, today, onBack, backLabel, onOpenComingUp, signedOut,
         onBack={onBack}
         progress={isEmpty || notOpen ? undefined : { ...progress, label: isToday ? 'Done today' : 'Done this day' }}
       />
+
+      {onStart && <TodayStart onStart={onStart} />}
 
       {waiting && <p className="today-waiting">{waiting}</p>}
 
@@ -320,6 +329,12 @@ function DayTop({ heading, weekTitle, onBack, progress }: DayTopProps) {
       )}
     </div>
   )
+}
+
+// Its own component, so only Today reads the aspirations.
+function TodayStart({ onStart }: { onStart: (step: StartStep) => void }) {
+  const step = useStartStep()
+  return step ? <StartCard step={step} onStart={onStart} /> : null
 }
 
 const DAY_VIEWS: ViewOption<TodayViewMode>[] = [

@@ -3,8 +3,11 @@ import type { Task } from '../api/types.ts'
 import { DeleteSheet } from '../components/DeleteSheet.tsx'
 import { TaskSheet } from '../components/TaskSheet.tsx'
 import { deleteTaskLine, dropTaskLine } from '../domain/deleting.ts'
+import { Loading } from '../components/Loading.tsx'
 import { ScreenMessage } from '../components/ScreenMessage.tsx'
 import { CountsLine } from '../components/CountsLine.tsx'
+import { WEEK_START_LINE, type StartStep } from '../domain/startStep.ts'
+import { useStartStep } from '../hooks/useStartStep.ts'
 import { FullnessBar } from '../components/FullnessBar.tsx'
 import { dayBarLabel, TYPICAL_WEEK, weekBarLabel, type DaySummary, type ProgressRow } from '../domain/week.ts'
 import { useFleetingMessage } from '../hooks/useFleetingMessage.ts'
@@ -23,10 +26,13 @@ type WeekProps = {
   onOpenComingUp: (week?: string) => void
   // The task sheet's link to the goal a bank task came from.
   onOpenGoal?: (goalId: string) => void
+  // A new account's pointer opens Add (#116).
+  onStart: (step: StartStep) => void
 }
 
-export function Week({ today, week: shown, onShowWeek, onOpenDay, onOpenComingUp, onOpenGoal }: WeekProps) {
+export function Week({ today, week: shown, onShowWeek, onOpenDay, onOpenComingUp, onOpenGoal, onStart }: WeekProps) {
   const stepping = useWeek(today, shown, onShowWeek)
+  const start = useStartStep()
   const { week, message, clearMessage, offerFor, save, deleting, removing, wrapUp } = stepping
   const [wrapping, setWrapping] = useState(false)
   // The bank task whose sheet is open (spec 112).
@@ -47,6 +53,7 @@ export function Week({ today, week: shown, onShowWeek, onOpenDay, onOpenComingUp
     return (
       <main className="week" aria-busy={!message}>
         <WeekTop stepping={stepping} onOpenComingUp={() => onOpenComingUp(shown)} />
+        {!message && <Loading />}
         <ScreenMessage message={shownMessage.shown} onDismiss={shownMessage.dismiss} />
       </main>
     )
@@ -55,13 +62,23 @@ export function Week({ today, week: shown, onShowWeek, onOpenDay, onOpenComingUp
   return (
     <main className="week">
       <WeekTop stepping={stepping} onOpenComingUp={() => onOpenComingUp(shown)}>
-        {week.counts && (
+        {week.counts && !start && (
           <div className="week-fullness">
             <CountsLine counts={week.counts} />
             <FullnessBar counts={week.counts} against={TYPICAL_WEEK} size="week" label={weekBarLabel(week.counts)} />
           </div>
         )}
       </WeekTop>
+
+      {start && (
+        <p className="week-note week-start">
+          {WEEK_START_LINE}
+          <button type="button" className="week-start-link" onClick={() => onStart(start)}>
+            {start.action}{' '}
+            <span aria-hidden="true">›</span>
+          </button>
+        </p>
+      )}
 
       {week.status === 'notOpen' && (
         <p className="week-note">

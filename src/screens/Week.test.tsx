@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { useState } from 'react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { addTask, checkOffTask, deleteTask, getWeek, placeTask, setWeeklyTarget, wrapUpWeek } from '../api/client.ts'
+import { addTask, checkOffTask, deleteTask, getAspirations, getWeek, placeTask, setWeeklyTarget, wrapUpWeek } from '../api/client.ts'
 import { resetStore } from '../api/mockStore.ts'
 import { Week } from './Week.tsx'
 import { isInBank } from '../domain/tasks.ts'
@@ -14,6 +14,7 @@ vi.mock('../api/client.ts', async (importOriginal) => {
     ...actual,
     deleteTask: vi.fn(actual.deleteTask),
     getWeek: vi.fn(actual.getWeek),
+    getAspirations: vi.fn(actual.getAspirations),
     placeTask: vi.fn(actual.placeTask),
     wrapUpWeek: vi.fn(actual.wrapUpWeek),
   }
@@ -59,21 +60,21 @@ function dayButtons() {
 
 describe('Week', () => {
   it('shows the week and its range', async () => {
-    render(<Week today={WEDNESDAY_DAY} onShowWeek={() => {}} onOpenDay={() => {}} onOpenComingUp={() => {}} />)
+    render(<Week onStart={() => {}} today={WEDNESDAY_DAY} onShowWeek={() => {}} onOpenDay={() => {}} onOpenComingUp={() => {}} />)
 
     expect(await screen.findByRole('heading', { level: 1, name: 'This week' })).toBeDefined()
     expect(screen.getByText('Nov 9–15')).toBeDefined()
   })
 
   it('pins the heading and range at the top', async () => {
-    render(<Week today={WEDNESDAY_DAY} onShowWeek={() => {}} onOpenDay={() => {}} onOpenComingUp={() => {}} />)
+    render(<Week onStart={() => {}} today={WEDNESDAY_DAY} onShowWeek={() => {}} onOpenDay={() => {}} onOpenComingUp={() => {}} />)
 
     const pinned = (await screen.findByRole('heading', { level: 1, name: 'This week' })).closest('.screen-top')
     expect(pinned?.textContent).toContain('Nov 9–15')
   })
 
   it("shows each goal's progress and pacing", async () => {
-    render(<Week today={WEDNESDAY_DAY} onShowWeek={() => {}} onOpenDay={() => {}} onOpenComingUp={() => {}} />)
+    render(<Week onStart={() => {}} today={WEDNESDAY_DAY} onShowWeek={() => {}} onOpenDay={() => {}} onOpenComingUp={() => {}} />)
 
     const progress = await screen.findByRole('region', { name: 'Progress' })
     expect(within(progress).getByText('Be strong · Be fit')).toBeDefined()
@@ -87,7 +88,7 @@ describe('Week', () => {
   it("reads an amount goal's total with its unit (#32)", async () => {
     await setWeeklyTarget('goal-endurance', { kind: 'amount', sessions: 2, amount: 10, unit: 'miles' })
     await checkOffTask('task-run-mon', { completedAt: '2026-11-09T15:10:00.000Z', completedOn: '2026-11-09', valueLogged: 3.1 })
-    render(<Week today={WEDNESDAY_DAY} onShowWeek={() => {}} onOpenDay={() => {}} onOpenComingUp={() => {}} />)
+    render(<Week onStart={() => {}} today={WEDNESDAY_DAY} onShowWeek={() => {}} onOpenDay={() => {}} onOpenComingUp={() => {}} />)
 
     const progress = await screen.findByRole('region', { name: 'Progress' })
     expect(within(progress).getByText('3.1 of 10 miles')).toBeDefined()
@@ -96,7 +97,7 @@ describe('Week', () => {
   })
 
   it('lists Monday to Sunday, marking today and dimming past days', async () => {
-    render(<Week today={WEDNESDAY_DAY} onShowWeek={() => {}} onOpenDay={() => {}} onOpenComingUp={() => {}} />)
+    render(<Week onStart={() => {}} today={WEDNESDAY_DAY} onShowWeek={() => {}} onOpenDay={() => {}} onOpenComingUp={() => {}} />)
     await screen.findByRole('region', { name: 'Days' })
 
     const days = dayButtons()
@@ -122,7 +123,7 @@ describe('Week', () => {
       const plan = await mockWeek(week)
       return { ...plan, days: plan.days.map((day) => ({ ...day, full: day.day <= '2026-11-12' })) }
     })
-    render(<Week today={WEDNESDAY_DAY} onShowWeek={() => {}} onOpenDay={() => {}} onOpenComingUp={() => {}} />)
+    render(<Week onStart={() => {}} today={WEDNESDAY_DAY} onShowWeek={() => {}} onOpenDay={() => {}} onOpenComingUp={() => {}} />)
     await screen.findByRole('region', { name: 'Days' })
 
     const marks = dayButtons().map((day) => day.querySelector('.week-day-mark')?.textContent ?? null)
@@ -132,7 +133,7 @@ describe('Week', () => {
   it('opens a day when you tap it', async () => {
     const onOpenDay = vi.fn()
     const user = userEvent.setup()
-    render(<Week today={WEDNESDAY_DAY} onShowWeek={() => {}} onOpenDay={onOpenDay} onOpenComingUp={() => {}} />)
+    render(<Week onStart={() => {}} today={WEDNESDAY_DAY} onShowWeek={() => {}} onOpenDay={onOpenDay} onOpenComingUp={() => {}} />)
     await screen.findByRole('region', { name: 'Days' })
 
     await user.click(dayButtons()[3])
@@ -141,7 +142,7 @@ describe('Week', () => {
   })
 
   it('lists the bank as chips', async () => {
-    render(<Week today={WEDNESDAY_DAY} onShowWeek={() => {}} onOpenDay={() => {}} onOpenComingUp={() => {}} />)
+    render(<Week onStart={() => {}} today={WEDNESDAY_DAY} onShowWeek={() => {}} onOpenDay={() => {}} onOpenComingUp={() => {}} />)
 
     const bank = await screen.findByRole('region', { name: 'Bank · 4 not on a day' })
     expect(within(bank).getAllByRole('button').map((chip) => chip.textContent)).toEqual([
@@ -155,7 +156,7 @@ describe('Week', () => {
 
   it('puts a bank task on the day you pick, from today onward', async () => {
     const user = userEvent.setup()
-    render(<Week today={WEDNESDAY_DAY} onShowWeek={() => {}} onOpenDay={() => {}} onOpenComingUp={() => {}} />)
+    render(<Week onStart={() => {}} today={WEDNESDAY_DAY} onShowWeek={() => {}} onOpenDay={() => {}} onOpenComingUp={() => {}} />)
 
     await user.click(await screen.findByRole('button', { name: 'Call the dentist' }))
     const sheet = await screen.findByRole('dialog', { name: 'Added by you' })
@@ -176,7 +177,7 @@ describe('Week', () => {
   it("a bank task's sheet: no Swap, no tick, its goal linked", async () => {
     const user = userEvent.setup()
     const onOpenGoal = vi.fn()
-    render(<Week today={WEDNESDAY_DAY} onShowWeek={() => {}} onOpenDay={() => {}} onOpenComingUp={() => {}} onOpenGoal={onOpenGoal} />)
+    render(<Week onStart={() => {}} today={WEDNESDAY_DAY} onShowWeek={() => {}} onOpenDay={() => {}} onOpenComingUp={() => {}} onOpenGoal={onOpenGoal} />)
 
     await user.click(await screen.findByRole('button', { name: 'Lift: deadlift day' }))
     const sheet = await screen.findByRole('dialog', { name: 'Goal session' })
@@ -189,7 +190,7 @@ describe('Week', () => {
 
   it('deletes a bank task made by mistake, from the sheet it opens', async () => {
     const user = userEvent.setup()
-    render(<Week today={WEDNESDAY_DAY} onShowWeek={() => {}} onOpenDay={() => {}} onOpenComingUp={() => {}} />)
+    render(<Week onStart={() => {}} today={WEDNESDAY_DAY} onShowWeek={() => {}} onOpenDay={() => {}} onOpenComingUp={() => {}} />)
 
     await user.click(await screen.findByRole('button', { name: 'Call the dentist' }))
     const sheet = await screen.findByRole('dialog', { name: 'Added by you' })
@@ -205,7 +206,7 @@ describe('Week', () => {
   it("keeps a bank task, with a message, when it can't be deleted", async () => {
     vi.mocked(deleteTask).mockRejectedValueOnce(new Error('offline'))
     const user = userEvent.setup()
-    render(<Week today={WEDNESDAY_DAY} onShowWeek={() => {}} onOpenDay={() => {}} onOpenComingUp={() => {}} />)
+    render(<Week onStart={() => {}} today={WEDNESDAY_DAY} onShowWeek={() => {}} onOpenDay={() => {}} onOpenComingUp={() => {}} />)
 
     await user.click(await screen.findByRole('button', { name: 'Call the dentist' }))
     await user.click(within(await screen.findByRole('dialog', { name: 'Added by you' })).getByRole('button', { name: 'Delete (made by mistake)' }))
@@ -217,7 +218,7 @@ describe('Week', () => {
 
   it('updates pacing when a goal task is placed', async () => {
     const user = userEvent.setup()
-    render(<Week today={WEDNESDAY_DAY} onShowWeek={() => {}} onOpenDay={() => {}} onOpenComingUp={() => {}} />)
+    render(<Week onStart={() => {}} today={WEDNESDAY_DAY} onShowWeek={() => {}} onOpenDay={() => {}} onOpenComingUp={() => {}} />)
 
     await putOn(user, await screen.findByRole('button', { name: 'Lift: deadlift day' }), '2026-11-14')
 
@@ -227,7 +228,7 @@ describe('Week', () => {
   it("keeps the chip on its day, with no failure, when the save can't be sent", async () => {
     vi.mocked(placeTask).mockRejectedValue(new Error('offline'))
     const user = userEvent.setup()
-    render(<Week today={WEDNESDAY_DAY} onShowWeek={() => {}} onOpenDay={() => {}} onOpenComingUp={() => {}} />)
+    render(<Week onStart={() => {}} today={WEDNESDAY_DAY} onShowWeek={() => {}} onOpenDay={() => {}} onOpenComingUp={() => {}} />)
 
     await putOn(user, await screen.findByRole('button', { name: 'Call the dentist' }), '2026-11-13')
     await act(async () => {})
@@ -258,7 +259,7 @@ describe('Week', () => {
     fakeTimeouts()
     vi.mocked(getWeek).mockRejectedValueOnce(new Error('offline'))
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
-    render(<Week today={WEDNESDAY_DAY} onShowWeek={() => {}} onOpenDay={() => {}} onOpenComingUp={() => {}} />)
+    render(<Week onStart={() => {}} today={WEDNESDAY_DAY} onShowWeek={() => {}} onOpenDay={() => {}} onOpenComingUp={() => {}} />)
 
     const message = await screen.findByRole('button', { name: "Couldn't load this week. Try again in a moment." })
     act(() => vi.advanceTimersByTime(60_000))
@@ -270,7 +271,7 @@ describe('Week', () => {
 
   it("still shows the heading and range when it can't load", async () => {
     vi.mocked(getWeek).mockRejectedValueOnce(new Error('offline'))
-    render(<Week today={WEDNESDAY_DAY} onShowWeek={() => {}} onOpenDay={() => {}} onOpenComingUp={() => {}} />)
+    render(<Week onStart={() => {}} today={WEDNESDAY_DAY} onShowWeek={() => {}} onOpenDay={() => {}} onOpenComingUp={() => {}} />)
 
     await screen.findByRole('status')
     const heading = screen.getByRole('heading', { level: 1, name: 'This week' })
@@ -281,7 +282,7 @@ describe('Week', () => {
   it('says so when the bank is empty', async () => {
     const week = await actual.getWeek()
     vi.mocked(getWeek).mockResolvedValueOnce({ ...week, tasks: week.tasks.filter((task) => !isInBank(task)) })
-    render(<Week today={WEDNESDAY_DAY} onShowWeek={() => {}} onOpenDay={() => {}} onOpenComingUp={() => {}} />)
+    render(<Week onStart={() => {}} today={WEDNESDAY_DAY} onShowWeek={() => {}} onOpenDay={() => {}} onOpenComingUp={() => {}} />)
 
     const bank = await screen.findByRole('region', { name: 'Bank' })
     expect(within(bank).getByText('Nothing in the bank.')).toBeDefined()
@@ -297,7 +298,7 @@ function sundayEvening() {
 // Week as App shows it: the week on show lives in the open screen.
 function Stepping({ today, from, onOpenDay = () => {} }: { today: string; from?: string; onOpenDay?: (date: string) => void }) {
   const [week, setWeek] = useState(from)
-  return <Week today={today} week={week} onShowWeek={setWeek} onOpenDay={onOpenDay} onOpenComingUp={() => {}} />
+  return <Week onStart={() => {}} today={today} week={week} onShowWeek={setWeek} onOpenDay={onOpenDay} onOpenComingUp={() => {}} />
 }
 
 function title() {
@@ -306,7 +307,7 @@ function title() {
 
 describe('Week, how full', () => {
   it("shows the week's counts line and bar under its range", async () => {
-    render(<Week today={WEDNESDAY_DAY} onShowWeek={() => {}} onOpenDay={() => {}} onOpenComingUp={() => {}} />)
+    render(<Week onStart={() => {}} today={WEDNESDAY_DAY} onShowWeek={() => {}} onOpenDay={() => {}} onOpenComingUp={() => {}} />)
     await screen.findByRole('region', { name: 'Days' })
 
     const header = screen.getByRole('heading', { level: 1 }).closest('header')!
@@ -317,7 +318,7 @@ describe('Week, how full', () => {
   })
 
   it('gives each day of an opened week a bar against its cap', async () => {
-    render(<Week today={WEDNESDAY_DAY} onShowWeek={() => {}} onOpenDay={() => {}} onOpenComingUp={() => {}} />)
+    render(<Week onStart={() => {}} today={WEDNESDAY_DAY} onShowWeek={() => {}} onOpenDay={() => {}} onOpenComingUp={() => {}} />)
     await screen.findByRole('region', { name: 'Days' })
 
     const bars = dayButtons().map((day) => within(day).getByRole('img').getAttribute('aria-label'))
@@ -531,10 +532,43 @@ describe('Coming up ›', () => {
   ])('shows on %s, and opens Coming up from it', async (_name, week) => {
     const user = userEvent.setup()
     const onOpenComingUp = vi.fn()
-    render(<Week today={WEDNESDAY_DAY} week={week} onShowWeek={() => {}} onOpenDay={() => {}} onOpenComingUp={onOpenComingUp} />)
+    render(<Week onStart={() => {}} today={WEDNESDAY_DAY} week={week} onShowWeek={() => {}} onOpenDay={() => {}} onOpenComingUp={onOpenComingUp} />)
 
     await user.click(await screen.findByRole('button', { name: 'Coming up ›' }))
 
     expect(onOpenComingUp).toHaveBeenCalledWith(week)
+  })
+})
+
+describe('Week, a new account (#116)', () => {
+  const NOTHING = { aspirations: [], goals: [], recurringItems: [], weekGoals: [] }
+
+  it('points to the first aspiration and hides the counts line', async () => {
+    const user = userEvent.setup()
+    vi.mocked(getAspirations).mockResolvedValueOnce(NOTHING)
+    const onStart = vi.fn()
+    render(<Week onStart={onStart} today={WEDNESDAY_DAY} onShowWeek={() => {}} onOpenDay={() => {}} onOpenComingUp={() => {}} />)
+
+    expect(await screen.findByText('Your weeks fill from your goals.')).toBeDefined()
+    expect(screen.queryByText(/ for \d* ?goals?/)).toBeNull()
+    expect(document.querySelector('.week-fullness')).toBeNull()
+    await user.click(screen.getByRole('button', { name: 'Name your first aspiration' }))
+    expect(onStart).toHaveBeenCalledWith(expect.objectContaining({ kind: 'aspiration' }))
+  })
+
+  it('points to a goal for the first aspiration until one exists', async () => {
+    const { aspirations } = await getAspirations()
+    vi.mocked(getAspirations).mockResolvedValueOnce({ ...NOTHING, aspirations })
+    render(<Week onStart={() => {}} today={WEDNESDAY_DAY} onShowWeek={() => {}} onOpenDay={() => {}} onOpenComingUp={() => {}} />)
+
+    expect(await screen.findByRole('button', { name: 'Add a goal' })).toBeDefined()
+  })
+
+  it('shows the counts and no pointer once there are goals', async () => {
+    render(<Week onStart={() => {}} today={WEDNESDAY_DAY} onShowWeek={() => {}} onOpenDay={() => {}} onOpenComingUp={() => {}} />)
+
+    await waitFor(() => expect(getAspirations).toHaveBeenCalled())
+    expect(await screen.findByText(/ for \d+ goals?/)).toBeDefined()
+    expect(screen.queryByText('Your weeks fill from your goals.')).toBeNull()
   })
 })

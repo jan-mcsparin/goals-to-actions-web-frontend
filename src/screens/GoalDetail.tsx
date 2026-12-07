@@ -4,6 +4,7 @@
 // has its steps (its tasks) instead (spec 031). A reached or ended goal shows
 // what it achieved. Every sheet opens only from a tap.
 import { useEffect, useState } from 'react'
+import { Loading } from '../components/Loading.tsx'
 import { AddStepSheet } from '../components/AddStepSheet.tsx'
 import { BackLink } from '../components/BackLink.tsx'
 import { CheckInSheet } from '../components/CheckInSheet.tsx'
@@ -152,6 +153,8 @@ export function GoalDetail({ goalId, from, today, onBack, onOpenAspiration, onNo
           </>
         )}
       </header>
+
+      {!page && !message && <Loading />}
 
       {page && (
         <>

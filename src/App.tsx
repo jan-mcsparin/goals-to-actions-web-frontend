@@ -7,6 +7,7 @@ import { ScreenMessage } from './components/ScreenMessage.tsx'
 import { SessionEndedSheet } from './components/SessionEndedSheet.tsx'
 import { SignedOutBanner } from './components/SignedOutBanner.tsx'
 import { TabBar } from './components/TabBar.tsx'
+import type { StartStep } from './domain/startStep.ts'
 import { addOriginFor, type AddOrigin } from './hooks/useAdd.ts'
 import { DataRevision, useRevisionCounter } from './hooks/dataRevision.ts'
 import { useFleetingMessage } from './hooks/useFleetingMessage.ts'
@@ -59,6 +60,11 @@ function App() {
     setAdding({ ...addOriginFor(current), ...opening })
   }
 
+  // A new account's start card: Add on the Aspiration tab, or the Goal tab for its aspiration.
+  function startAdd(step: StartStep) {
+    openAdd(step.kind === 'goal' ? { tab: 'goal', aspirationId: step.aspirationId } : { tab: 'aspiration' })
+  }
+
   // A new goal opens on its own page, where milestones are added.
   function saved(line: string, open?: Screen) {
     setAdding(undefined)
@@ -84,6 +90,7 @@ function App() {
               signedOut={session.status !== 'signedIn'}
               onOpenComingUp={() => goTo({ screen: 'comingUp', from: { screen: 'today' } })}
               onOpenGoal={(goalId) => goTo({ screen: 'goal', goalId, from: { screen: 'today' } })}
+              onStart={startAdd}
             />
           )}
           {current.screen === 'week' && (
@@ -96,6 +103,7 @@ function App() {
               onOpenGoal={(goalId) =>
                 goTo({ screen: 'goal', goalId, from: current.week ? { screen: 'week', week: current.week } : { screen: 'week' } })
               }
+              onStart={startAdd}
             />
           )}
           {current.screen === 'day' && (
@@ -123,6 +131,7 @@ function App() {
               onOpenGoal={(goalId) => goTo({ screen: 'goal', goalId, from: { screen: 'aspirations' } })}
               onOpenUpkeep={() => goTo({ screen: 'upkeep' })}
               onOpenSettings={() => goTo({ screen: 'settings' })}
+              onStart={startAdd}
             />
           )}
           {current.screen === 'settings' && (

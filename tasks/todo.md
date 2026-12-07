@@ -1,10 +1,11 @@
-# 115: The milestone sheet: edit, order and add milestones
+# 116: A first step for a new account, and no blank pages
 
-- [x] 1. Contract and client (`adjustMilestone`, `reorderMilestones`, the mock's order)
-- [x] 2. Sheet rules (`domain/milestoneSheet.ts`, "Not yet · Next")
-- [x] 3. The sheet (`MilestoneSheet` as the form, `OrderRow` shared)
-- [x] 4. The page (`useGoal.saveMilestone`, one sheet; `AddMilestoneSheet` gone)
+- [x] 1. Start step rules (`domain/startStep.ts`, `hooks/useStartStep.ts`)
+- [x] 2. The card on Today and the Aspirations tab
+- [x] 3. Week's pointer; counts hidden while it shows
+- [x] 4. The saved aspiration's words
+- [x] 5. Loading states on every screen
 - [x] Checkpoint: tests, lint, build by a Sonnet agent
-- [x] 5. Docs (parent repo; spec deleted)
+- [ ] 6. Docs (parent repo), notes on #118 and #123
 - [x] Review (fixes before the check)
-- [x] 6. The check at 390 px, then the PRs
+- [x] 7. The check at 390 px, then the PRs

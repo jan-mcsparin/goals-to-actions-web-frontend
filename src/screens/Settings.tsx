@@ -2,6 +2,7 @@
 // Opened only when the person chooses; nothing here suggests a change. Sign
 // out sits at the bottom, under Account, and asks once.
 import { useState } from 'react'
+import { Loading } from '../components/Loading.tsx'
 import { BackLink } from '../components/BackLink.tsx'
 import { ScreenMessage } from '../components/ScreenMessage.tsx'
 import { SignOutSheet } from '../components/SignOutSheet.tsx'
@@ -31,6 +32,8 @@ export function Settings({ onBack, onSignOut, signingOut, unsent, onCancelSignOu
         <BackLink to="Aspirations" onBack={onBack} />
         <h1 className="screen-title">Settings</h1>
       </header>
+
+      {!loaded && !message && <Loading />}
 
       {loaded && (
         <section className="settings-intensity" aria-labelledby="intensity-heading">

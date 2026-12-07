@@ -95,3 +95,8 @@
   flex-direction: column;
   gap: 0.375rem;
 }
+
+.aspiration-saved {
+  margin: 1rem 0 0;
+  font-size: 1.125rem;
+}

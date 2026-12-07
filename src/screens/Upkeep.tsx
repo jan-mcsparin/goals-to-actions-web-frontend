@@ -1,5 +1,6 @@
 // Keep life running: what has to happen, under no goal. A recurring item opens to be edited;
 // the tasks only show, and checking off and placing happen on Today and Week.
+import { Loading } from '../components/Loading.tsx'
 import { BackLink } from '../components/BackLink.tsx'
 import { RecurringEditSheet } from '../components/RecurringEditSheet.tsx'
 import { ScreenMessage } from '../components/ScreenMessage.tsx'
@@ -26,6 +27,8 @@ export function Upkeep({ today, onBack }: UpkeepProps) {
         <h1 className="screen-title">Keep life running</h1>
         <p className="upkeep-note">The things that have to happen, under no goal.</p>
       </header>
+
+      {!view && !message && <Loading />}
 
       {view && (
         <>

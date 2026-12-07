@@ -1,6 +1,9 @@
+import { Loading } from '../components/Loading.tsx'
 import { ScreenMessage } from '../components/ScreenMessage.tsx'
+import { StartCard } from '../components/StartCard.tsx'
 import '../components/progressBar.css'
 import type { AspirationCard, GoalRow } from '../domain/aspirations.ts'
+import type { StartStep } from '../domain/startStep.ts'
 import { useAspirations } from '../hooks/useAspirations.ts'
 import { useFleetingMessage } from '../hooks/useFleetingMessage.ts'
 import './Aspirations.css'
@@ -10,13 +13,14 @@ type AspirationsProps = {
   onOpenGoal: (goalId: string) => void
   onOpenUpkeep: () => void
   onOpenSettings: () => void
+  // A new account's start card opens Add (#116).
+  onStart: (step: StartStep) => void
 }
 
-const EMPTY = 'Nothing here yet. Start with one sentence: a goal, or who you want to be.'
 const PRIORITY_HINT = 'In order of priority. The first comes first when goals compete for time. Add one with +.'
 
-export function Aspirations({ onOpenAspiration, onOpenGoal, onOpenUpkeep, onOpenSettings }: AspirationsProps) {
-  const { view, message, clearMessage } = useAspirations()
+export function Aspirations({ onOpenAspiration, onOpenGoal, onOpenUpkeep, onOpenSettings, onStart }: AspirationsProps) {
+  const { view, start, message, clearMessage } = useAspirations()
   // With nothing loaded, the message is all there is, so it stays.
   const shownMessage = useFleetingMessage(message, { sticky: !view, onGone: clearMessage })
 
@@ -29,6 +33,10 @@ export function Aspirations({ onOpenAspiration, onOpenGoal, onOpenUpkeep, onOpen
         </button>
       </header>
 
+      {!view && !message && <Loading />}
+
+      {start && <StartCard step={start} onStart={onStart} />}
+
       {view?.cards.map((card) => (
         <Card
           key={card.aspirationId}
@@ -37,8 +45,6 @@ export function Aspirations({ onOpenAspiration, onOpenGoal, onOpenUpkeep, onOpen
           onOpenGoal={onOpenGoal}
         />
       ))}
-
-      {view?.isEmpty && <p className="aspirations-note">{EMPTY}</p>}
 
       {view?.otherGoals && (
         <section className="aspirations-section" aria-labelledby="other-goals">

@@ -733,6 +733,26 @@ describe('the Add sheet', () => {
     expect(within(main).getByText('Every two weeks')).toBeDefined()
   })
 
+  it('starts a new account from the card: Add on Aspiration, then on Goal for it (#116)', async () => {
+    store.aspirations.length = 0
+    store.goals.length = 0
+    localStorage.setItem('gta.screen', JSON.stringify({ screen: 'aspirations' }))
+    const user = userEvent.setup()
+    render(<App />)
+
+    await user.click(await screen.findByRole('button', { name: 'Name your first aspiration' }))
+    expect(screen.getByRole('button', { name: 'Aspiration' }).getAttribute('aria-pressed')).toBe('true')
+    await user.type(screen.getByRole('textbox', { name: 'Name' }), 'Be generous')
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    await user.click(screen.getByRole('button', { name: 'Done' }))
+
+    await user.click(await screen.findByRole('button', { name: 'Add a goal' }))
+    await user.click(screen.getByRole('button', { name: 'Building' }))
+    expect(screen.getByRole('button', { name: 'Goal' }).getAttribute('aria-pressed')).toBe('true')
+    const aspiration = store.aspirations.find((row) => row.name === 'Be generous')!
+    expect(screen.getByRole('combobox', { name: "What's this for?" })).toHaveProperty('value', aspiration.id)
+  })
+
   it('shows a new aspiration last on the Aspirations tab after Done', async () => {
     localStorage.setItem('gta.screen', JSON.stringify({ screen: 'aspirations' }))
     const user = userEvent.setup()

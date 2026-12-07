@@ -54,12 +54,13 @@ export function AspirationForm({ draft, canSave, message, onChange, onSave }: As
 }
 
 type AspirationSavedProps = {
+  name: string
   onAddGoal: () => void
   onDone: () => void
 }
 
 // After an aspiration saves, the sheet stays open to offer its first goal.
-export function AspirationSaved({ onAddGoal, onDone }: AspirationSavedProps) {
+export function AspirationSaved({ name, onAddGoal, onDone }: AspirationSavedProps) {
   const addGoal = useRef<HTMLButtonElement>(null)
 
   // The Save button has gone; focus lands on the next step instead.
@@ -69,9 +70,10 @@ export function AspirationSaved({ onAddGoal, onDone }: AspirationSavedProps) {
 
   return (
     <div className="edit-form">
-      <p className="sheet-note" role="status">
-        Saved.
+      <p className="aspiration-saved" role="status">
+        <strong>{name}</strong> is saved.
       </p>
+      <p className="sheet-note">Next, a goal: something you can measure on the way there.</p>
       <div className="edit-form-actions">
         <button type="button" className="edit-form-cancel" onClick={onDone}>
           Done
