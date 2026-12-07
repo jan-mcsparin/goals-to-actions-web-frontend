@@ -22,7 +22,7 @@ A one-off goal's steps are tasks, but its page treats them differently: a `StepS
 3. **+ Add step** (`b8`) opens "Add step": "For Plan the ski trip. The sheet stays open for the next one.", What, When = On today · In the bank · On a day · **Later** (the default), the day or due date the choice shows, as the Add sheet's Task tab does, and a line for Later: "It waits on the goal until you put it in a week or on a day." No tabs, no goal chips. Save queues the step, toasts "Step added.", clears What and focuses it, and keeps When as chosen. Close closes it.
 4. **Steps from Today and Week** open the plain 112 sheet, with the goal link and no Step N of M, Later or Order (decision 4).
 5. **The queue** gains `later` (`sendTaskLater`): replayed on the stored week (the step leaves it) and on the goal's steps (no week, no day). `toBank` carries the task, as `place` does, so a waiting step sent to the bank shows in this week's bank before the server answers.
-6. **Gone:** `StepSheet`, `AddStepSheet` (replaced by the task sheet and an "Add step" form), `placeStep` in `useGoal`.
+6. **Gone:** `StepSheet` (replaced by the task sheet) and `placeStep` in `useGoal`; `AddStepSheet` becomes Add's Task form in a step mode.
 
 ## Not in this
 
@@ -56,6 +56,15 @@ Settled by Jan, 2026-12-07, as recommended.
 4. **Step N of M, Later and Order only on the goal's page.** A task on Today doesn't know it's a step or its place without the goal's steps; reading them there is more than #113 needs. On Today a step's sheet is a task added by hand's, with the goal link.
 5. **No Swap from the goal's page.** Swap needs a bank to draw from, and the goal's page doesn't load the week. A step on a day is swapped from its day.
 6. **Add step keeps When after Save,** so several steps for Later (or the bank) go in one after another, as `b8` shows.
+
+## As built
+
+- **The step actions moved out of `useGoal` into `hooks/useSteps.ts`**, which `useGoal` spreads into what it returns. It reads the stored weeks for this week (after a wrap-up, the one after the phone's) and whether next week is open.
+- **`AddStepSheet` stays, rewritten** around `TaskForm` with `forStep` (What, four When choices, no goal); its "Step added." shows in the sheet, since the page's toast sits under the open dialog.
+- **A paused, reached or ended goal's step** opens the sheet read-only with Delete only (`stepOffer`), as the old step sheet had it.
+- **The mock's `addTask`** now leaves a one-off goal's step with no day and no due date waiting, as the API does; it used to bank it. Its `moveTaskToBank` banks a waiting step in this week.
+- **Order fails** with "Couldn't move that. Try again.", or offline "Can't reorder offline. Try again when you're back online."
+- **A waiting step's row** with a due date reads "Not in a week yet · due Fri, Dec 4".
 
 ## Commands
 
