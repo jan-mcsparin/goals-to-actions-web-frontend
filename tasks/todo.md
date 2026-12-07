@@ -6,5 +6,5 @@
 - [x] 4. The page (`useGoal.saveMilestone`, one sheet; `AddMilestoneSheet` gone)
 - [x] Checkpoint: tests, lint, build by a Sonnet agent
 - [x] 5. Docs (parent repo; spec deleted)
-- [ ] Review (fixes before the check)
+- [x] Review (fixes before the check)
 - [ ] 6. The check at 390 px, then the PRs
