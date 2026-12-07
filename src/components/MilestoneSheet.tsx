@@ -1,7 +1,7 @@
 import { useId, useState } from 'react'
-import type { Milestone } from '../api/types.ts'
 import { milestoneDateNote, parsedMilestone, type DateRange, type MilestoneDraft } from '../domain/goalDetail.ts'
-import { dateNote, moved, orderPlace, type MilestoneSheetView } from '../domain/milestoneSheet.ts'
+import { dateNote, moved, orderPlace } from '../domain/milestoneSheet.ts'
+import type { MilestoneSheetState } from '../hooks/useMilestoneSheet.ts'
 import './editForm.css'
 import './MilestoneSheet.css'
 import { OrderRow } from './OrderRow.tsx'
@@ -11,21 +11,15 @@ import { useModalDialog } from './useModalDialog.ts'
 
 type MilestoneSheetProps = {
   open: boolean
-  view?: MilestoneSheetView
-  // The goal's milestones as the page has them, and the one this sheet is for (a new one's
-  // id is made when the sheet opens).
-  milestones: Milestone[]
-  milestoneId?: string
-  initial: MilestoneDraft
+  // The milestone open, or a new one; none until the goal has loaded.
+  sheet?: MilestoneSheetState
   // From the goal's start to its deadline.
   dateRange?: DateRange
   // Names a date's year in a note only when it isn't this year's.
   today: string
-  // A failed save, shown in the sheet.
-  message?: string
-  onCheckIn: () => void
-  // Absent for a new milestone.
-  onDelete?: () => void
+  onCheckIn: (target: { milestoneId: string; measurableLine: string }) => void
+  // Not offered on a new milestone.
+  onDelete: (milestoneId: string) => void
   // Settles once the save is done or has failed; the place is sent only while Order shows.
   onSave: (draft: MilestoneDraft, place: number | undefined) => Promise<void>
   onClose: () => void
@@ -34,7 +28,7 @@ type MilestoneSheetProps = {
 // One sheet for a milestone (spec 115): tapped on the timeline, or new from + Add milestone.
 // The fields live inside only while the sheet is open, so each opening starts from the
 // milestone as saved; a failed save keeps what was typed.
-export function MilestoneSheet({ open, view, onClose, ...form }: MilestoneSheetProps) {
+export function MilestoneSheet({ open, sheet, onClose, ...form }: MilestoneSheetProps) {
   const dialog = useModalDialog(open)
   const backdropClose = useBackdropClose(onClose)
   const titleId = useId()
@@ -42,22 +36,20 @@ export function MilestoneSheet({ open, view, onClose, ...form }: MilestoneSheetP
   return (
     <dialog ref={dialog} className="sheet" aria-labelledby={titleId} onClose={onClose} {...backdropClose}>
       <header className="sheet-header">
-        <h2 id={titleId}>{view?.heading}</h2>
+        <h2 id={titleId}>{sheet?.view.heading}</h2>
         <button type="button" className="sheet-close" onClick={onClose}>
           Cancel
         </button>
       </header>
-      {open && view && form.milestoneId && <MilestoneForm key={form.milestoneId} {...form} view={view} milestoneId={form.milestoneId} />}
+      {open && sheet && <MilestoneForm key={sheet.milestoneId} sheet={sheet} {...form} />}
     </dialog>
   )
 }
 
-type MilestoneFormProps = Omit<MilestoneSheetProps, 'open' | 'view' | 'onClose' | 'milestoneId'> & {
-  view: MilestoneSheetView
-  milestoneId: string
-}
+type MilestoneFormProps = Omit<MilestoneSheetProps, 'open' | 'sheet' | 'onClose'> & { sheet: MilestoneSheetState }
 
-function MilestoneForm({ view, milestones, milestoneId, initial, dateRange, today, message, onCheckIn, onDelete, onSave }: MilestoneFormProps) {
+function MilestoneForm({ sheet, dateRange, today, onCheckIn, onDelete, onSave }: MilestoneFormProps) {
+  const { view, milestones, milestoneId, initial, checkInTarget, message } = sheet
   const [draft, setDraft] = useState(initial)
   const [place, setPlace] = useState(() => orderPlace(milestones, milestoneId).index)
   const [saving, setSaving] = useState(false)
@@ -75,7 +67,7 @@ function MilestoneForm({ view, milestones, milestoneId, initial, dateRange, toda
 
   if (view.readOnly) {
     return (
-      <button type="button" className="sheet-delete" onClick={onDelete}>
+      <button type="button" className="sheet-delete" onClick={() => onDelete(milestoneId)}>
         Delete milestone
       </button>
     )
@@ -92,8 +84,8 @@ function MilestoneForm({ view, milestones, milestoneId, initial, dateRange, toda
       }}
     >
       {view.notYetLine && <p className="edit-form-note">{view.notYetLine}</p>}
-      {view.checkIn && (
-        <button type="button" className="milestone-sheet-check-in" onClick={onCheckIn}>
+      {checkInTarget && (
+        <button type="button" className="milestone-sheet-check-in" onClick={() => onCheckIn(checkInTarget)}>
           Check in
         </button>
       )}
@@ -131,8 +123,8 @@ function MilestoneForm({ view, milestones, milestoneId, initial, dateRange, toda
         </p>
       )}
 
-      {onDelete && (
-        <button type="button" className="sheet-delete" onClick={onDelete}>
+      {!sheet.isNew && (
+        <button type="button" className="sheet-delete" onClick={() => onDelete(milestoneId)}>
           Delete milestone
         </button>
       )}

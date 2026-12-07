@@ -227,25 +227,14 @@ export function GoalDetail({ goalId, from, today, onBack, onOpenAspiration, onNo
       />
       <MilestoneSheet
         open={sheet === 'milestone'}
-        {...goal.milestoneSheet}
-        milestones={goal.milestoneSheet?.milestones ?? []}
-        initial={goal.milestoneSheet?.initial ?? { measurableLine: '', targetDate: '' }}
+        sheet={goal.milestoneSheet}
         dateRange={page?.kind === 'current' ? page.dateRange : undefined}
         today={today}
-        onCheckIn={() => {
-          const opened = goal.milestoneSheet
-          const milestone = opened && opened.milestones.find((row) => row.id === opened.milestoneId)
-          if (milestone) openCheckIn({ milestoneId: milestone.id, measurableLine: milestone.measurableLine })
+        onCheckIn={openCheckIn}
+        onDelete={(milestoneId) => {
+          closeSheet()
+          goal.deletingMilestone.ask(milestoneId)
         }}
-        onDelete={
-          goal.milestoneSheet?.isNew
-            ? undefined
-            : () => {
-                const milestoneId = goal.milestoneSheet?.milestoneId
-                closeSheet()
-                if (milestoneId) goal.deletingMilestone.ask(milestoneId)
-              }
-        }
         onSave={async (draft, place) => {
           if (await goal.saveMilestone(draft, place)) closeSheet()
         }}

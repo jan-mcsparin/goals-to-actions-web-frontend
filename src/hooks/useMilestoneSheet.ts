@@ -21,6 +21,8 @@ export type MilestoneSheetState = {
   milestoneId: string
   isNew: boolean
   initial: MilestoneDraft
+  // What Check in opens, on Next only.
+  checkInTarget?: { milestoneId: string; measurableLine: string }
   message?: string
 }
 
@@ -74,12 +76,14 @@ export function useMilestoneSheet({ goalId, detail, saveThenReload, reload }: Us
 function sheetState(detail: GoalDetail, milestoneId: string, isNew: boolean, message: string | undefined): MilestoneSheetState | undefined {
   const milestone = detail.milestones.find((row) => row.id === milestoneId)
   if (!isNew && !milestone) return undefined
+  const view = milestoneSheet(detail, isNew ? undefined : milestoneId)
   return {
-    view: milestoneSheet(detail, isNew ? undefined : milestoneId),
+    view,
     milestones: detail.milestones,
     milestoneId,
     isNew,
     initial: isNew || !milestone ? NEW_DRAFT : { measurableLine: milestone.measurableLine, targetDate: milestone.targetDate ?? '' },
+    ...(view.checkIn && milestone && { checkInTarget: { milestoneId, measurableLine: milestone.measurableLine } }),
     ...(message && { message }),
   }
 }
