@@ -16,6 +16,7 @@ export type Header = {
   goalId: string
   label: string
   measurableLine: string
+  type: GoalType
   kindLine: string // "Building", or "Building · Paused"
   aspiration?: { aspirationId: string; name: string }
 }
@@ -56,7 +57,6 @@ export type GoalEndRow = {
   status: 'hit' | 'upcoming'
   statusLine?: 'Reached'
   next: boolean
-  checkable: boolean
 }
 
 export type TimelineRow = StartRow | MilestoneRow | GoalEndRow
@@ -501,6 +501,7 @@ function header({ goal, aspiration }: GoalDetail): Header {
     goalId: goal.id,
     label: goal.label,
     measurableLine: goal.measurableLine,
+    type: goal.type,
     kindLine: goal.status === 'paused' ? `${TYPE_LABELS[goal.type]} · Paused` : TYPE_LABELS[goal.type],
     ...(aspiration && { aspiration: { aspirationId: aspiration.id, name: aspiration.name } }),
   }
@@ -551,7 +552,6 @@ function timeline(detail: GoalDetail): Timeline {
     status: goal.status === 'reached' ? 'hit' : 'upcoming',
     ...(goal.status === 'reached' && { statusLine: 'Reached' as const }),
     next: goalIsNext,
-    checkable: goalIsNext,
   }
 
   return {

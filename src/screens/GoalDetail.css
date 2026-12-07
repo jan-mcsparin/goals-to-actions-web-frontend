@@ -11,6 +11,12 @@
   gap: 1rem;
 }
 
+.goal-kind-edit {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
 .goal-kind {
   color: var(--muted);
   font-size: 0.875rem;

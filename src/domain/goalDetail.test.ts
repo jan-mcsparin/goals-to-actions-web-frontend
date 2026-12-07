@@ -138,6 +138,7 @@ describe('goalPage header', () => {
       goalId: 'strong',
       label: 'Be strong',
       measurableLine: 'Bench 175, squat 350, deadlift 400',
+      type: 'building',
       kindLine: 'Building',
       aspiration: { aspirationId: 'fit', name: 'Be fit' },
     })
@@ -196,7 +197,6 @@ describe('goalPage timeline', () => {
       detail: 'Goal',
       status: 'upcoming',
       next: false,
-      checkable: false,
     })
   })
 
@@ -238,7 +238,7 @@ describe('goalPage timeline', () => {
     const allHit = current(detail({ milestones: [milestone('m1', 'hit')] }))
     const none = current(detail({ milestones: [] }))
 
-    expect(allHit.timeline!.rows.at(-1)).toMatchObject({ kind: 'goal', next: true, checkable: true })
+    expect(allHit.timeline!.rows.at(-1)).toMatchObject({ kind: 'goal', next: true })
     expect(none.timeline!.rows.map((row) => row.kind)).toEqual(['start', 'goal'])
     expect(none.timeline!.count).toBe('0 of 1 hit')
   })
@@ -255,7 +255,7 @@ describe('goalPage timeline', () => {
     expect(milestoneRows(current(detail({ goal: goal({ status: 'paused' }) })))[1].checkable).toBe(true)
     for (const status of ['reached', 'ended'] as const) {
       const page = goalPage(detail({ goal: goal({ status, endedOn: '2026-11-10' }) }), TODAY)
-      expect(page.timeline!.rows.some((row) => row.kind !== 'start' && row.checkable)).toBe(false)
+      expect(page.timeline!.rows.some((row) => row.kind === 'milestone' && row.checkable)).toBe(false)
       expect(page.timeline!.rows.some((row) => row.kind !== 'start' && row.next)).toBe(false)
     }
   })

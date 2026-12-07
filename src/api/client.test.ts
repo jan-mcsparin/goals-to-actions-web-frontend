@@ -1279,6 +1279,16 @@ describe('updateGoal', () => {
     expect((await getGoal('goal-strong')).goal.deadline).toBeNull()
   })
 
+  it('keeps a goal under its retired aspiration, but won’t move one there, as the API does', async () => {
+    const spanish = { label: 'Spanish A2', measurableLine: 'Pass the A2 exam', baseline: null, deadline: null }
+    await expect(updateGoal('goal-spanish-a2', { ...spanish, aspirationId: 'asp-spanish' })).resolves.toMatchObject({
+      aspirationId: 'asp-spanish',
+    })
+    await expect(updateGoal('goal-look-good', { ...LOOK_GOOD, aspirationId: 'asp-spanish', deadline: null })).rejects.toThrow(
+      RefusedError,
+    )
+  })
+
   it('says when there’s no such goal', async () => {
     await expect(updateGoal('no-such-goal', { ...LOOK_GOOD, deadline: null })).rejects.toThrow(NotFoundError)
   })

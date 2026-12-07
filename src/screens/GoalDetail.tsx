@@ -9,6 +9,7 @@ import { AddStepSheet } from '../components/AddStepSheet.tsx'
 import { BackLink } from '../components/BackLink.tsx'
 import { CheckInSheet } from '../components/CheckInSheet.tsx'
 import { DeleteSheet } from '../components/DeleteSheet.tsx'
+import { EditGoalSheet } from '../components/EditGoalSheet.tsx'
 import { EndGoalSheet } from '../components/EndGoalSheet.tsx'
 import { MilestoneSheet } from '../components/MilestoneSheet.tsx'
 import { PushBackSheet } from '../components/PushBackSheet.tsx'
@@ -53,7 +54,7 @@ type GoalDetailProps = {
 }
 
 // One sheet at a time, and only from a tap.
-type OpenSheet = 'target' | 'milestone' | 'milestoneActions' | 'checkIn' | 'move' | 'adjust' | 'end' | 'step' | 'addStep' | 'pushBack'
+type OpenSheet = 'target' | 'milestone' | 'milestoneActions' | 'checkIn' | 'move' | 'adjust' | 'end' | 'step' | 'addStep' | 'pushBack' | 'edit'
 
 // What a check-in is for: a milestone, or the goal itself (no milestoneId).
 type CheckInTarget = { milestoneId?: string; measurableLine: string }
@@ -95,6 +96,11 @@ export function GoalDetail({ goalId, from, today, onBack, onOpenAspiration, onNo
     }
   }
 
+  function openEdit() {
+    goal.loadEditChoices()
+    setSheet('edit')
+  }
+
   function openMilestone(row: MilestoneRow) {
     setOpenedMilestone(row)
     setSheet('milestoneActions')
@@ -123,7 +129,14 @@ export function GoalDetail({ goalId, from, today, onBack, onOpenAspiration, onNo
       <header className="screen-top">
         <div className="goal-top-row">
           <BackLink to={backTo} onBack={onBack} />
-          {page && <span className="goal-kind">{page.header.kindLine}</span>}
+          {page && (
+            <span className="goal-kind-edit">
+              <span className="goal-kind">{page.header.kindLine}</span>
+              <button type="button" className="goal-action" onClick={openEdit}>
+                Edit
+              </button>
+            </span>
+          )}
         </div>
         {page && (
           <>
@@ -161,7 +174,7 @@ export function GoalDetail({ goalId, from, today, onBack, onOpenAspiration, onNo
               onExpand={expand}
               onCollapse={collapse}
               onAdd={() => setSheet('milestone')}
-              onCheckIn={openCheckIn}
+              onEdit={openEdit}
               onOpenMilestone={openMilestone}
             />
           )}
@@ -291,6 +304,21 @@ export function GoalDetail({ goalId, from, today, onBack, onOpenAspiration, onNo
         }}
         onClose={closeSheet}
       />
+      {page && (
+        <EditGoalSheet
+          open={sheet === 'edit'}
+          type={page.header.type}
+          initial={goal.editDraft}
+          aspirations={goal.editChoices}
+          aspirationsMessage={goal.editChoicesMessage}
+          deadlineMin={goal.editDeadlineMin ?? ''}
+          onSave={(draft) => {
+            closeSheet()
+            void goal.edit(draft)
+          }}
+          onClose={closeSheet}
+        />
+      )}
       <PushBackSheet
         open={sheet === 'pushBack'}
         today={today}
@@ -457,11 +485,11 @@ type TimelineSectionProps = {
   onExpand: () => void
   onCollapse: () => void
   onAdd: () => void
-  onCheckIn: (target: CheckInTarget) => void
+  onEdit: () => void
   onOpenMilestone: (row: MilestoneRow) => void
 }
 
-function TimelineSection({ full, canAdd, timeline, onExpand, onCollapse, onAdd, onCheckIn, onOpenMilestone }: TimelineSectionProps) {
+function TimelineSection({ full, canAdd, timeline, onExpand, onCollapse, onAdd, onEdit, onOpenMilestone }: TimelineSectionProps) {
   return (
     <section className="goal-section" aria-labelledby="goal-timeline">
       <div className="goal-section-head">
@@ -474,7 +502,7 @@ function TimelineSection({ full, canAdd, timeline, onExpand, onCollapse, onAdd, 
             key={shownRowKey(row)}
             row={row}
             onExpand={onExpand}
-            onCheckIn={onCheckIn}
+            onEdit={onEdit}
             onOpenMilestone={onOpenMilestone}
           />
         ))}
@@ -500,11 +528,12 @@ function TimelineSection({ full, canAdd, timeline, onExpand, onCollapse, onAdd, 
 type TimelineItemProps = {
   row: ShownRow
   onExpand: () => void
-  onCheckIn: (target: CheckInTarget) => void
+  onEdit: () => void
   onOpenMilestone: (row: MilestoneRow) => void
 }
 
-function TimelineItem({ row, onExpand, onCheckIn, onOpenMilestone }: TimelineItemProps) {
+// The Start and Goal rows open Edit goal; a milestone row opens its own sheet (spec 114).
+function TimelineItem({ row, onExpand, onEdit, onOpenMilestone }: TimelineItemProps) {
   if (row.kind === 'fold') {
     return (
       <li className="timeline-row is-fold">
@@ -517,11 +546,13 @@ function TimelineItem({ row, onExpand, onCheckIn, onOpenMilestone }: TimelineIte
   if (row.kind === 'start') {
     return (
       <li className="timeline-row is-start">
-        <span className="timeline-top">
-          <span className="timeline-title">Start</span>
-          <span className="timeline-when">{row.when}</span>
-        </span>
-        {row.baseline && <span className="timeline-detail">{row.baseline}</span>}
+        <button type="button" className="timeline-check-in" onClick={onEdit}>
+          <span className="timeline-top">
+            <span className="timeline-title">Start</span>
+            <span className="timeline-when">{row.when}</span>
+          </span>
+          {row.baseline && <span className="timeline-detail">{row.baseline}</span>}
+        </button>
       </li>
     )
   }
@@ -550,12 +581,9 @@ function TimelineItem({ row, onExpand, onCheckIn, onOpenMilestone }: TimelineIte
       </li>
     )
   }
-  if (!row.checkable) return <li className={classes}>{content}</li>
-
-  // The goal's own row, once it can be checked in, opens the check-in sheet.
   return (
     <li className={classes}>
-      <button type="button" className="timeline-check-in" onClick={() => onCheckIn({ measurableLine: row.measurableLine })}>
+      <button type="button" className="timeline-check-in" onClick={onEdit}>
         {content}
       </button>
     </li>

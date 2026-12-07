@@ -3,7 +3,7 @@
 - [x] 1. Edit rules (`domain/goalEdit.ts`)
 - [x] 2. Header (link once, Latest alone)
 - [x] 3. The sheet (`EditGoalSheet`)
-- [ ] 4. The page (`useGoal.edit`, Edit, Start and Goal rows)
+- [x] 4. The page (`useGoal.edit`, Edit, Start and Goal rows)
 - [ ] Checkpoint: tests, lint, build by a Sonnet agent
 - [ ] 5. Docs (parent repo; spec deleted)
 - [ ] Review (fixes before the check)

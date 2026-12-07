@@ -57,6 +57,7 @@ import type { GoalOrigin } from './useNavigation.ts'
 import { useDelete, type UseDelete } from './useDelete.ts'
 import { useLoaded } from './useLoaded.ts'
 import { useQueue } from './useQueue.ts'
+import { useGoalEdit, type UseGoalEdit } from './useGoalEdit.ts'
 import { useSteps, type UseSteps } from './useSteps.ts'
 import { SAVE_FAILED, useSavesOnTheirWay } from './useSavesOnTheirWay.ts'
 
@@ -113,7 +114,9 @@ export type UseGoal = {
   // null clears the rating.
   rateUrge: (day: string, level: UrgeLevel | null) => void
   // A one-off goal's steps (useSteps): the queued ones are read again once the queue has sent them.
-} & UseSteps
+} & UseSteps &
+  // Edit goal (spec 114): sent whole, then the goal is read again.
+  UseGoalEdit
 
 export function useGoal(goalId: string, from: GoalOrigin, today: string): UseGoal {
   const { data: loaded, setData: setDetail, message, setMessage, notFound, reload, forget } = useLoaded(
@@ -285,6 +288,7 @@ export function useGoal(goalId: string, from: GoalOrigin, today: string): UseGoa
     return resumeGoal(goalId)
   }
 
+  const editing = useGoalEdit({ goalId, detail, saveThenReload })
   const steps = useSteps({ goalId, detail, saved: loaded, today, reload, setDetail, setMessage })
   const page = detail && goalPage(detail, today)
   return {
@@ -315,6 +319,7 @@ export function useGoal(goalId: string, from: GoalOrigin, today: string): UseGoa
     clearQuitDay,
     rateUrge,
     ...steps,
+    ...editing,
   }
 }
 
