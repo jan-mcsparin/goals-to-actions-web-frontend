@@ -2,6 +2,7 @@ import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { SessionEndedSheet } from './SessionEndedSheet.tsx'
+import { unlabelledControls } from '../test/labels.ts'
 
 function sheet() {
   return screen.getByRole('dialog', { name: 'Sign in to keep saving' })
@@ -51,6 +52,7 @@ describe('SessionEndedSheet', () => {
     const onCode = vi.fn()
     const user = userEvent.setup()
     render(<SessionEndedSheet open waiting={1} onSignIn={() => {}} onNotNow={() => {}} onCode={onCode} />)
+    expect(unlabelledControls(document.body)).toEqual([]) // #122
 
     expect(within(sheet()).queryByRole('button', { name: 'Sign in with Face ID' })).toBeNull()
     const signIn = within(sheet()).getByRole('button', { name: 'Sign in' })

@@ -22,6 +22,7 @@ import {
 import { resetStore, store } from '../api/mockStore.ts'
 import { Day } from './Day.tsx'
 import { planNextWeekOnSundayEvening } from '../test/weeks.ts'
+import { unlabelledControls } from '../test/labels.ts'
 
 vi.mock('../api/client.ts', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../api/client.ts')>()
@@ -113,6 +114,7 @@ describe('Day, a value logged on a done task (#32)', () => {
     await user.click(await screen.findByRole('checkbox', { name: 'Lift: bench day' }))
     await user.click(screen.getByRole('button', { name: 'Add miles to Lift: bench day' }))
     await user.type(screen.getByRole('textbox', { name: 'Miles' }), '5')
+    expect(unlabelledControls(document.body)).toEqual([]) // #122
     await user.click(screen.getByRole('button', { name: 'Save' }))
 
     await user.click(screen.getByRole('button', { name: 'Change 5 miles for Lift: bench day' }))
