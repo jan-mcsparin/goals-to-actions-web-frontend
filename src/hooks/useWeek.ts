@@ -174,7 +174,7 @@ export function useWeek(today: string, shown: string | undefined, onShowWeek: (w
 
   return {
     title: weekTitle(monday, thisWeek),
-    range: weekRange(monday),
+    range: weekRange(monday, firstDayOf(plan)),
     week: plan && viewOf(plan, today, thisWeek),
     message: source.message,
     clearMessage: () => source.setMessage(undefined),
@@ -221,4 +221,10 @@ function viewOf(plan: Week, today: string, thisWeek: string): WeekView {
     days: daySummaries(plan, today),
     bank: plan.tasks.filter(isInBank),
   }
+}
+
+// Monday, or the first of its leftover days after a mid-week wrap-up (spec 118).
+function firstDayOf(plan: Week | undefined): string | undefined {
+  const first = plan?.days[0]?.day
+  return first !== undefined && first < plan!.week ? first : undefined
 }

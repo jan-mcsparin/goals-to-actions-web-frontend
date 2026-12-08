@@ -545,6 +545,32 @@ describe('Week, planning next week (spec 118)', () => {
   })
 })
 
+describe('Week after a Thursday wrap-up (spec 118)', () => {
+  it('lists every day from the wrap-up day, leftover ones dated, with its range', async () => {
+    vi.setSystemTime(new Date(2026, 10, 12, 9, 0))
+    await planNextWeek('2026-11-16')
+    await wrapUpWeek('2026-11-09')
+
+    render(<Stepping today="2026-11-12" />)
+
+    expect(await screen.findByText('Nov 12–22')).toBeDefined()
+    expect(dayButtons().map((day) => day.querySelector('.week-day-name')?.textContent)).toEqual([
+      'Thu 12',
+      'Fri 13',
+      'Sat 14',
+      'Sun 15',
+      'Mon',
+      'Tue',
+      'Wed',
+      'Thu',
+      'Fri',
+      'Sat',
+      'Sun',
+    ])
+    expect(screen.getByRole('heading', { level: 1, name: 'This week' })).toBeDefined()
+  })
+})
+
 describe('Week, next week', () => {
   it("shows next week's days and bank once it's open, and opens its days", async () => {
     await sundayEvening()
@@ -620,7 +646,8 @@ describe('Week, wrapping up', () => {
     await userEvent.click(within(sheet).getByRole('button', { name: 'Wrap up this week' }))
 
     expect(wrapUpWeek).toHaveBeenCalledWith('2026-11-09')
-    await waitFor(() => expect(screen.getByText('Nov 16–22')).toBeDefined())
+    // Wrapped up on Wednesday: the new week starts that day (spec 118).
+    await waitFor(() => expect(screen.getByText('Nov 11–22')).toBeDefined())
     expect(screen.getByRole('heading', { level: 1, name: 'This week' })).toBeDefined()
     expect(screen.queryByRole('button', { name: 'Wrap up this week' })).toBeNull()
   })

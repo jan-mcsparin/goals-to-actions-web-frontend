@@ -408,3 +408,39 @@ describe('planning next week (spec 118)', () => {
     expect(dayNote(aWeekRead({ week: MONDAY }), MONDAY)).toBeUndefined()
   })
 })
+
+describe('a week with leftover days after a Thursday wrap-up (spec 118)', () => {
+  const NEW_WEEK = '2026-11-16'
+  const THURSDAY = '2026-11-12'
+  const dates = ['2026-11-12', '2026-11-13', '2026-11-14', '2026-11-15', '2026-11-16', '2026-11-17', '2026-11-18', '2026-11-19', '2026-11-20', '2026-11-21', '2026-11-22']
+  const plan = aWeekRead({
+    week: NEW_WEEK,
+    days: dates.map((day) => ({ day, cap: 4, full: false, counts: null })),
+    tasks: [aTask('call', { week: NEW_WEEK, plannedDay: '2026-11-14', placedByHand: true })],
+  })
+
+  it('lists every day from the wrap-up day, a leftover day with its date', () => {
+    const days = daySummaries(plan, '2026-11-13')
+
+    expect(days.map((day) => day.weekday)).toEqual(['Thu 12', 'Fri 13', 'Sat 14', 'Sun 15', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'])
+    expect(days[0]).toMatchObject({ isPast: true })
+    expect(days[2].summary).toBe('call')
+  })
+
+  it('counts days left from today to Sunday', () => {
+    expect(weekProgress({ ...plan, goals: [strong] }, THURSDAY)[0].pacing).toMatch(/^11 days left/)
+  })
+
+  it('offers today and the days after it, leftover ones dated', () => {
+    expect(pickableDays(NEW_WEEK, '2026-11-14', THURSDAY).slice(0, 3)).toEqual([
+      { date: '2026-11-14', label: 'Today' },
+      { date: '2026-11-15', label: 'Sunday, Nov 15' },
+      { date: '2026-11-16', label: 'Monday' },
+    ])
+  })
+
+  it('gives its range from the wrap-up day', () => {
+    expect(weekRange(NEW_WEEK, THURSDAY)).toBe('Nov 12–22')
+    expect(weekRange('2026-11-30', '2026-11-26')).toBe('Nov 26–Dec 6')
+  })
+})

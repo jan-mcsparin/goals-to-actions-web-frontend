@@ -68,7 +68,7 @@ export function daysLeftLabel(count: number): string {
 
 // Done and the target are the API's; this only words the pacing from the tasks still ahead.
 export function weekProgress(plan: Week, today: string): ProgressRow[] {
-  const left = daysLeft(plan.week, today)
+  const left = datesOf(plan).filter((day) => day >= today).length
   return byPriority(plan.goals).map((goal) => {
     const goalTasks = plan.tasks.filter((task) => task.goalId === goal.id)
     const plannedAhead = goalTasks.filter((task) => isPlannedOnOrAfter(task, today)).length
@@ -93,12 +93,12 @@ function byPriority(goals: WeekGoal[]): WeekGoal[] {
 }
 
 export function daySummaries(plan: Week, today: string): DaySummary[] {
-  return daysOf(plan.week).map((date) => {
+  return datesOf(plan).map((date) => {
     const tasks = inDayOrder(plan.tasks.filter((task) => wasOnDay(task, date)))
     const mark = plan.days.find((day) => day.day === date)
     return {
       date,
-      weekday: weekdayOf(date),
+      weekday: weekdayOf(date, plan.week),
       summary: tasks.length ? tasks.map(summaryTitle).join(' · ') : 'Free day',
       allDone: tasks.length > 0 && tasks.every(isDone),
       full: mark?.full ?? false,
@@ -112,7 +112,7 @@ export function daySummaries(plan: Week, today: string): DaySummary[] {
 // A week that hasn't opened: each day's tasks, then what's known of it (product rule 12).
 // Never full or done: most of its work isn't placed yet.
 export function knownDaySummaries(plan: Week, today: string): DaySummary[] {
-  return daysOf(plan.week).map((date) => {
+  return datesOf(plan).map((date) => {
     const known = [
       ...inDayOrder(plan.tasks.filter((task) => isOnDay(task, date))).map(summaryTitle),
       ...plan.occurrences.filter((item) => item.day === date).map((item) => item.title),
@@ -121,7 +121,7 @@ export function knownDaySummaries(plan: Week, today: string): DaySummary[] {
     ]
     return {
       date,
-      weekday: weekdayOf(date),
+      weekday: weekdayOf(date, plan.week),
       summary: known.length ? known.join(' · ') : 'Nothing set yet',
       allDone: false,
       full: false,
@@ -236,34 +236,55 @@ function total({ goalSessions, upkeep, added }: DayCounts): number {
 }
 
 // "Nov 9–15", or "Nov 30–Dec 6" when the week crosses into a new month.
-export function weekRange(weekOf: string): string {
-  const monday = fromLocalDay(weekOf)
-  const sunday = addDays(monday, 6)
-  const start = monday.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
-  const sameMonth = monday.getMonth() === sunday.getMonth()
+// From Monday, or from the first of its leftover days after a mid-week wrap-up (spec 118).
+export function weekRange(weekOf: string, firstDay = weekOf): string {
+  const first = fromLocalDay(firstDay)
+  const sunday = addDays(fromLocalDay(weekOf), 6)
+  const start = first.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
+  const sameMonth = first.getMonth() === sunday.getMonth()
   const end = sameMonth
     ? String(sunday.getDate())
     : sunday.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
   return `${start}–${end}`
 }
 
-// Today, then the rest of the week. Past days aren't offered.
-export function pickableDays(weekOf: string, today: string): PickableDay[] {
-  return daysOf(weekOf)
+// Today, then the rest of the week, leftover days included. Past days aren't offered. A leftover
+// day is dated, as its weekday comes round again.
+export function pickableDays(weekOf: string, today: string, firstDay = weekOf): PickableDay[] {
+  return daysFrom(firstDay, weekOf)
     .filter((date) => date >= today)
     .map((date) => ({
       date,
-      label: date === today ? 'Today' : fromLocalDay(date).toLocaleDateString('en-US', { weekday: 'long' }),
+      label:
+        date === today
+          ? 'Today'
+          : fromLocalDay(date).toLocaleDateString('en-US', date < weekOf ? { weekday: 'long', month: 'short', day: 'numeric' } : { weekday: 'long' }),
     }))
 }
 
-function daysOf(weekOf: string): string[] {
-  const monday = fromLocalDay(weekOf)
-  return Array.from({ length: 7 }, (_, offset) => toLocalDay(addDays(monday, offset)))
+// Monday to Sunday, or from the first of its leftover days after a mid-week wrap-up (spec 118).
+function datesOf(plan: Pick<Week, 'week' | 'days'>): string[] {
+  const first = plan.days[0]?.day
+  return daysFrom(first !== undefined && first < plan.week ? first : plan.week, plan.week)
 }
 
-function weekdayOf(date: string): string {
-  return fromLocalDay(date).toLocaleDateString('en-US', { weekday: 'short' })
+function daysOf(weekOf: string): string[] {
+  return daysFrom(weekOf, weekOf)
+}
+
+// From the first day through the week's Sunday.
+function daysFrom(firstDay: string, weekOf: string): string[] {
+  const sunday = toLocalDay(addDays(fromLocalDay(weekOf), 6))
+  const days: string[] = []
+  for (let day = fromLocalDay(firstDay); toLocalDay(day) <= sunday; day = addDays(day, 1)) days.push(toLocalDay(day))
+  return days
+}
+
+// "Mon"; a leftover day before the week's Monday is dated, as its weekday comes round again.
+function weekdayOf(date: string, weekOf: string): string {
+  const day = fromLocalDay(date)
+  const weekday = day.toLocaleDateString('en-US', { weekday: 'short' })
+  return date < weekOf ? `${weekday} ${day.getDate()}` : weekday
 }
 
 // On the day, or there when its week ended (a past week's rolled-over and lapsed rows).

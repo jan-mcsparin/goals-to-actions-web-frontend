@@ -291,7 +291,7 @@ export function useDay(date: string, today: string, { signedOut = false }: { sig
     const taskWeek = weekOf(task)
     return {
       task,
-      days: taskWeek === null ? [] : pickableDays(taskWeek, today),
+      days: taskWeek === null ? [] : pickableDays(taskWeek, today, taskWeek === week?.week ? week.days[0]?.day : undefined),
       keep: () => answer(task, { answer: 'keep' }),
       drop: () => answer(task, { answer: 'drop' }),
       reschedule: (day) => taskWeek !== null && answer(task, { answer: 'schedule', week: taskWeek, day }),
