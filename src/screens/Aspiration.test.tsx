@@ -7,6 +7,7 @@ import { planStore } from '../storage/planStore.ts'
 import { Aspiration } from './Aspiration.tsx'
 import { Aspirations } from './Aspirations.tsx'
 import { Upkeep } from './Upkeep.tsx'
+import { unlabelledControls } from '../test/labels.ts'
 
 vi.mock('../api/client.ts', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../api/client.ts')>()
@@ -197,6 +198,7 @@ describe('Aspiration, active', () => {
 
     await user.click(await screen.findByRole('button', { name: 'Edit name and why' }))
     const sheet = screen.getByRole('dialog', { name: 'Edit name and why' })
+    expect(unlabelledControls(sheet)).toEqual([]) // #122
     const name = within(sheet).getByRole('textbox', { name: 'Name' })
     const why = within(sheet).getByRole('textbox', { name: 'Why' })
     expect(name).toHaveProperty('value', 'Be fit')
@@ -295,6 +297,7 @@ describe('Aspiration, active', () => {
     await user.click(await screen.findByRole('button', { name: 'Retire' }))
 
     const sheet = screen.getByRole('dialog', { name: 'Retire Be fit?' })
+    expect(unlabelledControls(sheet)).toEqual([]) // #122
     expect(within(sheet).getByText('Since October: 1 goal reached, 3 goals active, 2 recurring items.')).toBeDefined()
     const choices = within(sheet).getByRole('group', { name: 'What should happen to its goals and recurring items?' })
     expect(within(choices).getByRole('radio', { name: /^Pause them/ })).toHaveProperty('checked', true)

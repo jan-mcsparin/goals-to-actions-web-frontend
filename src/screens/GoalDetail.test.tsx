@@ -8,6 +8,7 @@ import { deadlineMin } from '../domain/goalEdit.ts'
 import { planStore } from '../storage/planStore.ts'
 import type { GoalOrigin } from '../hooks/useNavigation.ts'
 import { GoalDetail } from './GoalDetail.tsx'
+import { unlabelledControls } from '../test/labels.ts'
 
 vi.mock('../api/client.ts', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../api/client.ts')>()
@@ -536,6 +537,7 @@ describe('GoalDetail, the not-yet card', () => {
 
     await user.click(within(await notYetCard()).getByRole('button', { name: 'Move the date' }))
     const sheet = screen.getByRole('dialog', { name: 'Move the date' })
+    expect(unlabelledControls(sheet)).toEqual([]) // #122
     const date = within(sheet).getByLabelText('New date')
     expect(date).toHaveProperty('value', '2026-11-06')
     fireEvent.change(date, { target: { value: '2026-11-27' } })
@@ -553,6 +555,7 @@ describe('GoalDetail, the not-yet card', () => {
 
     await user.click(within(await notYetCard()).getByRole('button', { name: 'Adjust the milestone' }))
     const sheet = screen.getByRole('dialog', { name: 'Adjust the milestone' })
+    expect(unlabelledControls(sheet)).toEqual([]) // #122
     const line = within(sheet).getByRole('textbox', { name: 'Measurable line' })
     await user.clear(line)
     await user.type(line, 'Bench 153, squat 300, deadlift 345')
@@ -606,6 +609,7 @@ describe('GoalDetail, checking in', () => {
 
     await user.click(within(await screen.findByRole('region', { name: 'Next check-in' })).getByRole('button', { name: 'Check in' }))
     const sheet = screen.getByRole('dialog', { name: 'Run 10k in under 55 minutes' })
+    expect(unlabelledControls(sheet)).toEqual([]) // #122
     await user.type(within(sheet).getByRole('textbox', { name: 'Result (optional)' }), '10k in 57 minutes')
     await user.click(within(sheet).getByRole('button', { name: 'Not yet' }))
 
@@ -993,6 +997,7 @@ describe('GoalDetail, a slipped deadline (spec 036)', () => {
 
     await user.click(within(slipped).getByRole('button', { name: 'Push it back' }))
     const sheet = screen.getByRole('dialog', { name: 'Push it back' })
+    expect(unlabelledControls(sheet)).toEqual([]) // #122
     const day = within(sheet).getByLabelText('New deadline')
     expect(day).toHaveProperty('value', '')
     expect(day).toHaveProperty('min', TODAY)

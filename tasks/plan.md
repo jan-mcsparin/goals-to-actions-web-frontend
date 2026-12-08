@@ -1,42 +1,50 @@
-# Plan: round 1 small fixes from the design review (#120)
+# Implementation plan: tie every control to its visible label (#122)
 
-The spec is the issue's acceptance criteria (specs README: "small enough that their acceptance criteria are the spec"), from table F of the [brief](../../docs/briefs/design-review-round-1.md). No API change is needed: everything below uses routes and fields the API already has.
+## Overview
 
-## What's already there
+Design review round 1, table F, L9. The three gaps the review named are already closed by later work:
 
-- **H7:** Pause is `useGoal.pause` → `POST /goals/{id}/pause`, which sets the goal's unfinished tasks aside in every open week; Resume brings them back, placing sessions again from today on (`api/app/goals/rules.py` `change_status`). The goal page has the current week from `useCurrentWeek` (`current?.tasks`). No toast in the app has an action: `ScreenMessage` is a button that only dismisses.
-- **M5:** `CheckInSheet` closes on Not yet; the page then shows `NotYetSection` (progress, Keep the date · Move the date · Adjust the milestone), and Move/Adjust open `ReopenSheet`.
-- **M6:** `QuitDayRow` shows the urge choices once a day is answered, in a group with `aria-label="Urge"` and no visible label. Today, the goal page and `QuitDaySheet` all use it.
-- **M9:** `Upkeep.tsx` lists recurring items (tap opens their edit sheet) and to-do tasks as plain text. Aspiration's **+ Add recurring** opens Add on the Recurring tab. The task sheet machinery on the goal page (`useSteps`, `taskSheet.ts`) is the model for opening tasks off Today and Week.
-- **L3:** `weekdayAndDate` (add.ts) and `dayLabel` (goalDetail.ts) already add the year; about 12 other formatters in `domain/` don't (upkeep, comingUp, aspirations, steps, quitting, week, goalDetail).
-- **L5:** `notYetCard` lowercases the baseline and result (`lowerFirst`).
-- **L6:** day-naming messages: "Set for …" (add.ts), "Moved to …" and "Swapped: … is on …" (taskSheet.ts), shown by Day, Week, the goal page and App (Add).
-- **L7:** done in #118 (`wrapUpLines`, tested in `week.test.ts`). Left: the Sunday-evening browser check.
+| Criterion | Where | Closed by |
+|---|---|---|
+| "What's this for?" named by its label | `GoalForm` (ChoiceChips legend), `EditGoalSheet` (`<label for>`) | 20562ea, dcf7139 (2026-12-07) |
+| "Under an aspiration" named by its label | `RecurringForm` (`<label for>`) | already so; tests find it by name |
+| "Goal" named by its label | `TaskForm` (ChoiceChips legend), `GoalForm`, `EditGoalSheet` | already so |
+| The aspiration Name field has a real label | `AspirationForm` "Name", `GoalForm` "Aspiration name" | fb10151, 20562ea |
+| The urge group has a visible label | `QuitDayRow` "Urge (optional)" | #120 (M6) |
 
-## Dependency graph
+Tests already find each of these by its name. What's left is the issue's title, *every* control, and its last criterion, a check run. So this work adds a guard that fails when a form control has no visible label, applies it to every component with inputs, selects or textareas (19 of them), fixes what it finds, and runs the accessibility-tree check.
 
-```
-L5 quote (T1)          L3 year on dates (T2)        M6 urge label (T3)
-toast with an action (T4)
- ├── L6 day toasts open the day (T5)
- └── H7 pause toast with Undo (T6)
-M5 Not yet follow-up in the sheet (T7)
-M9 + Add recurring (T8) → Keep life running tasks open the task sheet (T9)
-docs and the L7 check (T10) after all of it
-```
+## Architecture decisions
 
-## Decisions (agreed with Jan, 2026-12-08)
+- **No new dependency.** The guard is a small test helper over the DOM, not axe-core: each `input`, `select` and `textarea` (not `type=hidden`) must be named by text on screen, a `<label>` (`element.labels`, so each radio needs its own) or an `aria-labelledby` element with text. A placeholder or an `aria-label` alone doesn't count.
+- **Named exceptions, listed in the helper's call, not silenced globally.** Two controls are named by `aria-label` on purpose, because the sheet already shows what they are:
+  - `TaskSheet`'s name field: it is the sheet's title, written in place.
+  - `TimeField`'s "By or at" select: it sits inside "Time (optional)", and its visible text is the choice itself.
+- **Button groups are out of scope.** "Repeats", "Kind of goal" and "What to add" are groups of buttons; each button's visible text is its name. A group's `aria-label` isn't a control's label.
 
-1. **A toast with an action is tapped as a whole** (the re-plan brief's "Tap to undo." pattern): the text names what a tap does, "Paused. Its 3 sessions left this week. Tap to undo." and "Moved to Thu, Dec 10." (the day is the hint). A tap runs the action and the toast goes; it still goes on its own after 5 s. An action toast can't be dismissed without acting; it goes on its own. Toasts without an action keep dismiss-on-tap.
-2. **H7's count** is the goal's unfinished tasks in the stored current week (days and bank), counted before the pause is sent. Building goal: "sessions"; one-off: "steps"; one: "Its session"/"Its step"; none (or a quitting goal): just "Paused." Undo is Resume, which places sessions again from today on, so they may not land on the same days.
-3. **M5:** after Not yet the sheet stays open and turns into the follow-up: progress (L5 wording), then Keep the date · Move the date · Adjust the milestone. Move and Adjust go on to `ReopenSheet`; Keep saves and closes. The card on the page stays as it is, so closing the sheet without choosing loses nothing.
-4. **L3:** each date gets its year when it isn't in today's year, including across a week range ("Dec 28, 2026 – Jan 3, 2027" seen in 2026 reads "Dec 28 – Jan 3, 2027"). One shared formatter in `domain/`.
-5. **L6:** "Added to today." opens Today when tapped from elsewhere; on Today itself it just dismisses.
+## Task list
+
+### Phase 1: the guard and the forms
+- [ ] 1. `src/test/labels.ts`: `unlabelledControls(container, { except?: string[] })`, returning the controls without one, with its own tests (a labelled input passes; a placeholder-only input, an `aria-label`-only select and an unlabelled radio fail; an excepted name passes).
+- [ ] 2. The Add sheet's forms: `TaskForm`, `GoalForm` (including `TargetFields`, `ChoiceChips`, the new-aspiration name), `RecurringForm`, `AspirationForm`, `TimeField`. Call the guard from each component's existing test; fix what fails.
+- [ ] Checkpoint 1: tests, lint, tsc, build by a Sonnet agent.
+
+### Phase 2: the sheets and screens
+- [ ] 3. The sheets: `TaskSheet`, `EditGoalSheet`, `AspirationEditSheet`, `MilestoneSheet`, `CheckInSheet`, `ReopenSheet`, `PushBackSheet`, `RetireSheet`, `SessionEndedSheet`, `ValueSheet`; and the screens `Settings`, `SignIn`. Same: the guard in each test, fix what fails.
+- [ ] 4. Docs: a check in `../docs/checks/` (LABEL-01: on each sheet with a form, every control's name in the accessibility tree is the label you see), noted in the checks README; the brief's status line; the specs README.
+- [ ] Checkpoint 2: tests, lint, tsc, build, and the check run by a Sonnet agent at iPhone width on the real API (verification user): read the accessibility tree of the Add sheet's four tabs, the task sheet, Edit goal, Edit aspiration, the milestone and check-in sheets, and Settings. Every control has a name, and it is the visible label.
+
+## Acceptance (from the issue)
+- "What's this for?", "Under an aspiration" and "Goal" named by their visible labels. Done; held by tasks 2–3.
+- The aspiration Name field has a real label. Done; held by task 2.
+- The urge group has a visible label. Done in #120.
+- Checked in a check run via the accessibility tree. Checkpoint 2.
 
 ## Risks
-
 | Risk | Impact | Mitigation |
 |---|---|---|
-| T9 is the largest (a new hook like `useSteps` over the Upkeep record) | Med | Reuse `taskSheet.ts` offers and `useDelete`; replay queued changes over Upkeep's tasks as the goal page does |
-| Message type change in T4 touches several hooks | Med | Keep `message: string`; add a separate optional `messageAction` so existing callers don't change |
-| Stored week stale when pausing (H7) | Low | The count is a toast, not data; the page reads again after Resume or Pause |
+| A component's test doesn't render all its branches (fixed vs flexible, the new-aspiration field) | Low | Call the guard in the test that shows that branch. |
+| The guard finds more than a few gaps | Low | Each fix is a `<label for>` or `aria-labelledby`; if one needs a new visible label, it's copy to agree first. |
+
+## Open questions
+- None blocking. The two exceptions above stay with `aria-label` unless you'd rather they got visible labels.

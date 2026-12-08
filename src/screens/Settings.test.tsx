@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { getSettings, setIntensity, setPlanNextWeek } from '../api/client.ts'
 import { resetStore } from '../api/mockStore.ts'
 import { Settings } from './Settings.tsx'
+import { unlabelledControls } from '../test/labels.ts'
 
 vi.mock('../api/client.ts', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../api/client.ts')>()
@@ -73,6 +74,7 @@ describe('Settings, planning next week (spec 118)', () => {
     render(<Settings onBack={() => {}} onSignOut={() => {}} />)
 
     const choice = (await screen.findByRole('combobox', { name: "If I haven't planned next week, plan it" })) as HTMLSelectElement
+    expect(unlabelledControls(document.body)).toEqual([]) // #122
     expect(choice.value).toBe('whenWeekStarts')
     expect(within(choice).getAllByRole('option').map((option) => option.textContent)).toEqual([
       'When the week starts (Monday)',

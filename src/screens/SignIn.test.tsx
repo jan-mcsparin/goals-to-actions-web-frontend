@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import type { SignInStep, UseSession } from '../hooks/useSession.ts'
 import { SignIn } from './SignIn.tsx'
+import { unlabelledControls } from '../test/labels.ts'
 
 function session(step: SignInStep, overrides: Partial<UseSession> = {}): UseSession {
   return {
@@ -101,6 +102,7 @@ describe('SignIn', () => {
 
     it('holds Continue until a code is typed', async () => {
       render(<SignIn session={session('code')} />)
+      expect(unlabelledControls(document.body)).toEqual([]) // #122
 
       const continueButton = screen.getByRole('button', { name: 'Continue' })
       expect(continueButton.hasAttribute('disabled')).toBe(true)

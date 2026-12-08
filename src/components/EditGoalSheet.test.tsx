@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import type { GoalEditDraft } from '../domain/goalEdit.ts'
 import { EditGoalSheet } from './EditGoalSheet.tsx'
+import { unlabelledControls } from '../test/labels.ts'
 
 const DRAFT: GoalEditDraft = {
   label: 'Be strong',
@@ -38,6 +39,7 @@ describe('EditGoalSheet', () => {
   it('starts from the goal and saves what was changed', async () => {
     const user = userEvent.setup()
     const { onSave } = renderSheet()
+    expect(unlabelledControls(document.body)).toEqual([]) // #122
 
     expect(screen.getByRole('heading', { name: 'Edit goal' })).toBeDefined()
     const name = screen.getByLabelText('Goal')
