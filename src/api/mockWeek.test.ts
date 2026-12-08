@@ -15,6 +15,12 @@ describe('countsOf', () => {
     ]
     expect(countsOf(tasks)).toEqual({ goalSessions: 3, goals: 2, upkeep: 1, added: 1 })
   })
+
+  it("counts a recurring item's task under an aspiration as goal work, not a goal", () => {
+    const fit = { id: 'asp-fit', name: 'Be fit', position: 1 }
+    const tasks = [aTask('stretch', { recurringItemId: 'stretch', aspiration: fit }), aTask('trash', { recurringItemId: 'trash' })]
+    expect(countsOf(tasks)).toEqual({ goalSessions: 1, goals: 0, upkeep: 1, added: 0 })
+  })
 })
 
 describe('dayCountsOf', () => {

@@ -10,6 +10,16 @@ export function isInBank(task: Pick<Task, 'state' | 'plannedDay'>): boolean {
   return task.state === 'open' && task.plannedDay === null
 }
 
+// Which count a task adds to (product rule 11), as the server counts it: a goal's sessions and a
+// recurring item's task under an aspiration are goal work; a recurring item's under none, upkeep.
+export type CountedAs = 'goalSessions' | 'upkeep' | 'added'
+
+export function countedAs(task: Pick<Task, 'origin' | 'aspiration'>): CountedAs {
+  if (task.origin === 'weeklyTarget') return 'goalSessions'
+  if (task.origin === 'recurringItem') return task.aspiration ? 'goalSessions' : 'upkeep'
+  return 'added'
+}
+
 export function isDone(task: State): boolean {
   return task.state === 'done'
 }

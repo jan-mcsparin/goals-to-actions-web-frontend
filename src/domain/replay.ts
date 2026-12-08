@@ -3,8 +3,8 @@
 // change; a rule does nothing when its task isn't in the week. The stored week
 // is never changed: each rule returns a new one.
 import { mondayOfDay, weekAfter, weekForDay } from '../api/dates.ts'
-import type { CheckOff, NewTask, QuitDay, Task, TaskEdit, UrgeLevel, Week, WeekCounts } from '../api/types.ts'
-import { checkedOff, inTheBank, placedOnDay, uncheckedOff } from './tasks.ts'
+import type { CheckOff, NewTask, QuitDay, Task, TaskEdit, UrgeLevel, Week } from '../api/types.ts'
+import { checkedOff, countedAs, inTheBank, placedOnDay, uncheckedOff, type CountedAs } from './tasks.ts'
 
 // Where a new task is expected to go: a week's bank (no day), or a day in it.
 export type Place = { week: string; day: string | null }
@@ -225,10 +225,6 @@ function weekHoldingDay(week: Week, day: string): string {
   return day < week.week && week.days.some((each) => each.day === day) ? week.week : mondayOfDay(day)
 }
 
-type Bucket = keyof Omit<WeekCounts, 'goals'>
-
-const BUCKETS: Record<Task['origin'], Bucket> = { weeklyTarget: 'goalSessions', recurringItem: 'upkeep', byHand: 'added' }
-
 // The week's and each day's counts, and whether a day is full, follow the tasks a change moved,
 // added or took out of the week, as the server counts them: every task the read returns, and on
 // a day each one with that planned day. A day with no counts (a week not yet open) stays as sent.
@@ -243,11 +239,11 @@ function recounted(before: Week, after: Week): Week {
     const to = is.get(taskId)
     if (!movedInOrOut(from, to)) continue
     if (from) {
-      if (!to) counts = withCount(counts, BUCKETS[from.origin], -1)
+      if (!to) counts = withCount(counts, countedAs(from), -1)
       days = withDayCount(days, from, -1)
     }
     if (to) {
-      if (!from) counts = withCount(counts, BUCKETS[to.origin], 1)
+      if (!from) counts = withCount(counts, countedAs(to), 1)
       days = withDayCount(days, to, 1)
     }
   }
@@ -260,7 +256,7 @@ function movedInOrOut(from: Task | undefined, to: Task | undefined): boolean {
   return from.plannedDay !== to.plannedDay
 }
 
-function withCount<T extends Record<Bucket, number>>(counts: T, bucket: Bucket, by: number): T {
+function withCount<T extends Record<CountedAs, number>>(counts: T, bucket: CountedAs, by: number): T {
   return { ...counts, [bucket]: counts[bucket] + by }
 }
 
@@ -268,7 +264,7 @@ function withDayCount(days: Week['days'], task: Task, by: number): Week['days'] 
   if (task.plannedDay === null) return days
   return days.map((mark) => {
     if (mark.day !== task.plannedDay || !mark.counts) return mark
-    const counts = withCount(mark.counts, BUCKETS[task.origin], by)
+    const counts = withCount(mark.counts, countedAs(task), by)
     return { ...mark, counts, full: counts.goalSessions + counts.upkeep + counts.added >= mark.cap }
   })
 }

@@ -1,23 +1,27 @@
 // The mock's fullness and dated items for a week read, counted the way the API counts them
 // (product rule 11): tasks by origin, never check-ins or deadlines; and, for a week that hasn't
 // opened, what's known of it. Only client.ts imports this.
+import { countedAs, type CountedAs } from '../domain/tasks.ts'
 import { addDays, fromLocalDay, toLocalDay } from './dates.ts'
 import type { MockData } from './mockData.ts'
 import type { CheckInDate, DayCounts, GoalDeadline, Occurrence, Schedule, Task, WeekCounts } from './types.ts'
 
 const WEEKDAYS = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday']
 
-export function countsOf(tasks: Pick<Task, 'origin' | 'goalId'>[]): WeekCounts {
+type Counted = Pick<Task, 'origin' | 'goalId' | 'aspiration'>
+
+export function countsOf(tasks: Counted[]): WeekCounts {
   const sessions = tasks.filter((task) => task.origin === 'weeklyTarget')
+  const counted = (as: CountedAs) => tasks.filter((task) => countedAs(task) === as).length
   return {
-    goalSessions: sessions.length,
+    goalSessions: counted('goalSessions'),
     goals: new Set(sessions.map((task) => task.goalId)).size,
-    upkeep: tasks.filter((task) => task.origin === 'recurringItem').length,
-    added: tasks.filter((task) => task.origin === 'byHand').length,
+    upkeep: counted('upkeep'),
+    added: counted('added'),
   }
 }
 
-export function dayCountsOf(tasks: Pick<Task, 'origin' | 'goalId' | 'plannedDay'>[], day: string): DayCounts {
+export function dayCountsOf(tasks: (Counted & Pick<Task, 'plannedDay'>)[], day: string): DayCounts {
   const { goalSessions, upkeep, added } = countsOf(tasks.filter((task) => task.plannedDay === day))
   return { goalSessions, upkeep, added }
 }
@@ -43,7 +47,8 @@ export function weekDays(week: string, firstDay = week): string[] {
 }
 
 // What opening the week would bring: each active building goal's sessions, each item that's
-// on (a fixed one if it's due that week), and the tasks pinned to it or due in it.
+// on (a fixed one if it's due that week: goal work under an aspiration, upkeep under none), and
+// the tasks pinned to it or due in it.
 export function expectedCounts(
   store: MockData,
   week: string,
@@ -54,18 +59,20 @@ export function expectedCounts(
     goal.status === 'active' && goal.type === 'building' ? [sessionsOf(goal.id)] : [],
   )
   const items = store.recurringItems.filter((item) => item.active && item.startsOn <= week)
-  const upkeep = items.reduce((sum, item) => {
-    if (item.schedule.kind !== 'flexible') return sum + (fixedDayIn(item.schedule, week) ? 1 : 0)
-    return sum + (item.schedule.period === 'week' ? item.schedule.times : 0)
-  }, 0)
+  const tasksOf = (item: (typeof items)[number]) => {
+    if (item.schedule.kind !== 'flexible') return fixedDayIn(item.schedule, week) ? 1 : 0
+    return item.schedule.period === 'week' ? item.schedule.times : 0
+  }
+  const itemTasks = (underAspiration: boolean) =>
+    items.filter((item) => (item.aspirationId !== null) === underAspiration).reduce((sum, item) => sum + tasksOf(item), 0)
   const days = weekDays(week)
   const due = store.tasks.filter(
     (task) => task.origin === 'byHand' && task.week === null && task.dueDate !== null && days.includes(task.dueDate),
   )
   return {
-    goalSessions: sessions.reduce((sum, count) => sum + count, 0),
+    goalSessions: sessions.reduce((sum, count) => sum + count, 0) + itemTasks(true),
     goals: sessions.filter((count) => count > 0).length,
-    upkeep,
+    upkeep: itemTasks(false),
     added: pinned.length + due.length,
   }
 }
