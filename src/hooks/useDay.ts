@@ -31,7 +31,7 @@ import { notOpenDayOf, type NotOpenDay } from '../domain/notOpenDay.ts'
 import { quitRows, type QuitRow } from '../domain/quitting.ts'
 import type { Change } from '../domain/replay.ts'
 import { checkOffNow, isDone, weekOf } from '../domain/tasks'
-import { dayNote, pickableDays, weekTitle, type PickableDay } from '../domain/week.ts'
+import { dayNote, firstDayOf, pickableDays, weekTitle, type PickableDay } from '../domain/week.ts'
 import { storedCurrentAndNext } from '../storage/currentWeek.ts'
 import { planStore } from '../storage/planStore.ts'
 import { readNotNow, saveNotNow } from '../storage/stillMattersNotNow.ts'
@@ -146,11 +146,20 @@ function mayBeLeftoverRead(monday: string): WeeksRead {
 }
 
 // `known` is the current week as far as the phone knows: after a mid-week wrap-up, the one after
-// the phone's, and the week after that is next week (API decision 7).
-function readFor(monday: string, phonesWeek: string, known: string): WeeksRead {
-  if (monday === weekAfter(known)) return weekRead(monday, known)
-  if (monday === known || monday === phonesWeek || weekAfter(monday) === phonesWeek) return mayBeLeftoverRead(monday)
-  return weekRead(monday)
+// the phone's, and the week after that is next week (API decision 7). The read is named by its
+// kind, so it's only made again when the kind changes, not each time `known` is found.
+type ReadKind = `next:${string}` | 'leftover' | 'own'
+
+function readKind(monday: string, phonesWeek: string, known: string): ReadKind {
+  if (monday === weekAfter(known)) return `next:${known}`
+  if (monday === known || monday === phonesWeek || weekAfter(monday) === phonesWeek) return 'leftover'
+  return 'own'
+}
+
+function readFor(monday: string, kind: ReadKind): WeeksRead {
+  if (kind === 'leftover') return mayBeLeftoverRead(monday)
+  if (kind === 'own') return weekRead(monday)
+  return weekRead(monday, kind.slice('next:'.length))
 }
 
 // The week a day is drawn from: the current one when the day is among its days, else its own.
@@ -165,7 +174,8 @@ export function useDay(date: string, today: string, { signedOut = false }: { sig
   const stored = useCurrentWeek(today).thisWeek
   const known = stored > phonesWeek ? stored : phonesWeek
   const isNextWeek = monday === weekAfter(known)
-  const read = useMemo(() => readFor(monday, phonesWeek, known), [monday, phonesWeek, known])
+  const kind = useMemo(() => readKind(monday, phonesWeek, known), [monday, phonesWeek, known])
+  const read = useMemo(() => readFor(monday, kind), [monday, kind])
   const isOtherWeek = monday < phonesWeek || monday > weekAfter(known)
   const { weeks, message, setMessage, reload } = useStoredWeeks(read, isOtherWeek ? OTHER_WEEK_FAILED : LOAD_FAILED)
   const queue = useQueue()
@@ -296,7 +306,7 @@ export function useDay(date: string, today: string, { signedOut = false }: { sig
     const taskWeek = weekOf(task)
     return {
       task,
-      days: taskWeek === null ? [] : pickableDays(taskWeek, today, taskWeek === week?.week ? week.days[0]?.day : undefined),
+      days: taskWeek === null ? [] : pickableDays(taskWeek, today, taskWeek === week?.week ? firstDayOf(week) : taskWeek),
       keep: () => answer(task, { answer: 'keep' }),
       drop: () => answer(task, { answer: 'drop' }),
       reschedule: (day) => taskWeek !== null && answer(task, { answer: 'schedule', week: taskWeek, day }),

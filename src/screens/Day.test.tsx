@@ -1134,6 +1134,23 @@ describe('Day after a Thursday wrap-up (spec 118)', () => {
     expect(screen.getByRole('button', { name: 'Back to This week' })).toBeDefined()
   })
 
+  // Today's read takes the same branch once the stored new week is found: it isn't read again.
+  it('reads today once after the stored new week is found', async () => {
+    const first = render(<Day date={THURSDAY} today={THURSDAY} />)
+    await screen.findByRole('button', { name: 'Pull from bank' })
+    await waitFor(() => expect(getWeek).toHaveBeenCalled())
+    await act(async () => {})
+    first.unmount()
+    vi.mocked(getWeek).mockClear()
+
+    render(<Day date={THURSDAY} today={THURSDAY} />)
+    await screen.findByRole('button', { name: 'Pull from bank' })
+    await act(async () => {})
+
+    // One read: the current week and the day's own.
+    expect(getWeek).toHaveBeenCalledTimes(2)
+  })
+
   // API decision 7: the week after the new one can be planned at once.
   it('treats the week after the new one as next week, before and after planning it', async () => {
     // Today opens first and stores the new current week.

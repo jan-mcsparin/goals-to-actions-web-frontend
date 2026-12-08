@@ -503,6 +503,23 @@ describe('Week, planning next week (spec 118)', () => {
     expect(await screen.findByRole('button', { name: 'Next week ›' })).toBeDefined()
   })
 
+  it('says it is planning, and takes no second tap, while the plan is on its way', async () => {
+    let finish: () => void = () => {}
+    vi.mocked(planNextWeek).mockImplementationOnce(
+      (week) => new Promise((resolve) => (finish = () => resolve(actual.planNextWeek(week)))),
+    )
+    const user = await toNextWeek()
+
+    await user.click(await screen.findByRole('button', { name: 'Plan next week' }))
+
+    const planning = screen.getByRole('button', { name: 'Planning…' }) as HTMLButtonElement
+    expect(planning.disabled).toBe(true)
+    await user.click(planning)
+    expect(planNextWeek).toHaveBeenCalledOnce()
+    await act(async () => finish())
+    expect(await screen.findByText(/^Planned Wednesday/)).toBeDefined()
+  })
+
   it("leaves this week as it is: it isn't wrapped up", async () => {
     const user = await toNextWeek()
     await user.click(await screen.findByRole('button', { name: 'Plan next week' }))

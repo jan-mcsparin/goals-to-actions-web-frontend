@@ -33,7 +33,7 @@ type WeekProps = {
 export function Week({ today, week: shown, onShowWeek, onOpenDay, onOpenComingUp, onOpenGoal, onStart }: WeekProps) {
   const stepping = useWeek(today, shown, onShowWeek)
   const start = useStartStep()
-  const { week, message, clearMessage, offerFor, save, deleting, removing, wrapUp, planNext } = stepping
+  const { week, message, clearMessage, offerFor, save, deleting, removing, wrapUp, planNext, planning } = stepping
   const [wrapping, setWrapping] = useState(false)
   // The bank task whose sheet is open (spec 112).
   const [opened, setOpened] = useState<Task>()
@@ -87,8 +87,8 @@ export function Week({ today, week: shown, onShowWeek, onOpenDay, onOpenComingUp
         <div className="week-note">
           <p>{week.note.text}</p>
           {week.note.canPlan && (
-            <button type="button" className="week-plan" onClick={planNext}>
-              Plan next week
+            <button type="button" className="week-plan" onClick={planNext} disabled={planning}>
+              {planning ? 'Planning…' : 'Plan next week'}
             </button>
           )}
         </div>
