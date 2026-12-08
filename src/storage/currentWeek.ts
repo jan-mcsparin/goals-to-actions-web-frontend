@@ -14,3 +14,10 @@ export async function storedCurrentAndNext(now = new Date()): Promise<Week[]> {
   const next = current.nextWeekOpen ? await planStore().weeks.get(weekAfter(current.week)) : undefined
   return next ? [current, next] : [current]
 }
+
+// Once next week is planned, the stored current week says so too, so a cold start finds next
+// week's copy even if the read after planning never came back.
+export async function markNextWeekOpen(current: string): Promise<void> {
+  const week = await planStore().weeks.get(current)
+  if (week && !week.nextWeekOpen) await planStore().weeks.put(current, { ...week, nextWeekOpen: true })
+}

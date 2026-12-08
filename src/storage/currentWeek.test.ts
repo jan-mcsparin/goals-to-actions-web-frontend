@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { aWeekRead } from '../test/weeks.ts'
-import { storedCurrentAndNext } from './currentWeek.ts'
+import { markNextWeekOpen, storedCurrentAndNext } from './currentWeek.ts'
 import { planStore, resetPlanStore } from './planStore.ts'
 
 const THIS_WEEK = '2026-11-09'
@@ -35,5 +35,23 @@ describe('storedCurrentAndNext', () => {
 
   it('is nothing with nothing stored', async () => {
     expect(await storedCurrentAndNext(THURSDAY)).toEqual([])
+  })
+})
+
+describe('markNextWeekOpen', () => {
+  // Planned, but the read after failed: next week is still found on the next cold start.
+  it("marks the stored current week as having next week open, so next week's copy is found", async () => {
+    await planStore().weeks.put(THIS_WEEK, aWeekRead({ week: THIS_WEEK, nextWeekOpen: false }))
+    await planStore().weeks.put(NEXT_WEEK, aWeekRead({ week: NEXT_WEEK, isCurrent: false, nextWeekOpen: true }))
+
+    await markNextWeekOpen(THIS_WEEK)
+
+    expect((await storedCurrentAndNext(THURSDAY)).map((week) => week.week)).toEqual([THIS_WEEK, NEXT_WEEK])
+  })
+
+  it('stores nothing when the current week was never stored', async () => {
+    await markNextWeekOpen(THIS_WEEK)
+
+    expect(await planStore().weeks.get(THIS_WEEK)).toBeUndefined()
   })
 })

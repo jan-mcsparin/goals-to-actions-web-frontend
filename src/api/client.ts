@@ -790,7 +790,7 @@ export async function setIntensity(intensity: Intensity): Promise<Settings> {
 // Saved as the API does: a moment already past this week opens next week on the next read.
 export async function setPlanNextWeek(planNextWeek: PlanNextWeek): Promise<Settings> {
   if (realApi) return realSettings.setPlanNextWeek(planNextWeek)
-  if (!(planNextWeek in PLAN_NEXT_WEEK_AT) && planNextWeek !== 'whenWeekStarts') {
+  if (!Object.hasOwn(PLAN_NEXT_WEEK_AT, planNextWeek) && planNextWeek !== 'whenWeekStarts') {
     throw new Error(`Unknown choice ${planNextWeek}`)
   }
   store.settings.planNextWeek = planNextWeek
@@ -1093,9 +1093,10 @@ function checkDay(day: string, week: string) {
   if (weekForDay(day, thisWeek()) !== week) throw new RefusedError('A task goes on a day in its own week')
 }
 
-// Monday, or the day the week before was wrapped up when that was before its Sunday ended.
+// Monday, or, while the week is current, the day the week before was wrapped up when that was
+// before its Sunday ended. Once closed it reads Monday to Sunday, as the API's does.
 function firstDayOf(week: string): string {
-  return store.leftoverFrom[week] ?? week
+  return week === thisWeek() ? (store.leftoverFrom[week] ?? week) : week
 }
 
 // The deletes (spec 038), as api/specs/delete.md's table: what goes with each is removed from

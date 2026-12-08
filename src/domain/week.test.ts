@@ -353,6 +353,11 @@ describe('wrapUpLines (spec 118, d5)', () => {
     expect(wrapUpLines(week([ticked]))).toEqual(['1 of 1 done this week.', 'Everything is done. Nothing to carry over.'])
   })
 
+  it('says only that nothing carries over when the week had nothing in it', () => {
+    expect(wrapUpLines(week([]))).toEqual(['Nothing to carry over.'])
+    expect(wrapUpLines(week([task('gone', '2026-11-11', { state: 'dropped', atClose: null })]))).toEqual(['Nothing to carry over.'])
+  })
+
   it('leaves out dropped tasks', () => {
     const plan = week([task('done', '2026-11-10', { state: 'done' }), task('gone', '2026-11-11', { state: 'dropped', atClose: null })])
 

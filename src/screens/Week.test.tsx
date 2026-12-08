@@ -569,6 +569,21 @@ describe('Week after a Thursday wrap-up (spec 118)', () => {
     ])
     expect(screen.getByRole('heading', { level: 1, name: 'This week' })).toBeDefined()
   })
+
+  it("lets a bank task go on today or a leftover day", async () => {
+    vi.setSystemTime(new Date(2026, 10, 12, 9, 0))
+    await planNextWeek('2026-11-16')
+    await wrapUpWeek('2026-11-09')
+    const user = userEvent.setup()
+    render(<Stepping today="2026-11-12" />)
+
+    const bank = await screen.findByRole('region', { name: /^Bank/ })
+    await user.click(within(bank).getAllByRole('button')[0])
+    const sheet = await screen.findByRole('dialog')
+    await user.click(within(sheet).getByRole('radio', { name: 'On a day' }))
+
+    expect((within(sheet).getByLabelText('Day') as HTMLInputElement).min).toBe('2026-11-12')
+  })
 })
 
 describe('Week, next week', () => {

@@ -1134,6 +1134,27 @@ describe('Day after a Thursday wrap-up (spec 118)', () => {
     expect(screen.getByRole('button', { name: 'Back to This week' })).toBeDefined()
   })
 
+  // API decision 7: the week after the new one can be planned at once.
+  it('treats the week after the new one as next week, before and after planning it', async () => {
+    // Today opens first and stores the new current week.
+    const today = render(<Day date={THURSDAY} today={THURSDAY} />)
+    await screen.findByRole('button', { name: 'Pull from bank' })
+    await waitFor(() => expect(getWeek).toHaveBeenCalled())
+    await act(async () => {})
+    today.unmount()
+
+    const first = render(<Day date="2026-11-24" today={THURSDAY} onBack={() => {}} />)
+    expect(await screen.findByText("Only what's set so far. Recurring work is placed when you plan next week, or when it starts.")).toBeDefined()
+    expect(screen.getByRole('button', { name: 'Back to Next week' })).toBeDefined()
+    first.unmount()
+
+    await planNextWeek('2026-11-23')
+    render(<Day date="2026-11-24" today={THURSDAY} onBack={() => {}} />)
+
+    expect(await screen.findByText('Next week is planned. Move anything you like.')).toBeDefined()
+    expect(screen.getByRole('button', { name: 'Back to Next week' })).toBeDefined()
+  })
+
   it('still reads a day before the wrap-up from the week it closed', async () => {
     render(<Day date={WEDNESDAY_DAY} today={THURSDAY} onBack={() => {}} />)
 

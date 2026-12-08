@@ -69,7 +69,7 @@ export function Settings({ onBack, onSignOut, signingOut, unsent, onCancelSignOu
       {/* Fixed, so plain text, not a row that looks changeable (L8). */}
       <p className="settings-note settings-weeks">Weeks start on Monday.</p>
 
-      {loaded && (
+      {planNextWeek && (
         <section className="settings-plan-next-week">
           <label htmlFor="plan-next-week">If I haven't planned next week, plan it</label>
           <select

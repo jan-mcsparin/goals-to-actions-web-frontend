@@ -36,6 +36,7 @@ import { storedCurrentAndNext } from '../storage/currentWeek.ts'
 import { planStore } from '../storage/planStore.ts'
 import { readNotNow, saveNotNow } from '../storage/stillMattersNotNow.ts'
 import { readTodayView, saveTodayView, type TodayViewMode } from '../storage/viewPreference.ts'
+import { useCurrentWeek } from './useCurrentWeek.ts'
 import { useDelete, type UseDelete } from './useDelete.ts'
 import { useQueue } from './useQueue.ts'
 import { useStoredWeeks, type WeeksRead } from './useStoredWeeks.ts'
@@ -144,9 +145,11 @@ function mayBeLeftoverRead(monday: string): WeeksRead {
   }
 }
 
-function readFor(monday: string, phonesWeek: string): WeeksRead {
-  if (monday === weekAfter(phonesWeek)) return weekRead(monday, phonesWeek)
-  if (monday === phonesWeek || weekAfter(monday) === phonesWeek) return mayBeLeftoverRead(monday)
+// `known` is the current week as far as the phone knows: after a mid-week wrap-up, the one after
+// the phone's, and the week after that is next week (API decision 7).
+function readFor(monday: string, phonesWeek: string, known: string): WeeksRead {
+  if (monday === weekAfter(known)) return weekRead(monday, known)
+  if (monday === known || monday === phonesWeek || weekAfter(monday) === phonesWeek) return mayBeLeftoverRead(monday)
   return weekRead(monday)
 }
 
@@ -159,9 +162,11 @@ function weekHolding(weeks: Week[] | undefined, date: string, monday: string): W
 export function useDay(date: string, today: string, { signedOut = false }: { signedOut?: boolean } = {}): UseDay {
   const monday = mondayOfDay(date)
   const phonesWeek = mondayOfDay(today)
-  const isNextWeek = monday === weekAfter(phonesWeek)
-  const read = useMemo(() => readFor(monday, phonesWeek), [monday, phonesWeek])
-  const isOtherWeek = monday < phonesWeek || monday > weekAfter(phonesWeek)
+  const stored = useCurrentWeek(today).thisWeek
+  const known = stored > phonesWeek ? stored : phonesWeek
+  const isNextWeek = monday === weekAfter(known)
+  const read = useMemo(() => readFor(monday, phonesWeek, known), [monday, phonesWeek, known])
+  const isOtherWeek = monday < phonesWeek || monday > weekAfter(known)
   const { weeks, message, setMessage, reload } = useStoredWeeks(read, isOtherWeek ? OTHER_WEEK_FAILED : LOAD_FAILED)
   const queue = useQueue()
   const [view, setViewState] = useState(readTodayView)
@@ -169,7 +174,7 @@ export function useDay(date: string, today: string, { signedOut = false }: { sig
   // "Still matter?" answers on their way: their cards are hidden meanwhile.
   const [answering, setAnswering] = useState<string[]>([])
   const week = weekHolding(weeks, date, monday)
-  const thisWeek = isNextWeek ? weeks?.find((each) => each.week === phonesWeek) : undefined
+  const thisWeek = isNextWeek ? weeks?.find((each) => each.week === known) : undefined
   const plan = week && dayOf(week, date)
   const bank = week && bankOf(week)
   const deleting = useDelete<Task>({
@@ -236,11 +241,11 @@ export function useDay(date: string, today: string, { signedOut = false }: { sig
 
   function offerFor(task: Task): SheetOffer | undefined {
     if (!week) return undefined
-    return offers(task, { today, weekStatus: week.status, swapSources: swapSources(task), thisWeek: currentWeek(week, today) })
+    return offers(task, { today, weekStatus: week.status, swapSources: swapSources(task), thisWeek: currentWeek(week, known) })
   }
 
   function save(task: Task, draft: Draft) {
-    const { changes, message } = changesFor(task, draft, today, currentWeek(week, today))
+    const { changes, message } = changesFor(task, draft, today, currentWeek(week, known))
     changes.forEach(queueChange)
     setMessage(message)
   }
@@ -306,8 +311,8 @@ export function useDay(date: string, today: string, { signedOut = false }: { sig
   const asked = (plan?.stillMatters ?? []).filter((task) => !notNow.includes(task.id) && !answering.includes(task.id))
   return {
     heading: dayHeading(date, today),
-    weekTitle: weekTitle(week?.week ?? monday, currentWeek(week, today)),
-    day: plan && week && viewOf(plan, week, view, today, currentWeek(week, today)),
+    weekTitle: weekTitle(week?.week ?? monday, currentWeek(week, known)),
+    day: plan && week && viewOf(plan, week, view, today, currentWeek(week, known)),
     asking: date === today ? asked.map(askAbout) : [],
     // Signed out, the banner or sheet says how many wait.
     waiting: date === today && queue.stalled && !signedOut ? waitingLine(queue.waiting) : undefined,
@@ -331,12 +336,11 @@ export function useDay(date: string, today: string, { signedOut = false }: { sig
   }
 }
 
-// The current week, as Week counts it: the phone's, or the one after once the phone's week has
-// been wrapped up early (it reads closed).
-function currentWeek(week: Week | undefined, today: string): string {
+// The current week, as Week counts it: the one known, or the one after once it reads closed
+// (wrapped up early, before the phone has stored the new one).
+function currentWeek(week: Week | undefined, known: string): string {
   if (week?.isCurrent) return week.week
-  const phonesWeek = mondayOfDay(today)
-  return week?.status === 'closed' && week.week === phonesWeek ? weekAfter(phonesWeek) : phonesWeek
+  return week?.status === 'closed' && week.week === known ? weekAfter(known) : known
 }
 
 function viewOf(plan: Day, week: Week, view: TodayViewMode, today: string, thisWeek: string): DayView {

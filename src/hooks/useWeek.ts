@@ -29,7 +29,7 @@ import {
   wrapUpLines,
   type ProgressRow,
 } from '../domain/week.ts'
-import { storedCurrentAndNext } from '../storage/currentWeek.ts'
+import { markNextWeekOpen, storedCurrentAndNext } from '../storage/currentWeek.ts'
 import { planStore } from '../storage/planStore.ts'
 import { useDelete, type UseDelete } from './useDelete.ts'
 import { useStoredWeeks, type WeeksRead } from './useStoredWeeks.ts'
@@ -130,7 +130,7 @@ export function useWeek(today: string, shown: string | undefined, onShowWeek: (w
 
   // A bank task has no day, so nothing to swap it with, and it's ticked off from a day.
   function offerFor(task: Task): SheetOffer | undefined {
-    return plan && { ...offers(task, { today, weekStatus: plan.status, swapSources: [] }), canTick: false }
+    return plan && { ...offers(task, { today, weekStatus: plan.status, swapSources: [], thisWeek }), canTick: false }
   }
 
   // Queued: the task shows on its new day at once, and waits there if it can't be sent.
@@ -163,7 +163,9 @@ export function useWeek(today: string, shown: string | undefined, onShowWeek: (w
     planNextWeek(weekAfter(thisWeek))
       .then((planned) => {
         stored.add(planned)
-        stored.reload()
+        markNextWeekOpen(thisWeek)
+          .catch(() => {})
+          .finally(stored.reload)
       })
       .catch((error: unknown) => {
         if (error instanceof SignedOutError) return

@@ -322,6 +322,7 @@ export function wrapUpLines(plan: Week): string[] {
         ? '1 session or recurring task just lapses; next week has its own.'
         : `${lapses} sessions and recurring tasks just lapse; next week has its own.`),
   ].filter((part) => part !== false)
+  if (kept.length === 0) return ['Nothing to carry over.']
   return [
     `${done} of ${kept.length} done this week.`,
     what.length > 0 ? what.join(' ') : 'Everything is done. Nothing to carry over.',
