@@ -50,6 +50,7 @@ function renderGoal(goalId = 'goal-strong', from: GoalOrigin = { screen: 'aspira
   const onOpenAspiration = vi.fn()
   const onNotFound = vi.fn()
   const onKeepGoing = vi.fn()
+  const onOpenDay = vi.fn()
   const view = render(
     <GoalDetail
       goalId={goalId}
@@ -59,9 +60,10 @@ function renderGoal(goalId = 'goal-strong', from: GoalOrigin = { screen: 'aspira
       onOpenAspiration={onOpenAspiration}
       onNotFound={onNotFound}
       onKeepGoing={onKeepGoing}
+      onOpenDay={onOpenDay}
     />,
   )
-  return { ...view, onBack, onOpenAspiration, onNotFound, onKeepGoing }
+  return { ...view, onBack, onOpenAspiration, onNotFound, onKeepGoing, onOpenDay }
 }
 
 // Every milestone on the timeline, not the condensed view.
@@ -1072,7 +1074,8 @@ describe("GoalDetail, a one-off goal's steps (spec 031)", () => {
 
   it('puts a waiting step on a day from its sheet, shown at once', async () => {
     const user = userEvent.setup()
-    const section = await steps()
+    const { onOpenDay } = renderGoal('goal-garage', { screen: 'aspirations' })
+    const section = await screen.findByRole('region', { name: 'Steps' })
 
     const sheet = await openStep(section, 'Put up the shelves', 'Step 6 of 6')
     await user.click(within(sheet).getByRole('radio', { name: 'On a day' }))
@@ -1085,6 +1088,8 @@ describe("GoalDetail, a one-off goal's steps (spec 031)", () => {
     expect(queued()[0]).toMatchObject({ kind: 'place', taskId: 'task-shelves-up', day: '2026-11-13' })
     expect(await within(section).findAllByText('Fri, Nov 13')).toHaveLength(2)
     expect(screen.getByText('Set for Fri, Nov 13.')).toBeDefined()
+    await user.click(screen.getByRole('button', { name: 'Set for Fri, Nov 13.' }))
+    expect(onOpenDay).toHaveBeenCalledWith('2026-11-13')
   })
 
   it("puts a waiting step in this week's bank, and sends one on a day Later", async () => {

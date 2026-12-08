@@ -33,6 +33,7 @@ import {
 import { markNextWeekOpen, storedCurrentAndNext } from '../storage/currentWeek.ts'
 import { planStore } from '../storage/planStore.ts'
 import { useDelete, type UseDelete } from './useDelete.ts'
+import { useMessageDay } from './useMessageDay.ts'
 import { useStoredWeeks, type WeeksRead } from './useStoredWeeks.ts'
 import { isInBank } from '../domain/tasks'
 
@@ -62,6 +63,8 @@ export type UseWeek = {
   range: string
   week?: WeekView
   message?: string
+  // The day the message names, if any, for tapping it open (L6).
+  messageDay?: string
   // Lets the message go once it has gone from the screen, so the same text set
   // again shows again.
   clearMessage: () => void
@@ -124,6 +127,7 @@ export function useWeek(today: string, shown: string | undefined, onShowWeek: (w
   const other = useStoredWeeks(otherRead, OTHER_FAILED)
   const source = isStored ? stored : other
   const plan = isStored ? (monday === thisWeek ? current : next) : other.weeks?.[0]
+  const { messageDay, nameDay } = useMessageDay(source.message)
   const deleting = useDelete<Task>({ send: (task) => deleteTask(task.id), done: source.reload, failed: source.setMessage })
   const removing = useDelete<Task>({
     send: (task) => dropTask(task.id),
@@ -139,9 +143,10 @@ export function useWeek(today: string, shown: string | undefined, onShowWeek: (w
 
   // Queued: the task shows on its new day at once, and waits there if it can't be sent.
   function save(task: Task, draft: Draft) {
-    const { changes, message } = changesFor(task, draft, today, thisWeek)
+    const { changes, message, day } = changesFor(task, draft, today, thisWeek)
     for (const change of changes) void enqueue({ ...change, id: newDeviceId() } as Change)
     source.setMessage(message)
+    if (message && day) nameDay(message, day)
   }
 
   // No undo, so nothing changes on screen until the API says it's done. It waits for the
@@ -186,6 +191,7 @@ export function useWeek(today: string, shown: string | undefined, onShowWeek: (w
     range: weekRange(monday, today, plan ? firstDayOf(plan) : monday),
     week: plan && viewOf(plan, today, thisWeek),
     message: source.message,
+    ...(messageDay && { messageDay }),
     clearMessage: () => source.setMessage(undefined),
     canGoBack: limits !== undefined && monday > limits.first,
     canGoForward: limits !== undefined && monday < limits.last,

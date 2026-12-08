@@ -51,6 +51,8 @@ type GoalDetailProps = {
   onNotFound: () => void
   // A reached goal's practice kept going: the Add sheet's Recurring form, filled in.
   onKeepGoing: (keepGoing: KeepGoing) => void
+  // A message naming a day opens it when tapped (L6).
+  onOpenDay?: (date: string) => void
 }
 
 // One sheet at a time, and only from a tap.
@@ -59,9 +61,9 @@ type OpenSheet = 'target' | 'milestone' | 'checkIn' | 'move' | 'adjust' | 'end' 
 // What a check-in is for: a milestone, or the goal itself (no milestoneId).
 type CheckInTarget = { milestoneId?: string; measurableLine: string }
 
-export function GoalDetail({ goalId, from, today, onBack, onOpenAspiration, onNotFound, onKeepGoing }: GoalDetailProps) {
+export function GoalDetail({ goalId, from, today, onBack, onOpenAspiration, onNotFound, onKeepGoing, onOpenDay }: GoalDetailProps) {
   const goal = useGoal(goalId, from, today)
-  const { page, backTo, timeline, message, clearMessage, notFound, expand, collapse } = goal
+  const { page, backTo, timeline, message, messageDay, clearMessage, notFound, expand, collapse } = goal
   // With nothing loaded, the message is all there is, so it stays.
   const shownMessage = useFleetingMessage(message, { sticky: !page, onGone: clearMessage })
   const [sheet, setSheet] = useState<OpenSheet>()
@@ -350,7 +352,11 @@ export function GoalDetail({ goalId, from, today, onBack, onOpenAspiration, onNo
         onClose={() => setAnsweringDay(undefined)}
       />
 
-      <ScreenMessage message={shownMessage.shown} onDismiss={shownMessage.dismiss} />
+      <ScreenMessage
+        message={shownMessage.shown}
+        onTap={messageDay && onOpenDay ? () => onOpenDay(messageDay) : undefined}
+        onDismiss={shownMessage.dismiss}
+      />
     </main>
   )
 }

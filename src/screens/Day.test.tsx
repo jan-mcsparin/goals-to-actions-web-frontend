@@ -818,7 +818,8 @@ describe('Day in next week', () => {
   it("swaps a task for one you added to this week's bank", async () => {
     await placeTask('task-next-lift', '2026-11-16', TUESDAY_AFTER)
     const user = userEvent.setup()
-    render(<Day date={TUESDAY_AFTER} today="2026-11-15" />)
+    const onOpenDay = vi.fn()
+    render(<Day date={TUESDAY_AFTER} today="2026-11-15" onOpenDay={onOpenDay} />)
 
     const sheet = await openSheet(user, 'Lift: squat day')
     await user.click(within(sheet).getByRole('button', { name: 'Swap' }))
@@ -827,6 +828,9 @@ describe('Day in next week', () => {
     expect(await screen.findByRole('checkbox', { name: 'Call the dentist' })).toBeDefined()
     expect(screen.queryByRole('checkbox', { name: 'Lift: squat day' })).toBeNull()
     expect(screen.getByText('Swapped: Call the dentist is on Tue, Nov 17.')).toBeDefined()
+    // It names the day on show, so a tap only lets it go (L6).
+    await user.click(screen.getByRole('button', { name: 'Swapped: Call the dentist is on Tue, Nov 17.' }))
+    expect(onOpenDay).not.toHaveBeenCalled()
     await waitFor(() =>
       expect(swapTasks).toHaveBeenCalledWith('task-next-lift', {
         week: '2026-11-16',

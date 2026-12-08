@@ -149,7 +149,7 @@ describe('useAdd', () => {
     act(() => result.current.editTask({ title: 'Call the vet' }))
     await act(async () => result.current.save())
 
-    expect(onSaved).toHaveBeenCalledWith('Added to today.')
+    expect(onSaved).toHaveBeenCalledWith('Added to today.', undefined, TODAY)
     expect((await readDay(TODAY)).tasks.map((task) => task.title)).toContain('Call the vet')
   })
 
@@ -205,14 +205,14 @@ describe('useAdd', () => {
     it('says which day for a day past the stored weeks, and shows it on none of them', async () => {
       const { onSaved, shown } = await queueOnADay('2026-12-12')
 
-      expect(onSaved).toHaveBeenCalledWith('Set for Sat, Dec 12.')
+      expect(onSaved).toHaveBeenCalledWith('Set for Sat, Dec 12.', undefined, '2026-12-12')
       expect(shown).toBeUndefined()
     })
 
     it('shows it on its day at once when the day is in this week', async () => {
       const { onSaved, shown } = await queueOnADay('2026-11-13')
 
-      expect(onSaved).toHaveBeenCalledWith('Set for Fri, Nov 13.')
+      expect(onSaved).toHaveBeenCalledWith('Set for Fri, Nov 13.', undefined, '2026-11-13')
       expect(shown).toMatchObject({ plannedDay: '2026-11-13', placedByHand: true })
     })
   })

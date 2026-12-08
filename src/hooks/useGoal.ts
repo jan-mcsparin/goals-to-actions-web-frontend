@@ -57,6 +57,7 @@ import { useCurrentWeek } from './useCurrentWeek.ts'
 import { useLoaded } from './useLoaded.ts'
 import { useQueue } from './useQueue.ts'
 import { useMilestoneSheet, type UseMilestoneSheet } from './useMilestoneSheet.ts'
+import { useMessageDay } from './useMessageDay.ts'
 import { useSteps, type UseSteps } from './useSteps.ts'
 import { SAVE_FAILED, useSavesOnTheirWay } from './useSavesOnTheirWay.ts'
 
@@ -82,6 +83,8 @@ export type UseGoal = {
   // "Milestone hit: …" after a hit, until the next change.
   justHit?: string
   message?: string
+  // The day the message names, if any, for tapping it open (L6).
+  messageDay?: string
   // Lets the message go once it has gone from the screen, so the same text set
   // again shows again.
   clearMessage: () => void
@@ -282,7 +285,8 @@ export function useGoal(goalId: string, from: GoalOrigin, today: string): UseGoa
 
   const editing = useGoalEdit({ goalId, detail, saveThenReload })
   const milestoneSheet = useMilestoneSheet({ goalId, detail, saveThenReload, reload })
-  const steps = useSteps({ goalId, detail, saved: loaded, today, weeks, reload, setDetail, setMessage })
+  const { messageDay, nameDay } = useMessageDay(message)
+  const steps = useSteps({ goalId, detail, saved: loaded, today, weeks, reload, setDetail, setMessage, nameDay })
   const page = detail && goalPage(detail, today, weeks.thisWeek)
   return {
     page,
@@ -293,6 +297,7 @@ export function useGoal(goalId: string, from: GoalOrigin, today: string): UseGoa
     reopenDraftFor: (milestoneId) => (detail ? reopenDraft(detail, milestoneId) : { measurableLine: '', targetDate: '' }),
     justHit,
     message,
+    ...(messageDay && { messageDay }),
     clearMessage: () => setMessage(undefined),
     notFound,
     expand: () => showAll(true),

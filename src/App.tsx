@@ -11,6 +11,7 @@ import type { StartStep } from './domain/startStep.ts'
 import { addOriginFor, type AddOrigin } from './hooks/useAdd.ts'
 import { DataRevision, useRevisionCounter } from './hooks/dataRevision.ts'
 import { useFleetingMessage } from './hooks/useFleetingMessage.ts'
+import { useMessageDay } from './hooks/useMessageDay.ts'
 import { useNavigation, type Screen } from './hooks/useNavigation.ts'
 import { useQueue } from './hooks/useQueue.ts'
 import { keptNewAccount } from './hooks/useStartStep.ts'
@@ -38,6 +39,7 @@ function App() {
   const { revision, bump } = useRevisionCounter()
   const [confirmation, setConfirmation] = useState<string>()
   const shownConfirmation = useFleetingMessage(confirmation)
+  const { messageDay: confirmationDay, nameDay } = useMessageDay(confirmation)
   // Signed out with nothing stored, the sign-in page takes the app's place. A
   // session that ended over what's stored keeps the screen, with a sheet, then
   // a banner (ADR-012). Signing in sends what waited (ADR-010), then loads the
@@ -69,12 +71,22 @@ function App() {
   }
 
   // A new goal opens on its own page, where milestones are added.
-  function saved(line: string, open?: Screen) {
+  function saved(line: string, open?: Screen, day?: string) {
     setAdding(undefined)
     bump()
     if (open) goTo(open)
     setConfirmation(line)
+    if (day) nameDay(line, day)
   }
+
+  // Today opens as Today; any other day as a day of its week.
+  function openDay(date: string) {
+    goTo(date === today ? { screen: 'today' } : { screen: 'day', date })
+  }
+
+  const onNamedDay =
+    (current.screen === 'today' && confirmationDay === today) || (current.screen === 'day' && current.date === confirmationDay)
+  const openConfirmationDay = confirmationDay && !onNamedDay ? () => openDay(confirmationDay) : undefined
 
   if (session.status === 'signedOut') return <SignIn session={session} />
 
@@ -94,6 +106,7 @@ function App() {
               onOpenComingUp={() => goTo({ screen: 'comingUp', from: { screen: 'today' } })}
               onOpenGoal={(goalId) => goTo({ screen: 'goal', goalId, from: { screen: 'today' } })}
               onStart={startAdd}
+              onOpenDay={openDay}
             />
           )}
           {current.screen === 'week' && (
@@ -117,6 +130,7 @@ function App() {
               backLabel={current.from && 'Coming up'}
               onBack={() => goTo(current.from ?? { screen: 'week', week: mondayOfDay(current.date) })}
               onOpenGoal={(goalId) => goTo({ screen: 'goal', goalId, from: current })}
+              onOpenDay={openDay}
             />
           )}
           {current.screen === 'comingUp' && (
@@ -175,10 +189,11 @@ function App() {
               onKeepGoing={({ name, fromGoalId, aspirationId }) =>
                 openAdd({ tab: 'recurring', aspirationId, recurring: { name, fromGoalId } })
               }
+              onOpenDay={openDay}
             />
           )}
         </ErrorBoundary>
-        <ScreenMessage message={shownConfirmation.shown} onDismiss={shownConfirmation.dismiss} />
+        <ScreenMessage message={shownConfirmation.shown} onTap={openConfirmationDay} onDismiss={shownConfirmation.dismiss} />
         <TabBar current={tabOf(current)} onSelect={(tab) => goTo({ screen: tab })} onAdd={() => openAdd()} />
         <AddSheet
           origin={adding}

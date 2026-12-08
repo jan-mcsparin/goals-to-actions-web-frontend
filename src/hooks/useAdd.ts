@@ -85,7 +85,8 @@ export function newGoalScreen(goal: Goal): Screen {
   return { screen: 'goal', goalId: goal.id, from }
 }
 
-export type OnSaved = (confirmation: string, open?: Screen) => void
+// `day` is the day the confirmation names, which a tap on it opens (L6).
+export type OnSaved = (confirmation: string, open?: Screen, day?: string) => void
 
 export type AddCallbacks = { onSaved: OnSaved; onChanged: () => void }
 
@@ -164,7 +165,9 @@ export function useAdd(origin: AddOrigin, today: string, { onSaved, onChanged }:
     setMessage(undefined)
     try {
       if (tab === 'task') {
-        onSaved(await queueTask())
+        const { line, day } = await queueTask()
+        if (day) onSaved(line, undefined, day)
+        else onSaved(line)
       } else if (tab === 'goal') {
         const saved = await saveGoal()
         onSaved(goalConfirmation(saved), newGoalScreen(saved))
@@ -184,13 +187,14 @@ export function useAdd(origin: AddOrigin, today: string, { onSaved, onChanged }:
 
   // Queued like any change to the plan (ADR-010), so it's never lost offline. It shows,
   // and the line says, where it's expected to go; the server's answer settles it.
-  async function queueTask(): Promise<string> {
+  async function queueTask(): Promise<{ line: string; day?: string }> {
     const input = taskInput(task, today)
     const current = await currentWeek()
     const place = predictedPlace(input, current, today)
     const goalLabel = goals.find((choice) => choice.id === input.goalId)?.label ?? null
     await enqueue({ kind: 'addTask', id: newDeviceId(), taskId: newDeviceId(), task: input, goalLabel, place })
-    return taskConfirmation({ state: 'open', week: place?.week ?? null, plannedDay: place?.day ?? null }, today, current?.week)
+    const line = taskConfirmation({ state: 'open', week: place?.week ?? null, plannedDay: place?.day ?? null }, today, current?.week)
+    return { line, ...(place?.day && { day: place.day }) }
   }
 
   // A new aspiration is saved first. Once it is, it becomes the selection, so

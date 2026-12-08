@@ -39,6 +39,7 @@ import { readTodayView, saveTodayView, type TodayViewMode } from '../storage/vie
 import { useCurrentWeek } from './useCurrentWeek.ts'
 import { useDelete, type UseDelete } from './useDelete.ts'
 import { useQueue } from './useQueue.ts'
+import { useMessageDay } from './useMessageDay.ts'
 import { useStoredWeeks, type WeeksRead } from './useStoredWeeks.ts'
 
 const LOAD_FAILED = "Couldn't load today. Try again in a moment."
@@ -88,6 +89,8 @@ export type UseDay = {
   // On today's date only: "Coming up: Haircut · Wed at 4:30 p.m.", from the stored week's nextUp.
   comingUp?: string
   message?: string
+  // The day the message names, if any, for tapping it open (L6).
+  messageDay?: string
   // Lets the message go once it has gone from the screen, so the same text set
   // again shows again.
   clearMessage: () => void
@@ -178,6 +181,7 @@ export function useDay(date: string, today: string, { signedOut = false }: { sig
   const read = useMemo(() => readFor(monday, kind), [monday, kind])
   const isOtherWeek = monday < phonesWeek || monday > weekAfter(known)
   const { weeks, message, setMessage, reload } = useStoredWeeks(read, isOtherWeek ? OTHER_WEEK_FAILED : LOAD_FAILED)
+  const { messageDay, nameDay } = useMessageDay(message)
   const queue = useQueue()
   const [view, setViewState] = useState(readTodayView)
   const [notNow, setNotNow] = useState(() => readNotNow(today))
@@ -255,15 +259,17 @@ export function useDay(date: string, today: string, { signedOut = false }: { sig
   }
 
   function save(task: Task, draft: Draft) {
-    const { changes, message } = changesFor(task, draft, today, currentWeek(week, known))
+    const { changes, message, day } = changesFor(task, draft, today, currentWeek(week, known))
     changes.forEach(queueChange)
     setMessage(message)
+    if (message && day) nameDay(message, day)
   }
 
   function swapWith(task: Task, bankTask: Task) {
-    const { change, message } = swapFor(task, bankTask, today)
+    const { change, message, day } = swapFor(task, bankTask, today)
     queueChange(change)
     setMessage(message)
+    nameDay(message, day)
   }
 
   function answerQuitDay(goalId: string, held: boolean) {
@@ -328,6 +334,7 @@ export function useDay(date: string, today: string, { signedOut = false }: { sig
     waiting: date === today && queue.stalled && !signedOut ? waitingLine(queue.waiting) : undefined,
     comingUp: date === today ? nextUpLine(week?.nextUp, today) : undefined,
     message,
+    ...(messageDay && { messageDay }),
     clearMessage: () => setMessage(undefined),
     view,
     setView,

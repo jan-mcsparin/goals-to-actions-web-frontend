@@ -37,9 +37,11 @@ type DayProps = {
   onOpenGoal?: (goalId: string) => void
   // Today only: a new account's start card opens Add (#116).
   onStart?: (step: StartStep) => void
+  // A message naming another day opens it when tapped (L6).
+  onOpenDay?: (date: string) => void
 }
 
-export function Day({ date, today, onBack, backLabel, onOpenComingUp, signedOut, onOpenGoal, onStart }: DayProps) {
+export function Day({ date, today, onBack, backLabel, onOpenComingUp, signedOut, onOpenGoal, onStart, onOpenDay }: DayProps) {
   const {
     heading,
     weekTitle,
@@ -48,6 +50,7 @@ export function Day({ date, today, onBack, backLabel, onOpenComingUp, signedOut,
     waiting,
     comingUp,
     message,
+    messageDay,
     clearMessage,
     view,
     setView,
@@ -66,6 +69,7 @@ export function Day({ date, today, onBack, backLabel, onOpenComingUp, signedOut,
   } = useDay(date, today, { signedOut })
   // With nothing loaded, the message is all there is, so it stays.
   const shownMessage = useFleetingMessage(message, { sticky: !day, onGone: clearMessage })
+  const openNamedDay = messageDay && messageDay !== date && onOpenDay ? () => onOpenDay(messageDay) : undefined
   const [pulling, setPulling] = useState(false)
   const [logging, setLogging] = useState<TaskRowData>()
   const [rescheduling, setRescheduling] = useState<StillMattersAsk>()
@@ -260,7 +264,7 @@ export function Day({ date, today, onBack, backLabel, onOpenComingUp, signedOut,
         onClose={deleting.cancel}
       />
 
-      <ScreenMessage message={shownMessage.shown} onDismiss={shownMessage.dismiss} />
+      <ScreenMessage message={shownMessage.shown} onTap={openNamedDay} onDismiss={shownMessage.dismiss} />
     </main>
   )
 }

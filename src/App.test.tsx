@@ -615,6 +615,21 @@ describe('the Add sheet', () => {
     expect(screen.getByRole('status').textContent).toBe('Added to today.')
   })
 
+  it('opens Today from the line saying a task was added to it (L6)', async () => {
+    localStorage.setItem('gta.screen', JSON.stringify({ screen: 'week' }))
+    const user = userEvent.setup()
+    render(<App />)
+    await screen.findByRole('heading', { level: 1, name: 'This week' })
+
+    await user.click(screen.getByRole('button', { name: 'Add' }))
+    await user.type(screen.getByRole('textbox', { name: 'What' }), 'Call the vet')
+    await user.click(screen.getByRole('radio', { name: 'On today' }))
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    await user.click(await screen.findByRole('button', { name: 'Added to today.' }))
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Today · Wednesday' })).toBeDefined()
+  })
+
   it("adds a task to the bank from Week, and Week's bank shows it", async () => {
     localStorage.setItem('gta.screen', JSON.stringify({ screen: 'week' }))
     const user = userEvent.setup()

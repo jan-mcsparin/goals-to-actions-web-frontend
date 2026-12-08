@@ -167,6 +167,22 @@ describe('Week', () => {
     expect(within(bank).getByText('Tap to put on a day.')).toBeDefined()
   })
 
+  it('opens the day a message names when it is tapped (L6)', async () => {
+    const user = userEvent.setup()
+    const onOpenDay = vi.fn()
+    render(<Week onStart={() => {}} today={WEDNESDAY_DAY} onShowWeek={() => {}} onOpenDay={onOpenDay} onOpenComingUp={() => {}} />)
+
+    await user.click(await screen.findByRole('button', { name: 'Call the dentist' }))
+    const sheet = await screen.findByRole('dialog', { name: 'Added by you' })
+    await user.click(within(sheet).getByRole('radio', { name: 'On a day' }))
+    fireEvent.change(within(sheet).getByLabelText('Day'), { target: { value: '2026-11-12' } })
+    await user.click(within(sheet).getByRole('button', { name: 'Save' }))
+    await user.click(screen.getByRole('button', { name: 'Moved to Thu, Nov 12.' }))
+
+    expect(onOpenDay).toHaveBeenCalledWith('2026-11-12')
+    expect(screen.queryByRole('status')).toBeNull()
+  })
+
   it('puts a bank task on the day you pick, from today onward', async () => {
     const user = userEvent.setup()
     render(<Week onStart={() => {}} today={WEDNESDAY_DAY} onShowWeek={() => {}} onOpenDay={() => {}} onOpenComingUp={() => {}} />)
