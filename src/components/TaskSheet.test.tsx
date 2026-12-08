@@ -29,10 +29,14 @@ function show(task: Task, more: Partial<SheetContext> = {}, orderMessage?: strin
   return handlers
 }
 
+// #122: every field is named by its visible label, but for these two: the name field is the
+// sheet's title, and at or by sits inside Time (optional), showing its choice.
+const NAMED_OFF_SCREEN = ['Name', 'By or at']
+
 describe('TaskSheet', () => {
   it('shows what the offer says: heading, link, When, the actions', () => {
     show(session, { swapSources: [bike] })
-    expect(unlabelledControls(document.body, { except: ['Name', 'By or at'] })).toEqual([]) // #122: the name is the sheet's title; at or by shows its choice
+    expect(unlabelledControls(document.body, { except: NAMED_OFF_SCREEN })).toEqual([])
 
     expect(screen.getByRole('heading', { name: 'Goal session' })).toBeTruthy()
     expect(screen.getByRole('button', { name: "From Be strong's weekly target ›" })).toBeTruthy()
@@ -58,7 +62,7 @@ describe('TaskSheet', () => {
     const { onSave } = show(haircut)
 
     await userEvent.click(screen.getByRole('radio', { name: 'In the bank' }))
-    expect(unlabelledControls(document.body, { except: ['Name', 'By or at'] })).toEqual([]) // #122: the name is the sheet's title; at or by shows its choice
+    expect(unlabelledControls(document.body, { except: NAMED_OFF_SCREEN })).toEqual([])
 
     expect(screen.queryByLabelText('Day')).toBeNull()
     expect(screen.getByLabelText('Due by (optional)')).toBeTruthy()

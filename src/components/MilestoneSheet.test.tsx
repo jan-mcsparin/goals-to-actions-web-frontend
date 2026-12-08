@@ -47,7 +47,7 @@ describe('MilestoneSheet', () => {
     const user = userEvent.setup()
     const view = { heading: 'Milestone 2 of 4', checkIn: true, notYetLine: "Not yet at the last check-in. It stays Next until it's hit.", orderable: false, readOnly: false }
     const { onCheckIn } = renderSheet(view, 'next', { measurableLine: 'Line next', targetDate: '2026-11-30' }, { checkInTarget: { milestoneId: 'next', measurableLine: 'Line next' } })
-expect(unlabelledControls(document.body)).toEqual([]) // #122
+    expect(unlabelledControls(document.body)).toEqual([]) // #122
 
     expect(screen.getByRole('heading', { name: 'Milestone 2 of 4' })).toBeDefined()
     expect(screen.getByText("Not yet at the last check-in. It stays Next until it's hit.")).toBeDefined()
