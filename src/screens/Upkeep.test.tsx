@@ -42,7 +42,7 @@ function fakeTimeouts() {
 
 describe('Keep life running', () => {
   it('pins the way back, the heading and its one line at the top', async () => {
-    render(<Upkeep today={WEDNESDAY_DAY} onBack={() => {}} />)
+    render(<Upkeep today={WEDNESDAY_DAY} onBack={() => {}} onAddRecurring={() => {}} />)
 
     const heading = await screen.findByRole('heading', { level: 1, name: 'Keep life running' })
     const top = heading.closest('.screen-top') as HTMLElement
@@ -50,14 +50,23 @@ describe('Keep life running', () => {
     expect(within(top).getByText('The things that have to happen, under no goal.')).toBeDefined()
   })
 
+  it('offers + Add recurring under the recurring items (M9)', async () => {
+    const user = userEvent.setup()
+    const onAddRecurring = vi.fn()
+    render(<Upkeep today={WEDNESDAY_DAY} onBack={() => {}} onAddRecurring={onAddRecurring} />)
+
+    await user.click(await screen.findByRole('button', { name: '+ Add recurring' }))
+    expect(onAddRecurring).toHaveBeenCalledOnce()
+  })
+
   it('lists the recurring items with no aspiration and their repeat rule', async () => {
-    render(<Upkeep today={WEDNESDAY_DAY} onBack={() => {}} />)
+    render(<Upkeep today={WEDNESDAY_DAY} onBack={() => {}} onAddRecurring={() => {}} />)
 
     expect(rows(await screen.findByRole('region', { name: 'Recurring' }))).toEqual([['Pay rent', 'Monthly on the 1st']])
   })
 
   it('lists the loose tasks still to do, with where each sits and its due date', async () => {
-    render(<Upkeep today={WEDNESDAY_DAY} onBack={() => {}} />)
+    render(<Upkeep today={WEDNESDAY_DAY} onBack={() => {}} onAddRecurring={() => {}} />)
 
     const todo = rows(await screen.findByRole('region', { name: 'To do' }))
     expect(todo).toHaveLength(15)
@@ -75,15 +84,16 @@ describe('Keep life running', () => {
     expect(todo.map(([title]) => title)).not.toContain('Lift: bench day')
   })
 
-  it('opens only recurring items: the tasks just show, besides the way back', async () => {
+  it('opens recurring items and + Add recurring: the tasks just show, besides the way back', async () => {
     const user = userEvent.setup()
     const onBack = vi.fn()
-    render(<Upkeep today={WEDNESDAY_DAY} onBack={onBack} />)
+    render(<Upkeep today={WEDNESDAY_DAY} onBack={onBack} onAddRecurring={() => {}} />)
     await screen.findByRole('region', { name: 'To do' })
 
     expect(screen.getAllByRole('button').map((button) => button.getAttribute('aria-label') ?? button.textContent)).toEqual([
       'Back to Aspirations',
       'Pay rentMonthly on the 1st',
+      '+ Add recurring',
     ])
     expect(within(screen.getByRole('region', { name: 'To do' })).queryByRole('button')).toBeNull()
     expect(screen.queryByRole('checkbox')).toBeNull()
@@ -95,7 +105,7 @@ describe('Keep life running', () => {
 
   it('says so when there is nothing on either side', async () => {
     vi.mocked(getUpkeep).mockResolvedValueOnce({ recurringItems: [], tasks: [] })
-    render(<Upkeep today={WEDNESDAY_DAY} onBack={() => {}} />)
+    render(<Upkeep today={WEDNESDAY_DAY} onBack={() => {}} onAddRecurring={() => {}} />)
 
     expect(await screen.findByText('No recurring items.')).toBeDefined()
     expect(screen.getByText('Nothing waiting.')).toBeDefined()
@@ -103,7 +113,7 @@ describe('Keep life running', () => {
 
   it('says so calmly when loading fails, and still offers the way back', async () => {
     vi.mocked(getUpkeep).mockRejectedValueOnce(new Error('offline'))
-    render(<Upkeep today={WEDNESDAY_DAY} onBack={() => {}} />)
+    render(<Upkeep today={WEDNESDAY_DAY} onBack={() => {}} onAddRecurring={() => {}} />)
 
     const message = await screen.findByRole('status')
     expect(message.className).toBe('screen-message')
@@ -115,7 +125,7 @@ describe('Keep life running', () => {
     fakeTimeouts()
     vi.mocked(getUpkeep).mockRejectedValueOnce(new Error('offline'))
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
-    render(<Upkeep today={WEDNESDAY_DAY} onBack={() => {}} />)
+    render(<Upkeep today={WEDNESDAY_DAY} onBack={() => {}} onAddRecurring={() => {}} />)
 
     const message = await screen.findByRole('button', { name: "Couldn't load this page. Try again in a moment." })
     act(() => vi.advanceTimersByTime(60_000))
@@ -129,7 +139,7 @@ describe('Keep life running', () => {
 describe('Keep life running, a recurring item', () => {
   async function openRent() {
     const user = userEvent.setup()
-    render(<Upkeep today={WEDNESDAY_DAY} onBack={() => {}} />)
+    render(<Upkeep today={WEDNESDAY_DAY} onBack={() => {}} onAddRecurring={() => {}} />)
     const recurring = await screen.findByRole('region', { name: 'Recurring' })
     await user.click(within(recurring).getByRole('button', { name: /Pay rent/ }))
     return { user, recurring, sheet: screen.getByRole('dialog', { name: 'Edit recurring item' }) }

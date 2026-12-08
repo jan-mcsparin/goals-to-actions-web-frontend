@@ -495,7 +495,7 @@ describe('Aspiration, deleting it', () => {
     expect(within(other).getByText('Be strong')).toBeDefined()
     expect(screen.queryByRole('region', { name: 'Be fit' })).toBeNull()
 
-    render(<Upkeep today={TODAY} onBack={vi.fn()} />)
+    render(<Upkeep today={TODAY} onBack={vi.fn()} onAddRecurring={() => {}} />)
     expect(await screen.findByText('Stretch')).toBeDefined()
   })
 

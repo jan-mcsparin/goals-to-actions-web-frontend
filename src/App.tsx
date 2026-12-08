@@ -162,7 +162,13 @@ function App() {
               onCancelSignOut={session.cancelSignOut}
             />
           )}
-          {current.screen === 'upkeep' && <Upkeep today={today} onBack={() => goTo({ screen: 'aspirations' })} />}
+          {current.screen === 'upkeep' && (
+            <Upkeep
+              today={today}
+              onBack={() => goTo({ screen: 'aspirations' })}
+              onAddRecurring={() => openAdd({ tab: 'recurring' })}
+            />
+          )}
           {current.screen === 'aspiration' && (
             <Aspiration
               key={current.aspirationId}

@@ -34,7 +34,7 @@ const SCREENS: [string, () => ReactElement, string][] = [
   ['Week', () => <Week today={TODAY} onShowWeek={none} onOpenDay={none} onOpenComingUp={none} onStart={none} />, 'This week'],
   ['Coming up', () => <ComingUp today="2026-11-11" backTo="Week" onBack={none} onOpenDay={none} onOpenGoal={none} onShowWeek={none} />, 'Coming up'],
   ['Aspirations', () => <Aspirations today="2026-11-11" onOpenAspiration={none} onOpenGoal={none} onOpenUpkeep={none} onOpenSettings={none} onStart={none} />, 'Aspirations'],
-  ['Keep life running', () => <Upkeep today={TODAY} onBack={none} />, 'Keep life running'],
+  ['Keep life running', () => <Upkeep today={TODAY} onBack={none} onAddRecurring={() => {}} />, 'Keep life running'],
   ['Settings', () => <Settings onBack={none} onSignOut={none} />, 'Settings'],
 ]
 

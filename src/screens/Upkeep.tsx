@@ -12,9 +12,11 @@ import './Upkeep.css'
 type UpkeepProps = {
   today: string
   onBack: () => void
+  // + Add recurring: the Add sheet's Recurring tab, under no aspiration (M9).
+  onAddRecurring: () => void
 }
 
-export function Upkeep({ today, onBack }: UpkeepProps) {
+export function Upkeep({ today, onBack, onAddRecurring }: UpkeepProps) {
   const { view, message, clearMessage, recurringItems, reload } = useUpkeep(today)
   const recurringEdit = useRecurringEdit(recurringItems, reload)
   // With nothing loaded, the message is all there is, so it stays.
@@ -48,6 +50,9 @@ export function Upkeep({ today, onBack }: UpkeepProps) {
                 ))}
               </ul>
             )}
+            <button type="button" className="upkeep-add" onClick={onAddRecurring}>
+              + Add recurring
+            </button>
           </section>
 
           <section className="upkeep-section" aria-labelledby="upkeep-todo">
