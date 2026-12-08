@@ -13,4 +13,4 @@
 - [x] 8. Target changes take effect this week: no "From next week"; goal page uses the current week
 - [x] Checkpoint 3: tests, lint, build; review, with fixes
 - [x] 9. Docs (parent repo): screens README, checks 07, 11, 12 and a mid-week check, brief status; specs README decision 21
-- [ ] 10. The check at 390 px against the real API, then the PRs (web-frontend closes #118; the docs PR)
+- [x] 10. The check at 390 px against the real API, then the PRs (web-frontend closes #118; the docs PR)
