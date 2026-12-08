@@ -32,3 +32,17 @@ export function fromLocalDay(day: string): Date {
 export function weekAfter(week: string): string {
   return toLocalDay(addDays(fromLocalDay(week), 7))
 }
+
+// The week a day from today on is in: its own, or the current week when that's later, as a
+// leftover day after a mid-week wrap-up is (spec 118; the API's OpenWeeks.week_for).
+export function weekForDay(day: string, currentWeek: string): string {
+  const own = mondayOfDay(day)
+  return own > currentWeek ? own : currentWeek
+}
+
+// The week a waiting step done on a day goes in: the current week for one of its days (its
+// leftover days included, from `firstDay`), else the day's own week, since a late check-off can
+// be dated weeks back. Not weekForDay (the API's week_done_in).
+export function weekDoneIn(day: string, currentWeek: string, firstDay: string): string {
+  return day >= firstDay && day < currentWeek ? currentWeek : mondayOfDay(day)
+}
