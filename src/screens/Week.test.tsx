@@ -259,7 +259,6 @@ describe('Week', () => {
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
     render(<Stepping today={SUNDAY_DAY} />)
 
-    await user.click(await screen.findByRole('button', { name: 'Next week' }))
     await user.click(await screen.findByRole('button', { name: 'Wrap up this week' }))
     await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Wrap up this week' }))
     expect(await screen.findByRole('status')).toBeDefined()
@@ -576,26 +575,43 @@ describe('Week, next week', () => {
 })
 
 describe('Week, wrapping up', () => {
+  async function planned(today = WEDNESDAY_DAY) {
+    await planNextWeek('2026-11-16')
+    render(<Stepping today={today} />)
+    await screen.findByRole('region', { name: 'Days' })
+  }
+
   async function openSheet() {
-    await sundayEvening()
-    render(<Stepping today={SUNDAY_DAY} />)
-    await userEvent.click(await screen.findByRole('button', { name: 'Next week' }))
+    await planned()
     await userEvent.click(await screen.findByRole('button', { name: 'Wrap up this week' }))
     return await screen.findByRole('dialog')
   }
 
-  it("is offered on next week only, and opens a sheet of what carries over and what ends", async () => {
-    await sundayEvening()
-    render(<Stepping today={SUNDAY_DAY} />)
+  it('is offered at the bottom of this week once next week is planned, any day, with when it closes otherwise', async () => {
+    await planned()
+
+    expect(await screen.findByRole('button', { name: 'Wrap up this week' })).toBeDefined()
+    expect(screen.getByText("Whenever you like. If you don't, it closes on its own when Sunday ends.")).toBeDefined()
+  })
+
+  it("isn't offered before next week is planned, nor on next week", async () => {
+    render(<Stepping today={WEDNESDAY_DAY} />)
     await screen.findByRole('region', { name: 'Days' })
     expect(screen.queryByRole('button', { name: 'Wrap up this week' })).toBeNull()
 
-    await userEvent.click(screen.getByRole('button', { name: 'Next week' }))
-    await userEvent.click(await screen.findByRole('button', { name: 'Wrap up this week' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Plan next week ›' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Plan next week' }))
+    await screen.findByText(/^Planned Wednesday/)
 
-    const sheet = await screen.findByRole('dialog')
-    expect(within(within(sheet).getByRole('region', { name: 'Carries over to next week' })).getByText('Call the dentist')).toBeDefined()
-    expect(within(within(sheet).getByRole('region', { name: 'Ends with this week' })).getByText('Lift: deadlift day')).toBeDefined()
+    expect(screen.queryByRole('button', { name: 'Wrap up this week' })).toBeNull()
+  })
+
+  it('opens a sheet that tells the week as it is', async () => {
+    const sheet = await openSheet()
+
+    expect(within(sheet).getByText(/^\d+ of \d+ done this week\.$/)).toBeDefined()
+    expect(within(sheet).getByText(/things? you added moves? to next week's bank/)).toBeDefined()
+    expect(within(sheet).getByText(/can.t be undone/)).toBeDefined()
   })
 
   it('makes next week the current one when confirmed', async () => {
@@ -604,8 +620,8 @@ describe('Week, wrapping up', () => {
     await userEvent.click(within(sheet).getByRole('button', { name: 'Wrap up this week' }))
 
     expect(wrapUpWeek).toHaveBeenCalledWith('2026-11-09')
-    expect(await screen.findByRole('heading', { level: 1, name: 'This week' })).toBeDefined()
-    expect(screen.getByText('Nov 16–22')).toBeDefined()
+    await waitFor(() => expect(screen.getByText('Nov 16–22')).toBeDefined())
+    expect(screen.getByRole('heading', { level: 1, name: 'This week' })).toBeDefined()
     expect(screen.queryByRole('button', { name: 'Wrap up this week' })).toBeNull()
   })
 
@@ -616,7 +632,7 @@ describe('Week, wrapping up', () => {
     await userEvent.click(within(sheet).getByRole('button', { name: 'Wrap up this week' }))
 
     expect(await screen.findByText("Couldn't wrap up the week. Nothing changed.")).toBeDefined()
-    expect(screen.getByRole('heading', { level: 1, name: 'Next week' })).toBeDefined()
+    expect(screen.getByText('Nov 9–15')).toBeDefined()
   })
 })
 

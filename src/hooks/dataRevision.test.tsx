@@ -131,7 +131,7 @@ describe('useWeek after a failed save', () => {
     // Sunday evening, so the week can be wrapped up; placing a task is queued and never fails.
     await planNextWeekOnSundayEvening()
     vi.setSystemTime(new Date(2026, 10, 15, 18, 0))
-    const hook = renderWithRevision(() => useWeek('2026-11-15', '2026-11-16', () => {}))
+    const hook = renderWithRevision(() => useWeek('2026-11-15', undefined, () => {}))
     await waitFor(() => expect(hook.result.current.week).toBeDefined())
     vi.mocked(wrapUpWeek).mockRejectedValueOnce(new Error('offline'))
     await act(async () => hook.result.current.wrapUp?.confirm())

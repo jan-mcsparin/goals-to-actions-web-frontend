@@ -279,11 +279,25 @@ function summaryTitle(task: Task): string {
   return task.timeOfDay ? `${task.title} ${timeLabel(task.timeOfDay)}` : task.title
 }
 
-// What the wrap-up sheet lists: each unfinished task by what closing the week does to it, as the
-// API says in `atClose` (the phone doesn't work this out).
-export function wrapUpLists(plan: Week): { carriesOver: Task[]; ends: Task[] } {
-  return {
-    carriesOver: plan.tasks.filter((task) => task.atClose === 'carriesOver'),
-    ends: plan.tasks.filter((task) => task.atClose === 'ends'),
-  }
+// What the wrap-up sheet says (d5): how the week went, then what closing it does to what's
+// still open, as the API says in `atClose` (the phone doesn't work this out). Drawn from the week
+// as it is, queued ticks included, so a task done since the read neither carries over nor lapses.
+export function wrapUpLines(plan: Week): string[] {
+  const kept = plan.tasks.filter((task) => task.state !== 'dropped')
+  const open = kept.filter((task) => task.state === 'open')
+  const carries = open.filter((task) => task.atClose === 'carriesOver').length
+  const lapses = open.filter((task) => task.atClose === 'ends').length
+  const done = kept.filter(isDone).length
+  const what = [
+    carries > 0 &&
+      (carries === 1 ? "1 thing you added moves to next week's bank." : `${carries} things you added move to next week's bank.`),
+    lapses > 0 &&
+      (lapses === 1
+        ? '1 session or recurring task just lapses; next week has its own.'
+        : `${lapses} sessions and recurring tasks just lapse; next week has its own.`),
+  ].filter((part) => part !== false)
+  return [
+    `${done} of ${kept.length} done this week.`,
+    what.length > 0 ? what.join(' ') : 'Everything is done. Nothing to carry over.',
+  ]
 }

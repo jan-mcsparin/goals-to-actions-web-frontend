@@ -2,7 +2,7 @@
 
 - [x] 1. Contract and client: `planNextWeek`, `setPlanNextWeek`, `plannedOn`; mock opens on request or by the setting
 - [x] 2. Week: Plan next week ›, Next week ›, expected label, notes before and after, offline and 409
-- [ ] 3. Wrap up on this week any day once next week is open; sheet from the week as it is (L7)
+- [x] 3. Wrap up on this week any day once next week is open; sheet from the week as it is (L7)
 - [ ] Checkpoint 1: tests, lint, build by a Sonnet agent
 - [ ] 4. `weekForDay` and `weekDoneIn`; the mock's leftover days after a mid-week wrap-up
 - [ ] 5. The phone follows the rule: `useDay`, `replay`, `add`, `taskSheet`, `steps` (offline included)

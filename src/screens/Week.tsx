@@ -144,15 +144,17 @@ export function Week({ today, week: shown, onShowWeek, onOpenDay, onOpenComingUp
       )}
 
       {wrapUp && (
-        <button type="button" className="week-wrap-up" onClick={() => setWrapping(true)}>
-          Wrap up this week
-        </button>
+        <div className="week-wrap-up">
+          <button type="button" className="week-wrap-up-link" onClick={() => setWrapping(true)}>
+            Wrap up this week
+          </button>
+          <p>Whenever you like. If you don't, it closes on its own when Sunday ends.</p>
+        </div>
       )}
 
       <WrapUpSheet
         open={wrapping && wrapUp !== undefined}
-        carriesOver={wrapUp?.carriesOver ?? []}
-        ends={wrapUp?.ends ?? []}
+        lines={wrapUp?.lines ?? []}
         onConfirm={() => {
           setWrapping(false)
           wrapUp?.confirm()

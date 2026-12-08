@@ -26,7 +26,7 @@ import {
   weekTitle,
   type DaySummary,
   type WeekNote,
-  wrapUpLists,
+  wrapUpLines,
   type ProgressRow,
 } from '../domain/week.ts'
 import { storedCurrentAndNext } from '../storage/currentWeek.ts'
@@ -81,8 +81,9 @@ export type UseWeek = {
   deleting: UseDelete<Task>
   // Not this time, or Not doing it: a drop, asked once and sent as Delete is.
   removing: UseDelete<Task>
-  // What the wrap-up sheet lists (titles), and the wrap-up itself. Offered on an open next week.
-  wrapUp?: { carriesOver: string[]; ends: string[]; confirm: () => void }
+  // What the wrap-up sheet says, and the wrap-up itself. Offered on this week once next week is
+  // open, on any day (spec 118).
+  wrapUp?: { lines: string[]; confirm: () => void }
 }
 
 // The current week, and next week once it's open: as stored, then fresh. The current one
@@ -164,8 +165,6 @@ export function useWeek(today: string, shown: string | undefined, onShowWeek: (w
       })
   }
 
-  const isOpenNext = next !== undefined && monday === next.week
-  const lists = current ? wrapUpLists(current) : { carriesOver: [], ends: [] }
   return {
     title: weekTitle(monday, thisWeek),
     range: weekRange(monday),
@@ -185,13 +184,10 @@ export function useWeek(today: string, shown: string | undefined, onShowWeek: (w
     save,
     deleting,
     removing,
-    wrapUp: isOpenNext
-      ? {
-          carriesOver: lists.carriesOver.map((task) => task.title),
-          ends: lists.ends.map((task) => task.title),
-          confirm: confirmWrapUp,
-        }
-      : undefined,
+    wrapUp:
+      current && next !== undefined && monday === thisWeek
+        ? { lines: wrapUpLines(current), confirm: confirmWrapUp }
+        : undefined,
   }
 }
 

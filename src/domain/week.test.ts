@@ -17,7 +17,7 @@ import {
   weekProgress,
   weekRange,
   weekTitle,
-  wrapUpLists,
+  wrapUpLines,
 } from './week.ts'
 import { aTask } from '../test/tasks.ts'
 import { aWeekRead } from '../test/weeks.ts'
@@ -322,8 +322,8 @@ describe('pickableDays', () => {
   })
 })
 
-describe('wrapUpLists', () => {
-  it("sorts a week's unfinished tasks by what closing does to them, in the order given", () => {
+describe('wrapUpLines (spec 118, d5)', () => {
+  it('says how the week went, what moves to next week and what lapses', () => {
     const plan = week([
       task('mow', undefined, { atClose: 'carriesOver' }),
       task('lift', '2026-11-12', { atClose: 'ends' }),
@@ -332,14 +332,31 @@ describe('wrapUpLists', () => {
       task('done', '2026-11-10', { state: 'done', atClose: null }),
     ])
 
-    const { carriesOver, ends } = wrapUpLists(plan)
-
-    expect(carriesOver.map((item) => item.id)).toEqual(['mow', 'call'])
-    expect(ends.map((item) => item.id)).toEqual(['lift', 'run'])
+    expect(wrapUpLines(plan)).toEqual([
+      '1 of 5 done this week.',
+      "2 things you added move to next week's bank. 2 sessions and recurring tasks just lapse; next week has its own.",
+    ])
   })
 
-  it('has two empty lists when everything is done', () => {
-    expect(wrapUpLists(week([task('done', '2026-11-10', { state: 'done' })]))).toEqual({ carriesOver: [], ends: [] })
+  it('words one of each in the singular, and leaves out what has none', () => {
+    expect(wrapUpLines(week([task('mow', undefined, { atClose: 'carriesOver' })]))[1]).toBe(
+      "1 thing you added moves to next week's bank.",
+    )
+    expect(wrapUpLines(week([task('lift', '2026-11-12', { atClose: 'ends' })]))[1]).toBe(
+      '1 session or recurring task just lapses; next week has its own.',
+    )
+  })
+
+  it('counts the week as it is: a task ticked since the read is done, not carried or lapsed', () => {
+    const ticked = task('lift', '2026-11-12', { state: 'done', atClose: 'ends' })
+
+    expect(wrapUpLines(week([ticked]))).toEqual(['1 of 1 done this week.', 'Everything is done. Nothing to carry over.'])
+  })
+
+  it('leaves out dropped tasks', () => {
+    const plan = week([task('done', '2026-11-10', { state: 'done' }), task('gone', '2026-11-11', { state: 'dropped', atClose: null })])
+
+    expect(wrapUpLines(plan)[0]).toBe('1 of 1 done this week.')
   })
 })
 
