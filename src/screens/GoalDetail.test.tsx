@@ -510,7 +510,7 @@ describe('GoalDetail, the not-yet card', () => {
     expect(within(card).getByText('Bench 155, squat 300, deadlift 345')).toBeDefined()
     expect(
       within(card).getByText(
-        'You started at bench 145, squat 275, deadlift 315. Now: bench 152, squat 300, deadlift 340.',
+        'You started at “Bench 145, squat 275, deadlift 315”. Now: “Bench 152, squat 300, deadlift 340”.',
       ),
     ).toBeDefined()
   })
@@ -593,7 +593,7 @@ describe('GoalDetail, checking in', () => {
     await user.click(within(sheet).getByRole('button', { name: 'Not yet' }))
 
     const card = screen.getByRole('region', { name: 'Not yet' })
-    expect(within(card).getByText('You started at 5k in 31 minutes. Now: 10k in 57 minutes.')).toBeDefined()
+    expect(within(card).getByText('You started at “5k in 31 minutes”. Now: “10k in 57 minutes”.')).toBeDefined()
   })
 
   it('with every milestone hit, hitting the goal itself marks it reached', async () => {

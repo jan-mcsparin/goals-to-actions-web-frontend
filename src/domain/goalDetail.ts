@@ -621,13 +621,13 @@ function nextCheckIn({ goal, milestones }: GoalDetail): NextCheckIn {
 
 const WHENEVER = 'Whenever you choose'
 
-// Leads with progress since the baseline: "You started at … Now: …".
+// Leads with progress since the baseline, quoting what the person typed: "You started at “…”. Now: “…”."
 function notYetCard({ goal, milestones }: GoalDetail): NotYetCard | undefined {
   const notYet = milestones.find((milestone) => milestone.status === 'notYet')
   if (!notYet) return undefined
   const parts = [
-    goal.baseline && `You started at ${lowerFirst(goal.baseline)}.`,
-    notYet.result && `Now: ${lowerFirst(notYet.result)}.`,
+    goal.baseline && `You started at “${goal.baseline}”.`,
+    notYet.result && `Now: “${notYet.result}”.`,
   ].filter(Boolean)
   return {
     milestoneId: notYet.id,
@@ -661,8 +661,4 @@ export function dayLabel(day: string, today: string): string {
   const date = fromLocalDay(day)
   const sameYear = date.getFullYear() === fromLocalDay(today).getFullYear()
   return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', ...(!sameYear && { year: 'numeric' }) })
-}
-
-function lowerFirst(text: string): string {
-  return text.charAt(0).toLowerCase() + text.slice(1)
 }

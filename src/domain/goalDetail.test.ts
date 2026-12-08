@@ -418,7 +418,7 @@ describe('goalPage next check-in', () => {
 })
 
 describe('goalPage not-yet card', () => {
-  it('leads with the baseline, then the result, for the first not-yet milestone', () => {
+  it('leads with the baseline, then the result, quoted as typed, for the first not-yet milestone', () => {
     const page = current(
       detail({ milestones: [milestone('m1', 'notYet', { result: 'Bench 150, squat 295, deadlift 340', targetDate: '2026-11-08' })] }),
     )
@@ -427,7 +427,7 @@ describe('goalPage not-yet card', () => {
       milestoneId: 'm1',
       measurableLine: 'Line m1',
       targetDate: '2026-11-08',
-      progress: 'You started at bench 145, squat 275, deadlift 315. Now: bench 150, squat 295, deadlift 340.',
+      progress: 'You started at “Bench 145, squat 275, deadlift 315”. Now: “Bench 150, squat 295, deadlift 340”.',
     })
   })
 
@@ -436,8 +436,8 @@ describe('goalPage not-yet card', () => {
     const noBaseline = current(detail({ goal: goal({ baseline: null }), milestones: [milestone('m1', 'notYet', { result: 'Bench 150' })] }))
     const neither = current(detail({ goal: goal({ baseline: null }), milestones: [milestone('m1', 'notYet')] }))
 
-    expect(noResult.notYet?.progress).toBe('You started at bench 145, squat 275, deadlift 315.')
-    expect(noBaseline.notYet?.progress).toBe('Now: bench 150.')
+    expect(noResult.notYet?.progress).toBe('You started at “Bench 145, squat 275, deadlift 315”.')
+    expect(noBaseline.notYet?.progress).toBe('Now: “Bench 150”.')
     expect(neither.notYet?.progress).toBeUndefined()
     expect(current(detail()).notYet).toBeUndefined()
   })
