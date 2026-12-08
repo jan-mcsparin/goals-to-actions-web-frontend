@@ -3,11 +3,11 @@
 // place in priority; a retired one only what it has seen and what it paused.
 // Nothing here paces or warns.
 import { fromLocalDay, mondayOfDay } from '../api/dates.ts'
-import type { Aspiration, AspirationDetail, Goal, ListedGoal, RecurringItem } from '../api/types.ts'
+import type { Aspiration, AspirationDetail, Goal, ListedGoal, RecurringItem, Week } from '../api/types.ts'
 import { goalProgress, weekCount } from './aspirations.ts'
-import { progressLine, targetLine } from './targets.ts'
+import { progressLine } from './targets.ts'
 import { dayLabel } from './goalDetail.ts'
-import { daysLeft, daysLeftLabel } from './week.ts'
+import { daysLeft, daysLeftIn, daysLeftLabel } from './week.ts'
 import { repeatText } from './recurring.ts'
 
 export type GoalCard = {
@@ -61,7 +61,8 @@ export type RetiredPage = {
 
 export type AspirationPage = ActivePage | RetiredPage
 
-export function aspirationPage(detail: AspirationDetail, today: string): AspirationPage {
+// `current` is the current week as stored: after a mid-week wrap-up its days start early.
+export function aspirationPage(detail: AspirationDetail, today: string, current?: Pick<Week, 'week' | 'days'>): AspirationPage {
   const { aspiration } = detail
   const heading = {
     aspirationId: aspiration.id,
@@ -96,7 +97,7 @@ export function aspirationPage(detail: AspirationDetail, today: string): Aspirat
       week: {
         done: week.done,
         total: week.total,
-        label: `${week.done} of ${week.total} · ${daysLeftLabel(daysLeft(mondayOfDay(today), today))}`,
+        label: `${week.done} of ${week.total} · ${daysLeftLabel(current ? daysLeftIn(current, today) : daysLeft(mondayOfDay(today), today))}`,
       },
     }),
     activeGoalsLine: `${active.length} active`,
@@ -168,8 +169,7 @@ function goalCard(goal: ListedGoal, detail: AspirationDetail): GoalCard {
 function weekLineFor(goal: Goal, detail: AspirationDetail): string | undefined {
   if (goal.type !== 'building' || goal.status !== 'active') return undefined
   const week = detail.weekGoals.find((candidate) => candidate.id === goal.id)
-  if (!week && goal.weeklyTarget) return `From next week: ${targetLine(goal.weeklyTarget)}`
-  if (!week) return 'No weekly target yet'
+  if (!week) return goal.weeklyTarget ? undefined : 'No weekly target yet'
   return `This week: ${progressLine(week.progress, week.weeklyTarget)}`
 }
 

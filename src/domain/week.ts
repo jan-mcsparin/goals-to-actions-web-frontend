@@ -62,13 +62,18 @@ export function daysLeft(weekOf: string, today: string): number {
   return daysOf(weekOf).filter((day) => day >= today).length
 }
 
+// Today through Sunday of a week as read: its leftover days count after a mid-week wrap-up.
+export function daysLeftIn(plan: Pick<Week, 'week' | 'days'>, today: string): number {
+  return datesOf(plan).filter((day) => day >= today).length
+}
+
 export function daysLeftLabel(count: number): string {
   return `${count} ${count === 1 ? 'day' : 'days'} left`
 }
 
 // Done and the target are the API's; this only words the pacing from the tasks still ahead.
 export function weekProgress(plan: Week, today: string): ProgressRow[] {
-  const left = datesOf(plan).filter((day) => day >= today).length
+  const left = daysLeftIn(plan, today)
   return byPriority(plan.goals).map((goal) => {
     const goalTasks = plan.tasks.filter((task) => task.goalId === goal.id)
     const plannedAhead = goalTasks.filter((task) => isPlannedOnOrAfter(task, today)).length

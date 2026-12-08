@@ -156,24 +156,22 @@ describe('aspirationPage, active', () => {
     expect(page.goals[0].weekLine).toBe('This week: 1 of 3 lifting sessions')
   })
 
-  it("reads an amount goal's week as the total logged, and its next-week target over its sessions (#32)", () => {
+  it("reads an amount goal's week as the total logged (#32)", () => {
     const onWeek = activePage({
       goals: [goal('run')],
       weeklyTargets: [amountTarget('run', 25, 4)],
       weekGoals: [amountWeekGoal('run', 'fit', 14, 25, 4)],
     })
-    const nextWeek = activePage({ goals: [goal('run')], weeklyTargets: [amountTarget('run', 25, 4)] })
 
     expect(onWeek.goals[0].weekLine).toBe('This week: 14 of 25 miles')
-    expect(nextWeek.goals[0].weekLine).toBe('From next week: 25 miles over 4 sessions')
   })
 
-  // A goal made once next week is open gets a target that starts next week, so this week's
-  // read doesn't list it.
-  it('says when a target starts next week, for a goal not on this week', () => {
+  // A target is in force from the current week on (spec 118): none waits for next week, so a
+  // goal with one that the week read doesn't list has no line rather than a guess.
+  it('never says a target starts next week', () => {
     const page = activePage({ goals: [goal('strong')], weeklyTargets: [target('strong', 3, 'lifting sessions')] })
 
-    expect(page.goals[0].weekLine).toBe('From next week: 3 lifting sessions')
+    expect(page.goals[0].weekLine).toBeUndefined()
   })
 
   it('says "No weekly target yet" for a building goal without one', () => {

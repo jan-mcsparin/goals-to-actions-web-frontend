@@ -210,9 +210,9 @@ export function useGoal(goalId: string, from: GoalOrigin, today: string): UseGoa
     if (!target) return
     const kindChanges = detail?.goal.weeklyTarget?.kind !== target.kind
     saveOptimistically(
-      (before) => withTarget(before, target, today),
+      (before) => withTarget(before, target, today, weeks.thisWeek),
       () => setWeeklyTarget(goalId, target),
-      (shown, saved: SavedGoal) => withSavedTarget(shown, saved, today),
+      (shown, saved: SavedGoal) => withSavedTarget(shown, saved, today, weeks.thisWeek),
       // A target raised late in the week says how many of its sessions fit.
       { readAfter: kindChanges, said: savedTargetLine },
     )

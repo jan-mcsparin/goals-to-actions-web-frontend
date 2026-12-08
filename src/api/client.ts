@@ -370,9 +370,10 @@ function sessionsThisWeekOf(goalId: string): number | null {
   return target ? Math.min(target.sessions, daysLeftIn(week)) : null
 }
 
+// From today through Sunday, the week's leftover days included after a mid-week wrap-up.
 function daysLeftIn(week: string): number {
   const today = toLocalDay(new Date())
-  return weekDays(week).filter((day) => day >= today).length
+  return weekDays(week, firstDayOf(week)).filter((day) => day >= today).length
 }
 
 // As the API names a goal's sessions (API #71): a count's unit in the singular ("lifting
