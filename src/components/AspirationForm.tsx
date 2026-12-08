@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef } from 'react'
-import type { AspirationDraft } from '../domain/add.ts'
+import { ASPIRATION_LINE, type AspirationDraft } from '../domain/add.ts'
 import './editForm.css'
 
 type AspirationFormProps = {
@@ -9,9 +9,6 @@ type AspirationFormProps = {
   onChange: (changes: Partial<AspirationDraft>) => void
   onSave: () => void
 }
-
-// What an aspiration is, under the fields (#117).
-export const ASPIRATION_LINE = 'Who you want to be, or what you want your life to have. You’ll add goals under it next.'
 
 // The Add sheet's Aspiration tab. Only the name is required; it saves without
 // a why, and nothing asks for one later. Focus stays on the tab, so no

@@ -16,8 +16,9 @@ const KINDS: { value: TargetKind; label: string }[] = [
   { value: 'amount', label: 'Amount' },
 ]
 
-// A weekly target's fields: Count asks how many a week and of what, side by side (#117); Amount asks for a total, its unit
-// and how many sessions. Switching keeps what's typed. Shared by the Goal form and the target sheet.
+// A weekly target's fields: Count asks how many a week and of what, side by side (#117); Amount
+// asks for a total, its unit and how many sessions. Switching keeps what's typed. Shared by the
+// Goal form and the target sheet.
 export function TargetFields({ draft, onChange, unitExample }: TargetFieldsProps) {
   const kindName = useId()
   const sessionsId = useId()

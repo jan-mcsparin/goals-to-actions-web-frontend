@@ -199,6 +199,9 @@ export function goalConfirmation(saved: Pick<SavedGoal, 'type' | 'weeklyTarget' 
 
 export type AspirationDraft = { name: string; why: string }
 
+// What an aspiration is, under the Aspiration form's fields (#117).
+export const ASPIRATION_LINE = 'Who you want to be, or what you want your life to have. You’ll add goals under it next.'
+
 export function aspirationReady(draft: AspirationDraft): boolean {
   return draft.name.trim() !== ''
 }
