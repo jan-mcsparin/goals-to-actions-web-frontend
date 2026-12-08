@@ -92,15 +92,25 @@ export function taskInput(draft: TaskDraft, today: string): NewTask {
   return input
 }
 
-// A goal's choice also has its line when another goal has the same label, to tell them apart.
+// A goal's choice also has its line when another goal has the same label, to tell them apart,
+// and its aspiration too when the line is the same as well.
 export type Choice = { id: string; label: string; detail?: string }
 
 // What the goal picker offers: active goals, by label.
-export function goalChoices(goals: Goal[]): Choice[] {
+export function goalChoices(goals: Goal[], aspirations: Aspiration[] = []): Choice[] {
   const active = goals.filter((goal) => goal.status === 'active')
-  const shared = (label: string) => active.filter((goal) => goal.label === label).length > 1
+  const sharing = (goal: Goal, same: (other: Goal) => boolean) => active.some((other) => other !== goal && same(other))
+  const aspirationName = (goal: Goal) => aspirations.find((aspiration) => aspiration.id === goal.aspirationId)?.name ?? 'No aspiration'
+  function detail(goal: Goal): string | undefined {
+    if (!sharing(goal, (other) => other.label === goal.label)) return undefined
+    if (!sharing(goal, (other) => other.label === goal.label && other.measurableLine === goal.measurableLine)) return goal.measurableLine
+    return `${goal.measurableLine} · ${aspirationName(goal)}`
+  }
   return active
-    .map(({ id, label, measurableLine }) => ({ id, label, ...(shared(label) && { detail: measurableLine }) }))
+    .map((goal) => {
+      const shown = detail(goal)
+      return { id: goal.id, label: goal.label, ...(shown && { detail: shown }) }
+    })
     .sort((a, b) => a.label.localeCompare(b.label))
 }
 

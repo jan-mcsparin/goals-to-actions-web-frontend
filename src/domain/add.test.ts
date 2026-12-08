@@ -197,6 +197,13 @@ describe('goalChoices', () => {
       { id: 'g2', label: 'Verification', detail: 'Check B' },
     ])
   })
+
+  it('adds the aspiration too when the label and line are both shared', () => {
+    const fit: Aspiration = { id: 'a1', name: 'Be fit', why: null, position: 1, retiredOn: null, status: 'active', createdAt: '2026-10-01T09:00:00Z' }
+    const goals = [{ ...goal('g1', 'Lift', 'active', 'Bench 175'), aspirationId: 'a1' }, goal('g2', 'Lift', 'active', 'Bench 175'), goal('g3', 'Lift', 'active', 'Squat 250')]
+
+    expect(goalChoices(goals, [fit]).map((choice) => choice.detail)).toEqual(['Bench 175 · Be fit', 'Bench 175 · No aspiration', 'Squat 250'])
+  })
 })
 
 describe('withOfferedGoal', () => {

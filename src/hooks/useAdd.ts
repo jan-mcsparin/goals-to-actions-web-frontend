@@ -134,7 +134,7 @@ export function useAdd(origin: AddOrigin, today: string, { onSaved, onChanged }:
     getChoices()
       .then((choices) => {
         if (!current) return
-        const goalsOffered = goalChoices(choices.goals)
+        const goalsOffered = goalChoices(choices.goals, choices.aspirations)
         setGoals(goalsOffered)
         setTask((draft) => withOfferedGoal(draft, goalsOffered))
         const offered = aspirationChoices(choices.aspirations)

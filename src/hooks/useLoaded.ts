@@ -34,17 +34,15 @@ export type Loaded<T> = {
 
 // `load` must be stable: a module function, or wrapped in useCallback with the
 // ids it reads, so it changes only when the screen shows something else. `key`
-// names the read and its id, such as `goal/<id>`, and changes with `load`. App, which provides
-// the revision, passes its own.
-export function useLoaded<T>(key: string, load: () => Promise<T>, loadFailed: string, ownRevision?: number): Loaded<T> {
+// names the read and its id, such as `goal/<id>`, and changes with `load`.
+export function useLoaded<T>(key: string, load: () => Promise<T>, loadFailed: string): Loaded<T> {
   const [data, setData] = useState<T>()
   // The key `data` came from: until the new key's data arrives, what's shown
   // still belongs to the old one, and is never kept under the new.
   const [dataKey, setDataKey] = useState<string>()
   const [message, setMessage] = useState<string>()
   const [notFound, setNotFound] = useState(false)
-  const providedRevision = useDataRevision()
-  const revision = ownRevision ?? providedRevision
+  const revision = useDataRevision()
   // Counts every read, so only the newest one lands.
   const newestRead = useRef(0)
 
