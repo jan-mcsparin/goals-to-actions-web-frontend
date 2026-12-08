@@ -15,6 +15,7 @@ import {
   deadlineNote,
   goalReady,
   MONTH_DAY_OPTIONS,
+  monthDayNote,
   NEW_ASPIRATION,
   recurringDraftOf,
   recurringEditInput,
@@ -25,7 +26,8 @@ import {
   taskConfirmation,
   taskInput,
   taskReady,
-  WEEKDAY_OPTIONS,
+  toggleWeekday,
+  WEEKDAY_CHOICES,
   WHEN_LINES,
   withOfferedGoal,
   type GoalDraft,
@@ -34,7 +36,7 @@ import {
   type TaskDraft,
 } from './add.ts'
 import { aWeekRead } from '../test/weeks.ts'
-import { repeatText } from './recurring.ts'
+import { repeatText, type Weekday } from './recurring.ts'
 
 const WEDNESDAY = '2026-11-11'
 const THIS_MONDAY = '2026-11-09'
@@ -425,52 +427,74 @@ describe('recurringReady', () => {
 })
 
 describe('repeat options', () => {
-  it('lists the weekdays from Monday, the 1st to the 28th, and the flexible choices', () => {
-    expect(WEEKDAY_OPTIONS.map((option) => option.label)).toEqual([
-      'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday',
-    ])
-    expect(MONTH_DAY_OPTIONS).toHaveLength(28)
-    expect(MONTH_DAY_OPTIONS[0].label).toBe('1st')
-    expect(MONTH_DAY_OPTIONS[27].label).toBe('28th')
+  it('lists the weekdays from Monday, the 1st to the 30th then the last day, and the flexible choices', () => {
+    expect(WEEKDAY_CHOICES.map((choice) => choice.label)).toEqual(['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'])
+    expect(MONTH_DAY_OPTIONS).toHaveLength(31)
+    expect(MONTH_DAY_OPTIONS[0]).toEqual({ value: '1', label: '1st' })
+    expect(MONTH_DAY_OPTIONS[29]).toEqual({ value: '30', label: '30th' })
+    expect(MONTH_DAY_OPTIONS[30]).toEqual({ value: '31', label: 'Last day' })
     expect(FLEXIBLE_OPTIONS.map((option) => option.label)).toEqual([
       'Once a week', '2 times a week', '3 times a week', '4 times a week', '5 times a week', '6 times a week',
       'Every two weeks', 'Once a month',
     ])
   })
 
-  it('reads each option back as the schedule it labels', () => {
+  it('reads each flexible option back as the schedule it labels', () => {
     const texts = (options: RepeatOption[]) => options.map((option) => repeatText(scheduleOf(option.value)))
-    expect(texts(WEEKDAY_OPTIONS)).toEqual(WEEKDAY_OPTIONS.map((option) => `Every ${option.label}`))
-    expect(texts(MONTH_DAY_OPTIONS)).toEqual(MONTH_DAY_OPTIONS.map((option) => `Monthly on the ${option.label}`))
     expect(texts(FLEXIBLE_OPTIONS)).toEqual(FLEXIBLE_OPTIONS.map((option) => option.label))
-    expect(scheduleOf(WEEKDAY_OPTIONS[1].value)).toEqual({ kind: 'weekly', weekdays: ['tuesday'] })
-    expect(scheduleOf(MONTH_DAY_OPTIONS[0].value)).toEqual({ kind: 'monthly', dayOfMonth: 1 })
     expect(scheduleOf(FLEXIBLE_OPTIONS[2].value)).toEqual({ kind: 'flexible', times: 3, period: 'week' })
     expect(scheduleOf(FLEXIBLE_OPTIONS[6].value)).toEqual({ kind: 'flexible', times: 1, period: 'twoWeeks' })
   })
 
   it('refuses a value that is not an option', () => {
-    expect(() => scheduleOf('weekly:funday')).toThrow()
+    expect(() => scheduleOf('flexible:9:week')).toThrow()
+  })
+})
+
+describe('toggleWeekday', () => {
+  it('turns a day on in week order, and off', () => {
+    expect(toggleWeekday(['thursday'], 'monday')).toEqual(['monday', 'thursday'])
+    expect(toggleWeekday(['monday', 'thursday'], 'monday')).toEqual(['thursday'])
+  })
+
+  it('keeps the last day on', () => {
+    expect(toggleWeekday(['monday'], 'monday')).toEqual(['monday'])
+  })
+})
+
+describe('monthDayNote', () => {
+  it('says a day some months lack falls on their last day', () => {
+    expect(monthDayNote(29)).toBe('In shorter months, the last day.')
+    expect(monthDayNote(30)).toBe('In shorter months, the last day.')
+  })
+
+  it('says nothing for a day every month has, or the last day', () => {
+    expect(monthDayNote(28)).toBeUndefined()
+    expect(monthDayNote(31)).toBeUndefined()
   })
 })
 
 describe('recurringInput', () => {
-  it('starts fixed on Monday, flexible once a week, under the aspiration it was opened for', () => {
+  it('starts every week on Monday, flexible once a week, under the aspiration it was opened for', () => {
     const draft = emptyRecurringDraft('asp-fit')
-    expect(draft).toMatchObject({ name: '', fixedDay: true, aspirationId: 'asp-fit' })
-    expect(scheduleOf(draft.fixed)).toEqual({ kind: 'weekly', weekdays: ['monday'] })
+    expect(draft).toMatchObject({ name: '', fixedDay: true, every: 'week', weekdays: ['monday'], dayOfMonth: 1, aspirationId: 'asp-fit' })
     expect(scheduleOf(draft.flexible)).toEqual({ kind: 'flexible', times: 1, period: 'week' })
     expect(emptyRecurringDraft().aspirationId).toBe('')
   })
 
-  it('saves a fixed day as its schedule, due from today, on Keep life running', () => {
-    const draft = { ...emptyRecurringDraft(), name: 'Take out the trash', fixed: WEEKDAY_OPTIONS[1].value }
+  it('saves its weekdays, due from today, on Keep life running', () => {
+    const draft = { ...emptyRecurringDraft(), name: 'Stretch', weekdays: ['monday', 'thursday'] as Weekday[] }
     expect(recurringInput(draft, WEDNESDAY)).toEqual({
-      name: 'Take out the trash',
+      name: 'Stretch',
       aspirationId: null,
-      schedule: { kind: 'weekly', weekdays: ['tuesday'] },
+      schedule: { kind: 'weekly', weekdays: ['monday', 'thursday'] },
       startsOn: WEDNESDAY,
     })
+  })
+
+  it('saves a day of the month, the last day included', () => {
+    const draft = { ...emptyRecurringDraft(), name: 'Pay the card', every: 'month' as const, dayOfMonth: 31 }
+    expect(recurringInput(draft, WEDNESDAY).schedule).toEqual({ kind: 'monthly', dayOfMonth: 31 })
   })
 
   it('saves a flexible choice, due from today, under its aspiration', () => {
@@ -527,7 +551,9 @@ describe('editing a recurring item', () => {
 
   const schedules: Schedule[] = [
     { kind: 'weekly', weekdays: ['sunday'] },
+    { kind: 'weekly', weekdays: ['monday', 'thursday'] },
     { kind: 'monthly', dayOfMonth: 28 },
+    { kind: 'monthly', dayOfMonth: 31 },
     ...FLEXIBLE_OPTIONS.map((option) => scheduleOf(option.value)),
   ]
 
@@ -541,7 +567,8 @@ describe('editing a recurring item', () => {
   )
 
   it('fills in the name, Fixed day or Flexible, and the aspiration', () => {
-    expect(recurringDraftOf(trash)).toMatchObject({ name: 'Take out the trash', fixedDay: true, aspirationId: 'asp-home' })
+    expect(recurringDraftOf(trash)).toMatchObject({ name: 'Take out the trash', fixedDay: true, every: 'week', weekdays: ['tuesday'], aspirationId: 'asp-home' })
+    expect(recurringDraftOf({ ...trash, schedule: { kind: 'monthly', dayOfMonth: 31 } })).toMatchObject({ every: 'month', dayOfMonth: 31 })
     expect(recurringDraftOf({ ...trash, aspirationId: null, schedule: { kind: 'flexible', times: 2, period: 'week' } })).toMatchObject({
       fixedDay: false,
       aspirationId: '',
@@ -550,7 +577,7 @@ describe('editing a recurring item', () => {
 
   it('keeps the start it has, and sends no goal it came from', () => {
     const fromAGoal = { ...trash, fromGoalId: 'goal-strong' }
-    const draft = { ...recurringDraftOf(fromAGoal), name: '  Trash and recycling ', fixed: WEEKDAY_OPTIONS[2].value, aspirationId: '' }
+    const draft = { ...recurringDraftOf(fromAGoal), name: '  Trash and recycling ', weekdays: ['wednesday'] as Weekday[], aspirationId: '' }
 
     expect(recurringEditInput(draft, fromAGoal)).toEqual({
       name: 'Trash and recycling',
@@ -565,7 +592,8 @@ describe('editing a recurring item', () => {
 
     expect(recurringEditReady(draft, trash)).toBe(false)
     expect(recurringEditReady({ ...draft, name: 'Trash and recycling' }, trash)).toBe(true)
-    expect(recurringEditReady({ ...draft, fixed: WEEKDAY_OPTIONS[3].value }, trash)).toBe(true)
+    expect(recurringEditReady({ ...draft, weekdays: ['tuesday', 'friday'] }, trash)).toBe(true)
+    expect(recurringEditReady({ ...draft, every: 'month' }, trash)).toBe(true)
     expect(recurringEditReady({ ...draft, fixedDay: false }, trash)).toBe(true)
     expect(recurringEditReady({ ...draft, aspirationId: '' }, trash)).toBe(true)
   })
@@ -575,6 +603,7 @@ describe('editing a recurring item', () => {
 
     expect(recurringEditReady({ ...draft, name: ' Take out the trash ' }, trash)).toBe(false)
     expect(recurringEditReady({ ...draft, flexible: FLEXIBLE_OPTIONS[3].value }, trash)).toBe(false)
+    expect(recurringEditReady({ ...draft, dayOfMonth: 15 }, trash)).toBe(false)
   })
 
   it('needs a name', () => {

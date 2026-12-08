@@ -3,7 +3,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { getChoices, turnOffRecurringItem, turnOnRecurringItem, updateRecurringItem } from '../api/client.ts'
 import { resetStore, store } from '../api/mockStore.ts'
 import type { RecurringItem } from '../api/types.ts'
-import { WEEKDAY_OPTIONS } from '../domain/add.ts'
 import { useRecurringEdit } from './useRecurringEdit.ts'
 
 vi.mock('../api/client.ts', async (importOriginal) => {
@@ -57,7 +56,7 @@ describe('useRecurringEdit', () => {
   it('saves a change, then closes and has the screen read again', async () => {
     const { result, reload } = setUp()
     act(() => result.current.open('rec-trash'))
-    act(() => result.current.change({ name: 'Trash and recycling', fixed: WEEKDAY_OPTIONS[2].value, aspirationId: '' }))
+    act(() => result.current.change({ name: 'Trash and recycling', weekdays: ['wednesday'], aspirationId: '' }))
     expect(result.current.canSave).toBe(true)
 
     await act(() => result.current.save())

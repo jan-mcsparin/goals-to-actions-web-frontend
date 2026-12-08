@@ -476,27 +476,38 @@ describe('AddSheet on the Recurring tab', () => {
     return store.recurringItems.find((item) => item.name === name)
   }
 
-  it('asks for a name, starts on a fixed Monday, and keeps Save off until it has a name', async () => {
+  const pressed = (name: string) => screen.getByRole('button', { name }).getAttribute('aria-pressed')
+
+  it('asks for a name, starts every week on Monday, and keeps Save off until it has a name', async () => {
     const { user } = await openRecurringTab()
 
     expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Recurring' }))
-    expect(screen.getByRole('button', { name: 'Fixed day' }).getAttribute('aria-pressed')).toBe('true')
-    expect(screen.getByRole('combobox', { name: 'Day' })).toHaveProperty('value', 'weekly:monday')
+    expect(pressed('Fixed day')).toBe('true')
+    expect(pressed('Every week')).toBe('true')
+    expect(['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map(pressed)).toEqual(['true', 'false', 'false', 'false', 'false', 'false', 'false'])
+    expect(screen.getByRole('group', { name: 'On' })).toBeDefined()
+    expect(screen.queryByRole('combobox', { name: 'Day' })).toBeNull()
     expect(screen.queryByRole('combobox', { name: 'How often' })).toBeNull()
     expect(screen.getByRole('button', { name: 'Save' })).toHaveProperty('disabled', true)
     await user.type(screen.getByRole('textbox', { name: 'Name' }), 'Water the plants')
     expect(screen.getByRole('button', { name: 'Save' })).toHaveProperty('disabled', false)
   })
 
-  it.each([
-    ['Tuesday', 'Every Tuesday'],
-    ['Wednesday', 'Every Wednesday'],
-    ['1st', 'Monthly on the 1st'],
-    ['28th', 'Monthly on the 28th'],
-  ])('saves the fixed day %s as "%s", due from today', async (day, text) => {
+  async function pickMonthDay(user: ReturnType<typeof userEvent.setup>, day: string) {
+    await user.click(screen.getByRole('button', { name: 'Every month' }))
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Day' }), day)
+  }
+
+  it.each<[string, (user: ReturnType<typeof userEvent.setup>) => Promise<void>, string]>([
+    ['Tuesday alone', async (user) => { await user.click(screen.getByRole('button', { name: 'Tue' })); await user.click(screen.getByRole('button', { name: 'Mon' })) }, 'Every Tuesday'],
+    ['Monday and Thursday', (user) => user.click(screen.getByRole('button', { name: 'Thu' })), 'Every Monday and Thursday'],
+    ['the 1st', (user) => pickMonthDay(user, '1st'), 'Monthly on the 1st'],
+    ['the 30th', (user) => pickMonthDay(user, '30th'), 'Monthly on the 30th'],
+    ['the last day', (user) => pickMonthDay(user, 'Last day'), 'Monthly on the last day'],
+  ])('saves %s as "%s", due from today', async (_case, pick, text) => {
     const { user, onSaved } = await openRecurringTab()
     await user.type(screen.getByRole('textbox', { name: 'Name' }), 'Water the plants')
-    await user.selectOptions(screen.getByRole('combobox', { name: 'Day' }), day)
+    await pick(user)
 
     await user.click(screen.getByRole('button', { name: 'Save' }))
 
@@ -506,6 +517,23 @@ describe('AddSheet on the Recurring tab', () => {
     expect(item).toMatchObject({ startsOn: TODAY, active: true, aspirationId: null })
     expect(onSaved).toHaveBeenCalledWith("Added. It will show up in the plan when it's next due.")
     expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  it('keeps the last weekday on', async () => {
+    const { user } = await openRecurringTab()
+
+    await user.click(screen.getByRole('button', { name: 'Mon' }))
+
+    expect(pressed('Mon')).toBe('true')
+  })
+
+  it('says a day some months lack falls on their last day', async () => {
+    const { user } = await openRecurringTab()
+    await pickMonthDay(user, '30th')
+
+    expect(screen.getByText('In shorter months, the last day.')).toBeDefined()
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Day' }), '28th')
+    expect(screen.queryByText('In shorter months, the last day.')).toBeNull()
   })
 
   it.each([
@@ -556,28 +584,32 @@ describe('AddSheet on the Recurring tab', () => {
     vi.mocked(addRecurringItem).mockRejectedValueOnce(new Error('offline'))
     const { user, onSaved } = await openRecurringTab()
     await user.type(screen.getByRole('textbox', { name: 'Name' }), 'Water the plants')
-    await user.selectOptions(screen.getByRole('combobox', { name: 'Day' }), '1st')
+    await pickMonthDay(user, '1st')
 
     await user.click(screen.getByRole('button', { name: 'Save' }))
 
     expect(onSaved).not.toHaveBeenCalled()
     expect(screen.getByRole('status').textContent).toBe("Couldn't save that. Try again.")
     expect(screen.getByRole('textbox', { name: 'Name' })).toHaveProperty('value', 'Water the plants')
-    expect(screen.getByRole('combobox', { name: 'Day' })).toHaveProperty('value', 'monthly:1')
+    expect(screen.getByRole('combobox', { name: 'Day' })).toHaveProperty('value', '1')
     expect(savedItem('Water the plants')).toBeUndefined()
   })
 
   it('keeps the choice made when switching between Fixed day and Flexible, and between tabs', async () => {
     const { user } = await openRecurringTab()
     await user.type(screen.getByRole('textbox', { name: 'Name' }), 'Water the plants')
-    await user.selectOptions(screen.getByRole('combobox', { name: 'Day' }), '1st')
+    await user.click(screen.getByRole('button', { name: 'Thu' }))
+    await pickMonthDay(user, '1st')
     await user.click(screen.getByRole('button', { name: 'Flexible' }))
     await user.click(screen.getByRole('button', { name: 'Task' }))
     await user.click(screen.getByRole('button', { name: 'Recurring' }))
     await user.click(screen.getByRole('button', { name: 'Fixed day' }))
 
     expect(screen.getByRole('textbox', { name: 'Name' })).toHaveProperty('value', 'Water the plants')
-    expect(screen.getByRole('combobox', { name: 'Day' })).toHaveProperty('value', 'monthly:1')
+    expect(screen.getByRole('combobox', { name: 'Day' })).toHaveProperty('value', '1')
+    await user.click(screen.getByRole('button', { name: 'Every week' }))
+    expect(pressed('Mon')).toBe('true')
+    expect(pressed('Thu')).toBe('true')
   })
 })
 
@@ -615,6 +647,8 @@ describe('AddSheet labels', () => {
     await user.click(screen.getByRole('button', { name: 'Aspiration' }))
     expect(unlabelled()).toEqual([])
     await user.click(screen.getByRole('button', { name: 'Recurring' }))
+    expect(unlabelled()).toEqual([])
+    await user.click(screen.getByRole('button', { name: 'Every month' }))
     expect(unlabelled()).toEqual([])
     await user.click(screen.getByRole('button', { name: 'Flexible' }))
     expect(unlabelled()).toEqual([])
