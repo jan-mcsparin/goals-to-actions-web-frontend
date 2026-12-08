@@ -609,6 +609,8 @@ describe('GoalDetail, checking in', () => {
     await user.click(within(sheet).getByRole('button', { name: 'Not yet' }))
 
     expect(screen.getByRole('dialog', { name: 'Run 10k in under 55 minutes' })).toBe(sheet)
+    // Focus goes to the heading, so a screen reader starts again from the top of the new content.
+    expect(document.activeElement).toBe(within(sheet).getByRole('heading', { name: 'Run 10k in under 55 minutes' }))
     expect(within(sheet).queryByRole('textbox')).toBeNull()
     expect(within(sheet).getByText('You started at “5k in 31 minutes”. Now: “10k in 57 minutes”.')).toBeDefined()
     expect(within(sheet).getAllByRole('button').map((button) => button.textContent)).toEqual([

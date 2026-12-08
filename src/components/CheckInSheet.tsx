@@ -23,9 +23,11 @@ export function CheckInSheet({ open, title, onCheckIn, followUp, onClose }: Chec
   const titleId = useId()
   const heading = useRef<HTMLHeadingElement>(null)
 
+  // On opening, and again when Not yet's choices take the form's place (the button tapped is gone).
+  const followingUp = followUp !== undefined
   useEffect(() => {
     if (open) heading.current?.focus()
-  }, [open])
+  }, [open, followingUp])
 
   return (
     <dialog ref={dialog} className="sheet" aria-labelledby={titleId} onClose={onClose} {...backdropClose}>
