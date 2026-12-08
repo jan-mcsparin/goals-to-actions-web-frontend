@@ -5,7 +5,7 @@ import { dateLabel, dateRange } from './dateLabel.ts'
 import type { DayCounts, Task, Week, WeekCounts, WeekGoal } from '../api/types.ts'
 import { progressLine } from './targets.ts'
 import { inDayOrder, timeLabel } from './today.ts'
-import { isDone, isOnDay, isPlanned } from './tasks'
+import { isDone, isOnDay, isPlanned, type CountedAs } from './tasks'
 
 export type Pacing = {
   done: number
@@ -192,7 +192,7 @@ export function weekLimits(current: string, firstWeek: string | null): { first: 
   return { first, last: toLocalDay(addDays(fromLocalDay(current), WEEKS_AHEAD * 7)) }
 }
 
-export type Origin = 'goalSessions' | 'upkeep' | 'added'
+export type Origin = CountedAs
 export type CountPart = { origin: Origin; text: string }
 export type Segment = { origin: Origin; share: number }
 

@@ -1,8 +1,8 @@
 // The mock's fullness and dated items for a week read, counted the way the API counts them
 // (product rule 11): tasks by origin, never check-ins or deadlines; and, for a week that hasn't
 // opened, what's known of it. Only client.ts imports this.
-import { addDays, fromLocalDay, toLocalDay } from './dates.ts'
 import { countedAs, type CountedAs } from '../domain/tasks.ts'
+import { addDays, fromLocalDay, toLocalDay } from './dates.ts'
 import type { MockData } from './mockData.ts'
 import type { CheckInDate, DayCounts, GoalDeadline, Occurrence, Schedule, Task, WeekCounts } from './types.ts'
 
