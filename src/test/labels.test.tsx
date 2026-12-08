@@ -45,6 +45,19 @@ describe('unlabelledControls (#122)', () => {
     expect(unlabelledControls(container)).toEqual(['input (placeholder "Be fit")', 'select "Day"', 'input name=empty', 'input[radio] name=g'])
   })
 
+  it("names a control whose aria-label overrides its visible label, as a screen reader would", () => {
+    const { container } = render(
+      <form>
+        <label htmlFor="due">Due by</label>
+        <input id="due" aria-label="Date" />
+        <span id="day">Day</span>
+        <label htmlFor="when">When</label>
+        <input id="when" aria-labelledby="day" />
+      </form>,
+    )
+    expect(unlabelledControls(container)).toEqual(['input "Date"'])
+  })
+
   it('lets through the names it is told to', () => {
     const { container } = render(
       <form>
