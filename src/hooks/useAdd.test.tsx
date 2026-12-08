@@ -245,7 +245,7 @@ describe('useAdd', () => {
 
 describe('useAdd on the Goal tab', () => {
   const LIFTING = { kind: 'count' as const, amount: '', sessions: '3', unit: 'lifting sessions' }
-  const BE_STRONG = { type: 'building' as const, sentence: 'Be strong 2: bench 185', target: LIFTING }
+  const BE_STRONG = { type: 'building' as const, label: 'Be strong 2', measurableLine: 'bench 185', target: LIFTING }
 
   function onGoalTab() {
     const added = renderAdd()
@@ -274,7 +274,7 @@ describe('useAdd on the Goal tab', () => {
     const { result } = onGoalTab()
     expect(result.current.canSave).toBe(false)
 
-    act(() => result.current.editGoal({ sentence: 'Be strong 2: bench 185' }))
+    act(() => result.current.editGoal({ label: 'Be strong 2', measurableLine: 'bench 185' }))
     expect(result.current.canSave).toBe(false)
     act(() => result.current.editGoal({ type: 'building' }))
     expect(result.current.canSave).toBe(false)
@@ -300,7 +300,7 @@ describe('useAdd on the Goal tab', () => {
 
   it('opens the goal from the Aspirations tab when it has no aspiration', async () => {
     const { result, onSaved } = onGoalTab()
-    act(() => result.current.editGoal({ type: 'oneOff', sentence: 'Paint the fence: both sides' }))
+    act(() => result.current.editGoal({ type: 'oneOff', label: 'Paint the fence', measurableLine: 'both sides' }))
 
     await act(async () => result.current.save())
 

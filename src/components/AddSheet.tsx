@@ -28,7 +28,7 @@ type AddSheetProps = {
 
 // Opened by the + in the tab bar. What's inside lives only while it's open,
 // so each opening starts blank. The tab it opens on marks the field that takes
-// focus (data-autofocus): the Task tab's title, the Goal tab's first type, or
+// focus (data-autofocus): the Task tab's title, the Goal tab's first type card, or
 // the Recurring tab's Fixed day.
 // iOS doesn't raise the keyboard for it; it comes up when a field is tapped.
 // Close, Escape or a tap off the sheet closes it.

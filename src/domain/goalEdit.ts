@@ -3,6 +3,7 @@
 // never changes (#114).
 import type { Aspiration, AspirationRef, Goal, GoalDetail, GoalEdit, GoalType } from '../api/types.ts'
 import { aspirationChoices, type Choice } from './add.ts'
+import { goalTypeCopy } from './goalTypes.ts'
 
 export type GoalEditDraft = {
   label: string
@@ -33,17 +34,16 @@ export function editChoices(aspirations: Aspiration[] | undefined, current: Aspi
   return choices
 }
 
-export type EditFields = { lineLabel: string; baseline: boolean }
+// Where you started has the type's example of where you are now; a one-off has neither.
+export type EditFields = { lineLabel: string; baseline: boolean; baselineExample?: string }
 
 export function editFields(type: GoalType): EditFields {
-  if (type === 'oneOff') return { lineLabel: 'Done when', baseline: false }
-  return { lineLabel: 'How you’ll know you’ve got there', baseline: true }
+  const { lineLabel, nowLabel, examples } = goalTypeCopy(type)
+  return { lineLabel, baseline: nowLabel !== undefined, ...(examples.now && { baselineExample: examples.now }) }
 }
 
-const TYPE_NAMES: Record<GoalType, string> = { building: 'Building', quitting: 'Quitting', oneOff: 'One-off' }
-
 export function typeLine(type: GoalType): string {
-  return `${TYPE_NAMES[type]} goal. To change the type, end this goal and start a new one; its history stays.`
+  return `${goalTypeCopy(type).label} goal. To change the type, end this goal and start a new one; its history stays.`
 }
 
 export function canSaveEdit(draft: GoalEditDraft): boolean {

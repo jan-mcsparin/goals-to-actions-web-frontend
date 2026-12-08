@@ -119,13 +119,6 @@ export function withOfferedGoal(draft: TaskDraft, offered: Choice[]): TaskDraft 
   return draft.goalId === '' || offered.some((choice) => choice.id === draft.goalId) ? draft : { ...draft, goalId: '' }
 }
 
-// "Be strong: bench 175, squat 350" → the label before the first colon and the
-// measurable line after it. With no colon, the whole sentence is the label.
-export function splitGoalSentence(sentence: string): { label: string; measurableLine: string } {
-  const [label, ...rest] = sentence.split(':')
-  return { label: label.trim(), measurableLine: rest.join(':').trim() }
-}
-
 // What the aspiration picker offers: active aspirations, in priority order.
 export function aspirationChoices(aspirations: Aspiration[]): Choice[] {
   return aspirations
@@ -139,50 +132,39 @@ export const NEW_ASPIRATION = 'new'
 
 export type GoalDraft = {
   type?: GoalType
-  sentence: string
-  // The second field, shown and used only when the sentence has no colon.
+  label: string
   measurableLine: string
   // '' for none, an aspiration's id, or NEW_ASPIRATION.
   aspirationId: string
   newAspirationName: string
-  baseline: string
+  baseline: string // not for one-off
   target: TargetDraft // building only
   startDate: string // quitting only; '' means today
   deadline: string
 }
 
+// How many a week starts at a real 3, not a placeholder (#117).
+export const NEW_GOAL_TARGET: TargetDraft = { ...EMPTY_TARGET, sessions: '3' }
+
 export function emptyGoalDraft(): GoalDraft {
   return {
     type: undefined,
-    sentence: '',
+    label: '',
     measurableLine: '',
     aspirationId: '',
     newAspirationName: '',
     baseline: '',
-    target: EMPTY_TARGET,
+    target: NEW_GOAL_TARGET,
     startDate: '',
     deadline: '',
   }
 }
 
-// With no colon, the line is asked for in a field of its own.
-export function needsLineField(sentence: string): boolean {
-  return !sentence.includes(':')
-}
-
-// The label and line as they'll be saved, from the sentence or the second field.
-export function goalParts(draft: Pick<GoalDraft, 'sentence' | 'measurableLine'>): { label: string; measurableLine: string } {
-  const split = splitGoalSentence(draft.sentence)
-  if (!needsLineField(draft.sentence)) return split
-  return { label: split.label, measurableLine: draft.measurableLine.trim() }
-}
-
-// A type, a label and a line, and for a building goal a whole weekly target
-// (the API needs one). A deadline can't come before the start.
+// A type, a name and how you'll know, and for a building goal a whole weekly target (the API
+// needs one). A deadline can't come before the start.
 export function goalReady(draft: GoalDraft, today: string): boolean {
   if (!draft.type) return false
-  const { label, measurableLine } = goalParts(draft)
-  if (!label || !measurableLine) return false
+  if (!draft.label.trim() || !draft.measurableLine.trim()) return false
   if (draft.aspirationId === NEW_ASPIRATION && !draft.newAspirationName.trim()) return false
   if (draft.type === 'building' && !parsedTarget(draft.target)) return false
   return deadlineNote(draft, today) === undefined
@@ -198,9 +180,9 @@ export function deadlineNote(draft: GoalDraft, today: string): string | undefine
 // What the Add sheet sends to createGoal: only what the goal's type shows. A new
 // aspiration is left out; useAdd saves it first and sends its id.
 export function goalInput(draft: GoalDraft & { type: GoalType }, today: string): NewGoal {
-  const input: NewGoal = { ...goalParts(draft), type: draft.type }
+  const input: NewGoal = { label: draft.label.trim(), measurableLine: draft.measurableLine.trim(), type: draft.type }
   if (draft.aspirationId && draft.aspirationId !== NEW_ASPIRATION) input.aspirationId = draft.aspirationId
-  if (draft.baseline.trim()) input.baseline = draft.baseline.trim()
+  if (draft.type !== 'oneOff' && draft.baseline.trim()) input.baseline = draft.baseline.trim()
   if (draft.type === 'quitting') input.startDate = draft.startDate || today
   if (draft.deadline) input.deadline = draft.deadline
   const target = draft.type === 'building' ? parsedTarget(draft.target) : undefined
@@ -216,6 +198,9 @@ export function goalConfirmation(saved: Pick<SavedGoal, 'type' | 'weeklyTarget' 
 }
 
 export type AspirationDraft = { name: string; why: string }
+
+// What an aspiration is, under the Aspiration form's fields (#117).
+export const ASPIRATION_LINE = 'Who you want to be, or what you want your life to have. You’ll add goals under it next.'
 
 export function aspirationReady(draft: AspirationDraft): boolean {
   return draft.name.trim() !== ''

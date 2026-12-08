@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef } from 'react'
-import type { AspirationDraft } from '../domain/add.ts'
+import { ASPIRATION_LINE, type AspirationDraft } from '../domain/add.ts'
 import './editForm.css'
 
 type AspirationFormProps = {
@@ -36,7 +36,14 @@ export function AspirationForm({ draft, canSave, message, onChange, onSave }: As
       />
 
       <label htmlFor={whyId}>What would this give you? (optional)</label>
-      <textarea id={whyId} rows={3} value={draft.why} onChange={(event) => onChange({ why: event.target.value })} />
+      <textarea
+        id={whyId}
+        rows={3}
+        value={draft.why}
+        placeholder="Keep up with my kids, and ski for decades"
+        onChange={(event) => onChange({ why: event.target.value })}
+      />
+      <p className="edit-form-note">{ASPIRATION_LINE}</p>
 
       {message && (
         <p className="edit-form-note" role="status">

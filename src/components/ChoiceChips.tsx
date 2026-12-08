@@ -4,7 +4,7 @@ import './ChoiceChips.css'
 
 type ChoiceChipsProps = {
   legend: string
-  // None first, as ''.
+  // In the order shown; None is ''.
   choices: Choice[]
   value: string
   onChange: (id: string) => void

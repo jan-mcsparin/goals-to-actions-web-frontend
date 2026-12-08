@@ -12,19 +12,16 @@ import {
   goalChoices,
   goalConfirmation,
   goalInput,
-  goalParts,
   deadlineNote,
   goalReady,
   MONTH_DAY_OPTIONS,
   NEW_ASPIRATION,
-  needsLineField,
   recurringDraftOf,
   recurringEditInput,
   recurringEditReady,
   recurringInput,
   recurringReady,
   scheduleOf,
-  splitGoalSentence,
   taskConfirmation,
   taskInput,
   taskReady,
@@ -218,62 +215,16 @@ describe('withOfferedGoal', () => {
   })
 })
 
-describe('splitGoalSentence', () => {
-  it('splits at the colon into the label and the measurable line', () => {
-    expect(splitGoalSentence('Be strong: bench 175, squat 350, deadlift 400')).toEqual({
-      label: 'Be strong',
-      measurableLine: 'bench 175, squat 350, deadlift 400',
-    })
-  })
-
-  it('splits at the first colon only', () => {
-    expect(splitGoalSentence('Run: a 10k in 0:55')).toEqual({ label: 'Run', measurableLine: 'a 10k in 0:55' })
-  })
-
-  it('makes the whole sentence the label when there is no colon', () => {
-    expect(splitGoalSentence('Quit sugar')).toEqual({ label: 'Quit sugar', measurableLine: '' })
-  })
-
-  it('trims extra spaces', () => {
-    expect(splitGoalSentence('   Be strong   :   bench 175   ')).toEqual({ label: 'Be strong', measurableLine: 'bench 175' })
-  })
-})
-
-describe('needsLineField', () => {
-  it('asks for the line on its own when the sentence has no colon', () => {
-    expect(needsLineField('Quit sugar')).toBe(true)
-    expect(needsLineField('')).toBe(true)
-  })
-
-  it("doesn't once there's a colon, even before the line is typed", () => {
-    expect(needsLineField('Be strong:')).toBe(false)
-  })
-})
-
-describe('goalParts', () => {
-  it('takes the line from the sentence when it has a colon', () => {
-    const draft = { ...emptyGoalDraft(), sentence: 'Be strong: bench 175', measurableLine: 'ignored' }
-
-    expect(goalParts(draft)).toEqual({ label: 'Be strong', measurableLine: 'bench 175' })
-  })
-
-  it('takes the line from the second field when the sentence has no colon', () => {
-    const draft = { ...emptyGoalDraft(), sentence: 'Quit sugar', measurableLine: '  no sweets for 30 days ' }
-
-    expect(goalParts(draft)).toEqual({ label: 'Quit sugar', measurableLine: 'no sweets for 30 days' })
-  })
-})
-
 describe('emptyGoalDraft', () => {
-  it('starts with no type picked and nothing typed', () => {
+  it('starts with no type picked, nothing typed, and How many a week at 3', () => {
     expect(emptyGoalDraft()).toEqual({
       type: undefined,
-      sentence: '',
+      label: '',
       measurableLine: '',
       aspirationId: '',
       newAspirationName: '',
       baseline: '',
-      target: { kind: 'count' as const, amount: '', sessions: '', unit: '' },
+      target: { kind: 'count' as const, amount: '', sessions: '3', unit: '' },
       startDate: '',
       deadline: '',
     })
@@ -283,15 +234,11 @@ describe('emptyGoalDraft', () => {
 describe('goalReady', () => {
   const TODAY = '2026-11-11'
   const target = { kind: 'count' as const, amount: '', sessions: '3', unit: 'lifting sessions' }
-  const ready: GoalDraft = { ...emptyGoalDraft(), type: 'building', sentence: 'Be strong: bench 175', target }
+  const ready: GoalDraft = { ...emptyGoalDraft(), type: 'building', label: 'Be strong', measurableLine: 'bench 175', target }
   const draftWith = (changes: Partial<GoalDraft>): GoalDraft => ({ ...ready, ...changes })
 
   it('is ready with a type, a label and a line', () => {
     expect(goalReady(ready, TODAY)).toBe(true)
-  })
-
-  it('is ready with the line in the second field', () => {
-    expect(goalReady(draftWith({ sentence: 'Quit sugar', measurableLine: 'no sweets for 30 days' }), TODAY)).toBe(true)
   })
 
   it('is not ready before a type is picked', () => {
@@ -299,10 +246,8 @@ describe('goalReady', () => {
   })
 
   it.each([
-    ['a blank sentence', { sentence: '   ' }],
-    ['a blank label', { sentence: ' : bench 175' }],
-    ['a blank line after the colon', { sentence: 'Be strong:  ' }],
-    ['no colon and a blank second field', { sentence: 'Be strong', measurableLine: '  ' }],
+    ['a blank label', { label: '   ' }],
+    ['a blank line', { measurableLine: '  ' }],
   ])('is not ready with %s', (_, changes) => {
     expect(goalReady(draftWith(changes), TODAY)).toBe(false)
   })
@@ -390,16 +335,10 @@ describe('aspirationChoices', () => {
 
 describe('goalInput', () => {
   const TODAY = '2026-11-11'
-  const building = { ...emptyGoalDraft(), type: 'building' as const, sentence: ' Be strong :  bench 175 ' }
+  const building = { ...emptyGoalDraft(), type: 'building' as const, label: ' Be strong ', measurableLine: '  bench 175 ' }
 
-  it('sends the label, line and type only when nothing else is set', () => {
+  it('sends the label, line and type, trimmed, when nothing else is set', () => {
     expect(goalInput(building, TODAY)).toEqual({ label: 'Be strong', measurableLine: 'bench 175', type: 'building' })
-  })
-
-  it('sends the line from the second field when the sentence has no colon', () => {
-    const draft = { ...building, sentence: 'Be strong', measurableLine: 'bench 175' }
-
-    expect(goalInput(draft, TODAY)).toMatchObject({ label: 'Be strong', measurableLine: 'bench 175' })
   })
 
   it('sends the aspiration, baseline, deadline and weekly target when set', () => {
@@ -432,8 +371,14 @@ describe('goalInput', () => {
     expect(goalInput({ ...building, aspirationId: NEW_ASPIRATION, newAspirationName: 'Be fit' }, TODAY).aspirationId).toBeUndefined()
   })
 
-  it("leaves out a target and start date a goal's type doesn't show", () => {
-    const draft = { ...building, type: 'oneOff' as const, target: { kind: 'count' as const, amount: '', sessions: '3', unit: 'sessions' }, startDate: '2026-11-20' }
+  it("leaves out a target, start date and where you are now that a goal's type doesn't show", () => {
+    const draft = {
+      ...building,
+      type: 'oneOff' as const,
+      target: { kind: 'count' as const, amount: '', sessions: '3', unit: 'sessions' },
+      startDate: '2026-11-20',
+      baseline: 'not started',
+    }
 
     expect(goalInput(draft, TODAY)).toEqual({ label: 'Be strong', measurableLine: 'bench 175', type: 'oneOff' })
   })
