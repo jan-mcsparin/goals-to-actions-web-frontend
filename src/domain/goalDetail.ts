@@ -137,12 +137,13 @@ export type EndedPage = PageBase & {
 
 export type GoalPage = CurrentPage | ReachedPage | EndedPage
 
-export function goalPage(detail: GoalDetail, today: string): GoalPage {
+// `thisWeek` is the current week: the phone's, or the one after once that's been wrapped up early.
+export function goalPage(detail: GoalDetail, today: string, thisWeek = mondayOfDay(today)): GoalPage {
   const { goal } = detail
   const started = startedLines(detail)
   const record = detail.quitRecord && { runLine: runLine(detail.quitRecord), days: recordDays(detail.quitRecord, today) }
   const oneOff = goal.type === 'oneOff'
-  const progress = oneOff ? { steps: stepsSection(detail, today) } : { timeline: timeline(detail) }
+  const progress = oneOff ? { steps: stepsSection(detail, today, thisWeek) } : { timeline: timeline(detail) }
   const base = { header: header(detail), ...(started && { started }), ...progress, ...(record && { record }) }
 
   if (goal.status === 'reached' || goal.status === 'ended') {
@@ -546,8 +547,8 @@ function timeline(detail: GoalDetail): Timeline {
   }
 }
 
-function stepsSection({ goal, steps }: GoalDetail, today: string): StepsSection {
-  return { count: stepCount(steps), rows: stepRows(steps, today), canTick: goal.status === 'active' }
+function stepsSection({ goal, steps }: GoalDetail, today: string, thisWeek: string): StepsSection {
+  return { count: stepCount(steps), rows: stepRows(steps, today, thisWeek), canTick: goal.status === 'active' }
 }
 
 // "The deadline was Fri, Nov 20." The API says whether it slipped (active, deadline before

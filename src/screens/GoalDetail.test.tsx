@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { answerQuitDay, checkOffTask, createGoal, deleteGoal, deleteMilestone, getGoal, getWeek, NotFoundError, pauseGoal, setWeeklyTarget, updateGoal, updateMilestone } from '../api/client.ts'
+import { answerQuitDay, checkOffTask, createGoal, deleteGoal, deleteMilestone, getGoal, getWeek, NotFoundError, pauseGoal, planNextWeek, setWeeklyTarget, updateGoal, updateMilestone, wrapUpWeek } from '../api/client.ts'
 import { resetStore, store } from '../api/mockStore.ts'
 import { queued, resetQueue } from '../api/queue.ts'
 import { deadlineMin } from '../domain/goalEdit.ts'
@@ -1019,6 +1019,23 @@ describe("GoalDetail, a one-off goal's steps (spec 031)", () => {
     expect(screen.queryByRole('region', { name: 'Milestones' })).toBeNull()
     expect(screen.queryByRole('region', { name: 'Next check-in' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Check in' })).toBeNull()
+  })
+
+  // Its bank step carried over into the new week, which is this week now (spec 118).
+  it("after a Thursday wrap-up, still reads a carried-over step as in this week's bank, and ticks it", async () => {
+    vi.setSystemTime(new Date(2026, 10, 12, 9, 0))
+    await planNextWeek('2026-11-16')
+    await wrapUpWeek('2026-11-09')
+    await planStore().weeks.put('2026-11-16', await getWeek())
+
+    const section = await steps()
+
+    await waitFor(() => expect(within(section).getAllByText("In this week's bank").length).toBeGreaterThan(0))
+    expect(within(section).queryByText("In next week's bank")).toBeNull()
+    const banked = within(section)
+      .getAllByRole('checkbox')
+      .filter((box) => box.closest('li')?.textContent?.includes("In this week's bank"))
+    expect(banked.every((box) => !box.hasAttribute('disabled'))).toBe(true)
   })
 
   it('ticks and unticks a step at once, and the count follows', async () => {

@@ -65,6 +65,14 @@ describe('stepRows', () => {
   })
 })
 
+describe('stepRows after a Thursday wrap-up (spec 118)', () => {
+  it("counts the new week as this week: its bank is this week's, and its steps can be ticked", () => {
+    const [row] = stepRows([aStep('bank', { week: '2026-11-16' })], '2026-11-12', '2026-11-16')
+
+    expect(row).toMatchObject({ line: "In this week's bank", tickable: true })
+  })
+})
+
 describe('stepCount', () => {
   it('counts the steps done out of those listed', () => {
     expect(stepCount([])).toBe('No steps yet')
@@ -89,6 +97,24 @@ describe("a step's place in the hand order", () => {
     expect(reordered(steps, 'd', 'down')).toEqual(['a', 'b', 'c', 'e', 'd'])
     expect(reordered(steps, 'a', 'up')).toBeUndefined()
     expect(reordered(steps, 'e', 'down')).toBeUndefined()
+  })
+})
+
+describe('replaySteps after a Thursday wrap-up (spec 118)', () => {
+  const current = { week: '2026-11-16', days: [{ day: '2026-11-12' }] }
+
+  it('puts a step placed on a leftover day in the new week', () => {
+    const change: Change = { kind: 'place', id: 'c1', taskId: 'step', week: '2026-11-16', day: '2026-11-14' }
+
+    expect(replaySteps([aStep('step')], [change], GOAL, current)[0]).toMatchObject({ week: '2026-11-16', plannedDay: '2026-11-14' })
+  })
+
+  it("puts a waiting step done today in the new week, and one done before the wrap-up in that day's week", () => {
+    const today = { ...CHECK_OFF, completedOn: '2026-11-12' }
+    const before = { ...CHECK_OFF, completedOn: '2026-11-10' }
+
+    expect(replaySteps([aStep('a')], [{ kind: 'checkOff', id: 'c1', taskId: 'a', checkOff: today }], GOAL, current)[0].week).toBe('2026-11-16')
+    expect(replaySteps([aStep('b')], [{ kind: 'checkOff', id: 'c2', taskId: 'b', checkOff: before }], GOAL, current)[0].week).toBe('2026-11-09')
   })
 })
 

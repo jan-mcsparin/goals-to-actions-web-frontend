@@ -125,6 +125,29 @@ describe('offers', () => {
   })
 })
 
+describe('after a Thursday wrap-up (spec 118)', () => {
+  const THURSDAY = '2026-11-12'
+  const after: SheetContext = { today: THURSDAY, weekStatus: 'open', swapSources: [], thisWeek: NEXT }
+
+  it("ticks a task in the new week's bank: its week has started", () => {
+    expect(offers(aTask('call', { week: NEXT }), after).canTick).toBe(true)
+  })
+
+  it('lets a goal session of the new week go on today or a leftover day', () => {
+    const lift = aTask('lift', { week: NEXT, goalId: 'goal-strong', goalLabel: 'Be strong', plannedDay: '2026-11-17' })
+
+    expect(offers(lift, after).when).toMatchObject({ min: THURSDAY, max: '2026-11-22' })
+  })
+
+  it('moves a task to a leftover day within the new week, carrying nothing', () => {
+    const call = aTask('call', { week: NEXT, plannedDay: '2026-11-17', placedByHand: true })
+
+    const { changes } = changesFor(call, { ...draftOf(call), when: 'day', day: '2026-11-14' }, THURSDAY, NEXT)
+
+    expect(changes).toEqual([{ kind: 'place', taskId: 'call', week: NEXT, day: '2026-11-14' }])
+  })
+})
+
 describe('changesFor', () => {
   it('sends nothing when nothing changed', () => {
     expect(changesFor(haircut, draftOf(haircut), TODAY)).toEqual({ changes: [], message: undefined })

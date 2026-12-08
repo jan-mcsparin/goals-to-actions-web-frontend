@@ -1,8 +1,8 @@
 // A one-off goal's steps: its tasks, as the goal's page lists them (spec 031). Each row says where
 // the step is; the count is worked out here from the steps as shown, so it agrees with the list
 // before the queue sends (a display count, not a planning rule: ADR-008).
-import { fromLocalDay, mondayOfDay, weekAfter } from '../api/dates.ts'
-import type { Task } from '../api/types.ts'
+import { fromLocalDay, mondayOfDay, weekAfter, weekDoneIn, weekForDay } from '../api/dates.ts'
+import type { Task, Week } from '../api/types.ts'
 import { edited, newTask, type Change } from './replay.ts'
 import { checkedOff, inTheBank, isDone, placedOnDay, uncheckedOff } from './tasks.ts'
 import { ordinal } from './recurring.ts'
@@ -20,8 +20,8 @@ export type StepRow = {
   tickable: boolean // waiting, or in a week that has started: the API refuses a later week's
 }
 
-export function stepRows(steps: Task[], today: string): StepRow[] {
-  const thisWeek = mondayOfDay(today)
+// `thisWeek` is the current week: the phone's, or the one after once that's been wrapped up early.
+export function stepRows(steps: Task[], today: string, thisWeek = mondayOfDay(today)): StepRow[] {
   return steps.map((step) => ({
     stepId: step.id,
     title: step.title,
@@ -64,16 +64,24 @@ export function reordered(steps: Pick<Task, 'id'>[], stepId: string, direction: 
   return ids
 }
 
+// The current week as stored, for the week a step lands in: its days start before its Monday
+// after a mid-week wrap-up (spec 118).
+export type CurrentWeek = { week: string; days: Pick<Week['days'][number], 'day'>[] }
+
 // The queue's changes to this goal's steps, over the goal's last read (ADR-010).
-export function replaySteps(steps: Task[], changes: Change[], goalId: string): Task[] {
+export function replaySteps(steps: Task[], changes: Change[], goalId: string, current?: CurrentWeek): Task[] {
   return changes.reduce((shown, change) => {
     switch (change.kind) {
       case 'checkOff':
-        return withStep(shown, change.taskId, (step) => checkedOff(onTickedDay(step, change.checkOff.completedOn), change.checkOff))
+        return withStep(shown, change.taskId, (step) =>
+          checkedOff(onTickedDay(step, change.checkOff.completedOn, current), change.checkOff),
+        )
       case 'uncheck':
         return withStep(shown, change.taskId, uncheckedOff)
       case 'place':
-        return withStep(shown, change.taskId, (step) => placedOnDay({ ...step, week: mondayOfDay(change.day) }, change.day))
+        return withStep(shown, change.taskId, (step) =>
+          placedOnDay({ ...step, week: current ? weekForDay(change.day, current.week) : mondayOfDay(change.day) }, change.day),
+        )
       case 'toBank':
         return withStep(shown, change.taskId, (step) => inTheBank({ ...step, week: step.week ?? change.week }))
       case 'later':
@@ -93,9 +101,11 @@ function withStep(steps: Task[], stepId: string, change: (step: Task) => Task): 
   return steps.map((step) => (step.id === stepId ? change(step) : step))
 }
 
-// A waiting step ticked off gets a done row on that day, as the API does.
-function onTickedDay(step: Task, day: string): Task {
-  return step.week === null ? { ...step, week: mondayOfDay(day), plannedDay: day } : step
+// A waiting step ticked off gets a done row on that day, in the week the API puts it in.
+function onTickedDay(step: Task, day: string, current: CurrentWeek | undefined): Task {
+  if (step.week !== null) return step
+  const week = current ? weekDoneIn(day, current.week, current.days[0]?.day ?? current.week) : mondayOfDay(day)
+  return { ...step, week, plannedDay: day }
 }
 
 function whereLine(step: Task, thisWeek: string): string {

@@ -21,7 +21,7 @@ import {
 } from '../api/client.ts'
 import { newDeviceId } from '../api/ids.ts'
 import { enqueue, onEmptied } from '../api/queue.ts'
-import type { Goal, GoalDetail, SavedGoal, UrgeLevel } from '../api/types.ts'
+import type { Goal, GoalDetail, SavedGoal, UrgeLevel, Week } from '../api/types.ts'
 import {
   backLabel,
   canCondense,
@@ -53,6 +53,7 @@ import { readTimelineExpanded, saveTimelineExpanded } from '../storage/timelineP
 import type { GoalOrigin } from './useNavigation.ts'
 import { useDelete, type UseDelete } from './useDelete.ts'
 import { useGoalEdit, type UseGoalEdit } from './useGoalEdit.ts'
+import { useCurrentWeek } from './useCurrentWeek.ts'
 import { useLoaded } from './useLoaded.ts'
 import { useQueue } from './useQueue.ts'
 import { useMilestoneSheet, type UseMilestoneSheet } from './useMilestoneSheet.ts'
@@ -139,7 +140,8 @@ export function useGoal(goalId: string, from: GoalOrigin, today: string): UseGoa
   const lastSave = useRef(0)
   const waiting = useRef(false)
   const queue = useQueue()
-  const detail = loaded && withQueued(loaded, goalId, queue.changes)
+  const weeks = useCurrentWeek(today)
+  const detail = loaded && withQueued(loaded, goalId, queue.changes, weeks.current)
 
   // A quitting goal's run and a one-off goal's steps are the server's: read again once the
   // queue has sent its changes.
@@ -280,8 +282,8 @@ export function useGoal(goalId: string, from: GoalOrigin, today: string): UseGoa
 
   const editing = useGoalEdit({ goalId, detail, saveThenReload })
   const milestoneSheet = useMilestoneSheet({ goalId, detail, saveThenReload, reload })
-  const steps = useSteps({ goalId, detail, saved: loaded, today, reload, setDetail, setMessage })
-  const page = detail && goalPage(detail, today)
+  const steps = useSteps({ goalId, detail, saved: loaded, today, weeks, reload, setDetail, setMessage })
+  const page = detail && goalPage(detail, today, weeks.thisWeek)
   return {
     page,
     backTo: backLabel(from, detail?.aspiration),
@@ -316,8 +318,8 @@ export function useGoal(goalId: string, from: GoalOrigin, today: string): UseGoa
 
 // The queue's changes over the goal's last read: a quitting goal's days, a one-off goal's steps.
 // A page kept from before steps were sent has none until the fresh read lands.
-function withQueued(loaded: GoalDetail, goalId: string, changes: Change[]): GoalDetail {
-  const detail = { ...loaded, steps: replaySteps(loaded.steps ?? [], changes, goalId) }
+function withQueued(loaded: GoalDetail, goalId: string, changes: Change[], current: Week | undefined): GoalDetail {
+  const detail = { ...loaded, steps: replaySteps(loaded.steps ?? [], changes, goalId, current) }
   return loaded.quitRecord ? { ...detail, quitRecord: withQueuedQuitDays(loaded.quitRecord, goalId, changes) } : detail
 }
 

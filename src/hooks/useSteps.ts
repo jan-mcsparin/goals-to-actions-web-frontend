@@ -1,19 +1,18 @@
 // A one-off goal's steps on its goal's page (specs 031, 113): ticked, saved from the task sheet
 // and added through the queue (ADR-010), so they show at once; Not doing it and Delete asked once
 // and sent; Order sent at once, as it isn't queued, and shown as the server answers.
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import { deleteTask, dropTask, reorderSteps } from '../api/client.ts'
-import { mondayOfDay } from '../api/dates.ts'
 import { newDeviceId } from '../api/ids.ts'
 import { enqueue } from '../api/queue.ts'
-import type { GoalDetail, Task, Week } from '../api/types.ts'
+import type { GoalDetail, Task } from '../api/types.ts'
 import { stepChanges, taskReady, type TaskDraft } from '../domain/add.ts'
 import { REMOVE_FAILED } from '../domain/deleting.ts'
 import type { Change } from '../domain/replay.ts'
 import { reordered, stepPlace } from '../domain/steps.ts'
 import { changesFor, stepOffer, stepWeekStatus, type Draft, type SheetChange, type SheetOffer } from '../domain/taskSheet.ts'
 import { checkOffAt } from '../domain/tasks.ts'
-import { storedCurrentAndNext } from '../storage/currentWeek.ts'
+import type { CurrentWeek } from './useCurrentWeek.ts'
 import { useDelete, type UseDelete } from './useDelete.ts'
 
 export const REORDER_OFFLINE = "Can't reorder offline. Try again when you're back online."
@@ -46,13 +45,14 @@ type StepsDeps = {
   // The last read alone: the steps the server knows.
   saved?: GoalDetail
   today: string
+  // The current week, as the page last read it from the stored weeks.
+  weeks: CurrentWeek
   reload: () => Promise<void>
   setDetail: (detail: GoalDetail) => void
   setMessage: (message: string | undefined) => void
 }
 
-export function useSteps({ goalId, detail, saved, today, reload, setDetail, setMessage }: StepsDeps): UseSteps {
-  const weeks = useStoredWeeks(today)
+export function useSteps({ goalId, detail, saved, today, weeks, reload, setDetail, setMessage }: StepsDeps): UseSteps {
   const [orderMessage, setOrderMessage] = useState<string>()
   const droppingStep = useDelete<Task>({ send: (step) => dropTask(step.id), done: reload, failed: setMessage, failure: REMOVE_FAILED })
   const deletingStep = useDelete<string>({ send: deleteTask, done: reload, failed: setMessage })
@@ -86,7 +86,11 @@ export function useSteps({ goalId, detail, saved, today, reload, setDetail, setM
     const place = stepPlace(steps, stepId)
     if (!step || !place || !detail) return undefined
     const weekStatus = stepWeekStatus(step, weeks.thisWeek, weeks.nextWeekOpen)
-    const offer = stepOffer(step, { today, weekStatus, swapSources: [], step: place }, detail.goal.status === 'active')
+    const offer = stepOffer(
+      step,
+      { today, weekStatus, swapSources: [], step: place, thisWeek: weeks.thisWeek },
+      detail.goal.status === 'active',
+    )
     return { step, offer }
   }
 
@@ -132,26 +136,4 @@ export function useSteps({ goalId, detail, saved, today, reload, setDetail, setM
 function sameSteps(ids: string[], steps: Task[]): boolean {
   const known = new Set(steps.map((step) => step.id))
   return ids.length === known.size && ids.every((id) => known.has(id))
-}
-
-// The current week as Week counts it (after a wrap-up, the one after the phone's), and whether
-// next week is open, from the stored weeks; the phone's week until they're read. Read when the
-// page opens and when the day changes, not again: a page left open over Sunday 6 p.m. says next
-// week isn't open until it's opened again. The API still decides; this only shapes the offer.
-type StoredWeeks = { thisWeek: string; nextWeekOpen: boolean; current?: Week }
-
-function useStoredWeeks(today: string): StoredWeeks {
-  const [weeks, setWeeks] = useState<StoredWeeks>({ thisWeek: mondayOfDay(today), nextWeekOpen: false })
-  useEffect(() => {
-    let live = true
-    storedCurrentAndNext()
-      .then(([current]) => {
-        if (live && current) setWeeks({ thisWeek: current.week, nextWeekOpen: current.nextWeekOpen, current })
-      })
-      .catch(() => undefined)
-    return () => {
-      live = false
-    }
-  }, [today])
-  return weeks
 }

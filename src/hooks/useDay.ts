@@ -236,7 +236,7 @@ export function useDay(date: string, today: string, { signedOut = false }: { sig
 
   function offerFor(task: Task): SheetOffer | undefined {
     if (!week) return undefined
-    return offers(task, { today, weekStatus: week.status, swapSources: swapSources(task) })
+    return offers(task, { today, weekStatus: week.status, swapSources: swapSources(task), thisWeek: currentWeek(week, today) })
   }
 
   function save(task: Task, draft: Draft) {

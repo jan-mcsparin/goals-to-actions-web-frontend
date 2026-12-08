@@ -6,7 +6,7 @@
 - [x] Checkpoint 1: tests, lint, build by a Sonnet agent
 - [x] 4. `weekForDay` and `weekDoneIn`; the mock's leftover days after a mid-week wrap-up
 - [x] 5a. Today and leftover days: `useDay`, stored weeks, `replay`, adding a task (offline included)
-- [ ] 5b. The task sheet and a one-off goal's steps: `taskSheet`, `steps`, `useSteps`
+- [x] 5b. The task sheet and a one-off goal's steps: `taskSheet`, `steps`, `useSteps`
 - [ ] 6. Week draws its days, days left and range from `days`
 - [ ] Checkpoint 2: tests, lint, build by a Sonnet agent; review with Jan
 - [ ] 7. Settings: the planning-time choice; "Weeks start on Monday." as plain text (L8)
