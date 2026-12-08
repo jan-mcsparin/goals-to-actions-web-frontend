@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { answerQuitDay, checkOffTask, createGoal, deleteGoal, deleteMilestone, getGoal, getWeek, NotFoundError, pauseGoal, planNextWeek, resumeGoal, setWeeklyTarget, updateGoal, updateMilestone, wrapUpWeek } from '../api/client.ts'
 import { resetStore, store } from '../api/mockStore.ts'
-import { queued, resetQueue } from '../api/queue.ts'
+import { enqueue, queued, resetQueue } from '../api/queue.ts'
 import { deadlineMin } from '../domain/goalEdit.ts'
 import { planStore } from '../storage/planStore.ts'
 import type { GoalOrigin } from '../hooks/useNavigation.ts'
@@ -20,6 +20,7 @@ vi.mock('../api/client.ts', async (importOriginal) => {
     deleteGoal: vi.fn(actual.deleteGoal),
     updateGoal: vi.fn(actual.updateGoal),
     pauseGoal: vi.fn(actual.pauseGoal),
+    checkOffTask: vi.fn(actual.checkOffTask),
     resumeGoal: vi.fn(actual.resumeGoal),
     updateMilestone: vi.fn(actual.updateMilestone),
   }
@@ -806,6 +807,20 @@ describe('GoalDetail, pause and end', () => {
     expect(await screen.findByText('Building')).toBeDefined()
     expect(screen.getByRole('button', { name: 'Pause' })).toBeDefined()
     expect(resumeGoal).toHaveBeenCalledWith('goal-strong')
+  })
+
+  it("doesn't count a session ticked off while it waits to send", async () => {
+    const week = await getWeek()
+    await planStore().weeks.put(week.week, week)
+    const open = week.tasks.filter((task) => task.goalId === 'goal-strong' && task.state === 'open')
+    vi.mocked(checkOffTask).mockRejectedValueOnce(new Error('offline'))
+    await enqueue({ kind: 'checkOff', id: 'c1', taskId: open[0].id, checkOff: { completedOn: TODAY, completedAt: `${TODAY}T09:00:00` } })
+    const user = userEvent.setup()
+    renderGoal()
+
+    await user.click(await screen.findByRole('button', { name: 'Pause' }))
+    const left = open.length - 1
+    expect(await screen.findByText(`Paused. Its ${left === 1 ? 'session' : `${left} sessions`} left this week. Tap to undo.`)).toBeDefined()
   })
 
   it('ends as reached from a sheet that leads with what was achieved', async () => {

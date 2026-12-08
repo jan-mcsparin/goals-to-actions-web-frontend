@@ -48,7 +48,7 @@ import { goalEdit } from '../domain/goalEdit.ts'
 import { withQueuedQuitDays } from '../domain/quitting.ts'
 import { pausedLine } from '../domain/pausing.ts'
 import { savedTargetLine } from '../domain/targets.ts'
-import type { Change } from '../domain/replay.ts'
+import { replay, type Change } from '../domain/replay.ts'
 import { replayTasks } from '../domain/steps.ts'
 import { readTimelineExpanded, saveTimelineExpanded } from '../storage/timelinePreference.ts'
 import type { GoalOrigin } from './useNavigation.ts'
@@ -280,9 +280,10 @@ export function useGoal(goalId: string, from: GoalOrigin, today: string): UseGoa
     )
   }
 
-  // Counted from the stored week before the pause is sent, since pausing sets those tasks aside.
+  // Counted from the stored week, with the queue's changes over it, before the pause is sent,
+  // since pausing sets those tasks aside.
   async function pause(): Promise<boolean> {
-    const paused = detail && pausedLine(detail.goal, weeks.current)
+    const paused = detail && pausedLine(detail.goal, weeks.current && replay(weeks.current, queue.changes))
     const saved = await saveThenReload(() => pauseGoal(goalId))
     if (saved && paused) {
       setMessage(paused.line)
