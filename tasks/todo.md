@@ -8,8 +8,8 @@
 - [x] 5a. Today and leftover days: `useDay`, stored weeks, `replay`, adding a task (offline included)
 - [x] 5b. The task sheet and a one-off goal's steps: `taskSheet`, `steps`, `useSteps`
 - [x] 6. Week draws its days, days left and range from `days`
-- [ ] Checkpoint 2: tests, lint, build by a Sonnet agent; review with Jan
-- [ ] 7. Settings: the planning-time choice; "Weeks start on Monday." as plain text (L8)
+- [x] Checkpoint 2: tests, lint, build by a Sonnet agent; review with Jan
+- [x] 7. Settings: the planning-time choice; "Weeks start on Monday." as plain text (L8)
 - [ ] 8. Target changes take effect this week: no "From next week"; goal page uses the current week
 - [ ] Checkpoint 3: tests, lint, build; review, with fixes
 - [ ] 9. Docs (parent repo): screens README, checks 07, 11, 12 and a mid-week check, brief status; specs README decision 21
