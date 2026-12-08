@@ -182,8 +182,8 @@ export function useWeek(today: string, shown: string | undefined, onShowWeek: (w
   }
 
   return {
-    title: weekTitle(monday, thisWeek),
-    range: weekRange(monday, plan ? firstDayOf(plan) : monday),
+    title: weekTitle(monday, thisWeek, today),
+    range: weekRange(monday, today, plan ? firstDayOf(plan) : monday),
     week: plan && viewOf(plan, today, thisWeek),
     message: source.message,
     clearMessage: () => source.setMessage(undefined),

@@ -3,7 +3,7 @@
 Each task: failing test first, then the fix; `npm test`, `npm run lint`, `tsc` and `npm run build` green; one commit.
 
 - [x] 1. **L5:** the Not yet summary quotes what was typed: `You started at “Squat 60 kg”. Now: “Squat 70 kg”.` (`goalDetail.ts`, drop `lowerFirst`). Test in `goalDetail.test.ts`.
-- [ ] 2. **L3:** one formatter in `domain/` that adds the year when a date isn't in today's year; every date label in `domain/` uses it (week ranges and headings, Coming up, steps, quitting record, deadlines, upkeep due dates). Tests for a date last year, next year, and a range across New Year.
+- [x] 2. **L3:** one formatter in `domain/` that adds the year when a date isn't in today's year; every date label in `domain/` uses it (week ranges and headings, Coming up, steps, quitting record, deadlines, upkeep due dates). Tests for a date last year, next year, and a range across New Year.
 - [ ] 3. **M6:** a visible "Urge (optional)" label over the urge choices, naming the group (`aria-labelledby`), on Today, the goal page and the quit-day sheet. Test in `QuitDayRow` or `Day.test.tsx`.
 - [ ] Checkpoint 1: tests, lint, tsc, build by a Sonnet agent.
 - [ ] 4. **Toast with an action:** `ScreenMessage` and `useFleetingMessage` take an optional action; tapping the toast runs it and the toast goes; it can't be dismissed without acting and goes on its own after 5 s; without an action, a tap only dismisses. Test in `ScreenMessage`/`useFleetingMessage`.

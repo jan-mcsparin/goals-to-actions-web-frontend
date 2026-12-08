@@ -6,6 +6,7 @@
 // a milestone's date.
 // Nothing here paces or warns: a passed date reads like any other.
 import { addDays, fromLocalDay, mondayOfDay, toLocalDay } from '../api/dates.ts'
+import { dateLabel } from './dateLabel.ts'
 import type { AspirationRef, Goal, GoalDetail, GoalType, Milestone, MilestoneStatus, SavedGoal, WeeklyTarget, WeeklyTargetInput, WeekProgress } from '../api/types.ts'
 import { recordDays, runLine, type RecordDay } from './quitting.ts'
 import { stepCount, stepRows, type StepRow } from './steps.ts'
@@ -140,10 +141,10 @@ export type GoalPage = CurrentPage | ReachedPage | EndedPage
 // `thisWeek` is the current week: the phone's, or the one after once that's been wrapped up early.
 export function goalPage(detail: GoalDetail, today: string, thisWeek = mondayOfDay(today)): GoalPage {
   const { goal } = detail
-  const started = startedLines(detail)
+  const started = startedLines(detail, today)
   const record = detail.quitRecord && { runLine: runLine(detail.quitRecord), days: recordDays(detail.quitRecord, today) }
   const oneOff = goal.type === 'oneOff'
-  const progress = oneOff ? { steps: stepsSection(detail, today, thisWeek) } : { timeline: timeline(detail) }
+  const progress = oneOff ? { steps: stepsSection(detail, today, thisWeek) } : { timeline: timeline(detail, today) }
   const base = { header: header(detail), ...(started && { started }), ...progress, ...(record && { record }) }
 
   if (goal.status === 'reached' || goal.status === 'ended') {
@@ -152,7 +153,7 @@ export function goalPage(detail: GoalDetail, today: string, thisWeek = mondayOfD
     return {
       kind: 'reached',
       ...base,
-      reachedLine: `Reached ${dayLabel(goal.endedOn, today)}`,
+      reachedLine: `Reached ${dateLabel(goal.endedOn, today)}`,
       ...(detail.aspiration && { whatsNext: `What’s next for ${detail.aspiration.name}?` }),
       ...(goal.type === 'building' && {
         keepGoing: { name: goal.label, fromGoalId: goal.id, ...(detail.aspiration && { aspirationId: detail.aspiration.id }) },
@@ -160,16 +161,16 @@ export function goalPage(detail: GoalDetail, today: string, thisWeek = mondayOfD
     }
   }
 
-  const target = targetSection(detail, thisWeek)
+  const target = targetSection(detail, thisWeek, today)
   const notYet = notYetCard(detail)
-  const slipped = slippedCard(detail)
+  const slipped = slippedCard(detail, today)
   return {
     kind: 'current',
     ...base,
     ...(slipped && { slipped }),
     dateRange: { min: goal.startDate, ...(goal.deadline && { max: goal.deadline }) },
     ...(target && { target }),
-    ...(!oneOff && { nextCheckIn: nextCheckIn(detail) }),
+    ...(!oneOff && { nextCheckIn: nextCheckIn(detail, today) }),
     ...(notYet && { notYet }),
     pauseAction: goal.status === 'paused' ? 'Resume' : 'Pause',
     achievement: achievementLine(detail),
@@ -177,9 +178,9 @@ export function goalPage(detail: GoalDetail, today: string, thisWeek = mondayOfD
 }
 
 // "Wk 9 · Nov 30": Monday-start weeks, the goal's first week is Wk 1.
-export function weekLabel(startDate: string, targetDate: string | undefined): string {
+export function weekLabel(startDate: string, targetDate: string | undefined, today: string): string {
   if (!targetDate) return 'No date'
-  return `${weekOnly(startDate, targetDate)} · ${shortDate(targetDate)}`
+  return `${weekOnly(startDate, targetDate)} · ${dateLabel(targetDate, today)}`
 }
 
 // "Wk 9", or "No date".
@@ -302,8 +303,8 @@ export function isWithinGoal(day: string, goal: GoalSpan): boolean {
 // Why a milestone's date can't be saved, under its field; nothing when it can.
 export function milestoneDateNote(day: string, { min, max }: DateRange, today: string): string | undefined {
   if (!day) return undefined
-  if (day < min) return `That's before the goal starts, on ${dayLabel(min, today)}.`
-  if (max && day > max) return `That's after the goal's deadline, ${dayLabel(max, today)}.`
+  if (day < min) return `That's before the goal starts, on ${dateLabel(min, today)}.`
+  if (max && day > max) return `That's after the goal's deadline, ${dateLabel(max, today)}.`
   return undefined
 }
 
@@ -499,21 +500,21 @@ function header({ goal, aspiration }: GoalDetail): Header {
 const TYPE_LABELS: Record<GoalType, string> = { building: 'Building', quitting: 'Quitting', oneOff: 'One-off' }
 
 // Latest is the API's: the goal's newest check-in with a result.
-function startedLines({ goal, latest }: GoalDetail): Started | undefined {
+function startedLines({ goal, latest }: GoalDetail, today: string): Started | undefined {
   if (!goal.baseline && !latest) return undefined
   return {
     ...(goal.baseline && { startedAt: `Started at: ${goal.baseline}` }),
-    ...(latest && { latest: `Latest: ${latest.result} · ${shortDate(latest.checkedInOn)}` }),
+    ...(latest && { latest: `Latest: ${latest.result} · ${dateLabel(latest.checkedInOn, today)}` }),
   }
 }
 
-function timeline(detail: GoalDetail): Timeline {
+function timeline(detail: GoalDetail, today: string): Timeline {
   const { goal, milestones } = detail
   const current = goal.status === 'active' || goal.status === 'paused'
   const next = current ? nextMilestone(milestones) : undefined
   const { hit: reached, of: total } = detail.progress
 
-  const start: StartRow = { kind: 'start', when: shortDate(goal.startDate), ...(goal.baseline && { baseline: goal.baseline }) }
+  const start: StartRow = { kind: 'start', when: dateLabel(goal.startDate, today), ...(goal.baseline && { baseline: goal.baseline }) }
   const rows = milestones.map((milestone): MilestoneRow => {
     const isNext = milestone === next
     const passed = goal.status === 'reached' && milestone.status !== 'hit'
@@ -523,7 +524,7 @@ function timeline(detail: GoalDetail): Timeline {
       kind: 'milestone',
       milestoneId: milestone.id,
       measurableLine: milestone.measurableLine,
-      when: milestone.targetDate ? `${week} · ${shortDate(milestone.targetDate)}` : week,
+      when: milestone.targetDate ? `${week} · ${dateLabel(milestone.targetDate, today)}` : week,
       week,
       status: milestone.status,
       ...(milestone.result && { result: milestone.result }),
@@ -538,7 +539,7 @@ function timeline(detail: GoalDetail): Timeline {
   const end: GoalEndRow = {
     kind: 'goal',
     measurableLine: goal.measurableLine,
-    detail: goal.deadline ? `Goal · ${weekLabel(goal.startDate, goal.deadline)}` : 'Goal',
+    detail: goal.deadline ? `Goal · ${weekLabel(goal.startDate, goal.deadline, today)}` : 'Goal',
     status: goal.status === 'reached' ? 'hit' : 'upcoming',
     ...(goal.status === 'reached' && { statusLine: 'Reached' as const }),
     next: goalIsNext,
@@ -558,10 +559,9 @@ function stepsSection({ goal, steps }: GoalDetail, today: string, thisWeek: stri
 
 // "The deadline was Fri, Nov 20." The API says whether it slipped (active, deadline before
 // today); the phone doesn't compare dates (ADR-008).
-function slippedCard({ goal }: GoalDetail): SlippedCard | undefined {
+function slippedCard({ goal }: GoalDetail, today: string): SlippedCard | undefined {
   if (!goal.slipped || !goal.deadline) return undefined
-  const day = fromLocalDay(goal.deadline).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })
-  return { line: `The deadline was ${day}.` }
+  return { line: `The deadline was ${dateLabel(goal.deadline, today, 'short')}.` }
 }
 
 // What a milestone row says under its line, if anything. A not-yet milestone that's Next says
@@ -584,9 +584,9 @@ export function nextMilestone<M extends Pick<Milestone, 'status'>>(milestones: M
 }
 
 // A quitting goal's record takes the place of when it started.
-function targetSection({ goal, goal: { weeklyTarget }, quitRecord, weekProgress, sessionsThisWeek }: GoalDetail, thisWeek: string): TargetSection | undefined {
-  if (goal.type === 'quitting') return quitRecord ? undefined : { kind: 'note', line: `Since ${shortDate(goal.startDate)}` }
-  if (goal.type === 'oneOff') return goal.deadline ? { kind: 'note', line: `Deadline: ${shortDate(goal.deadline)}` } : undefined
+function targetSection({ goal, goal: { weeklyTarget }, quitRecord, weekProgress, sessionsThisWeek }: GoalDetail, thisWeek: string, today: string): TargetSection | undefined {
+  if (goal.type === 'quitting') return quitRecord ? undefined : { kind: 'note', line: `Since ${dateLabel(goal.startDate, today)}` }
+  if (goal.type === 'oneOff') return goal.deadline ? { kind: 'note', line: `Deadline: ${dateLabel(goal.deadline, today)}` } : undefined
   if (!weeklyTarget) return { kind: 'weekly', line: 'No weekly target yet', action: 'Set' }
   const week = weekProgress && weekLine(weekProgress, weeklyTarget, sessionsThisWeek, thisWeek)
   return { kind: 'weekly', line: targetLine(weeklyTarget), ...(week && { week }), action: 'Edit' }
@@ -607,15 +607,15 @@ function fitsLeft(sessions: number, kind: WeeklyTarget['kind']): string {
   return `${counted} ${sessions === 1 ? 'fits' : 'fit'} in what's left`
 }
 
-function nextCheckIn({ goal, milestones }: GoalDetail): NextCheckIn {
+function nextCheckIn({ goal, milestones }: GoalDetail, today: string): NextCheckIn {
   const next = nextMilestone(milestones)
   if (!next) {
-    return { measurableLine: goal.measurableLine, when: goal.deadline ? shortDate(goal.deadline) : WHENEVER }
+    return { measurableLine: goal.measurableLine, when: goal.deadline ? dateLabel(goal.deadline, today) : WHENEVER }
   }
   return {
     milestoneId: next.id,
     measurableLine: next.measurableLine,
-    when: next.targetDate ? weekLabel(goal.startDate, next.targetDate) : WHENEVER,
+    when: next.targetDate ? weekLabel(goal.startDate, next.targetDate, today) : WHENEVER,
   }
 }
 
@@ -652,13 +652,4 @@ function plusDays(day: string, days: number): string {
   return toLocalDay(addDays(fromLocalDay(day), days))
 }
 
-function shortDate(day: string): string {
-  return fromLocalDay(day).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
-}
 
-// "Nov 10", or "Sep 15, 2025" in another year.
-export function dayLabel(day: string, today: string): string {
-  const date = fromLocalDay(day)
-  const sameYear = date.getFullYear() === fromLocalDay(today).getFullYear()
-  return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', ...(!sameYear && { year: 'numeric' }) })
-}

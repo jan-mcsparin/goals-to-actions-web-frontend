@@ -1,6 +1,7 @@
 // What Coming up shows (spec 083): each week's markers and its dated things by day, and Today's
 // "Coming up:" line. The API decides what's listed and counted (ADR-008); this only words it.
 import { addDays, fromLocalDay, toLocalDay } from '../api/dates.ts'
+import { dateLabel } from './dateLabel.ts'
 import type { ComingUpWeek, Task } from '../api/types.ts'
 import { timeLabel } from './today.ts'
 
@@ -81,7 +82,7 @@ export function nextUpLine(nextUp: Task | null | undefined, today: string): stri
   const nearby = day <= toLocalDay(addDays(fromLocalDay(today), WEEKDAY_ALONE))
   const when = nearby
     ? weekdayOf(day)
-    : fromLocalDay(day).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })
+    : dateLabel(day, today, 'short')
   const time = nextUp.timeOfDay ? ` ${timeLabel(nextUp.timeOfDay)}` : ''
   return `Coming up: ${nextUp.title} · ${isDue(nextUp) ? 'due ' : ''}${when}${time}`
 }

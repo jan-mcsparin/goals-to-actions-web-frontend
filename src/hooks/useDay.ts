@@ -321,7 +321,7 @@ export function useDay(date: string, today: string, { signedOut = false }: { sig
   const asked = (plan?.stillMatters ?? []).filter((task) => !notNow.includes(task.id) && !answering.includes(task.id))
   return {
     heading: dayHeading(date, today),
-    weekTitle: weekTitle(week?.week ?? monday, currentWeek(week, known)),
+    weekTitle: weekTitle(week?.week ?? monday, currentWeek(week, known), today),
     day: plan && week && viewOf(plan, week, view, today, currentWeek(week, known)),
     asking: date === today ? asked.map(askAbout) : [],
     // Signed out, the banner or sheet says how many wait.

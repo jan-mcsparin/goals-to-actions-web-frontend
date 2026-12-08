@@ -29,7 +29,7 @@ function renderTab() {
   const onOpenSettings = vi.fn()
   const onStart = vi.fn()
   render(
-    <Aspirations
+    <Aspirations today="2026-11-11"
       onOpenAspiration={onOpenAspiration}
       onOpenGoal={onOpenGoal}
       onOpenUpkeep={onOpenUpkeep}
@@ -173,7 +173,7 @@ describe('Aspirations', () => {
   })
 
   it('opens from what it last showed when loading fails, and says nothing', async () => {
-    const first = render(<Aspirations onOpenAspiration={vi.fn()} onOpenGoal={vi.fn()} onOpenUpkeep={vi.fn()} onOpenSettings={vi.fn()} onStart={vi.fn()} />)
+    const first = render(<Aspirations today="2026-11-11" onOpenAspiration={vi.fn()} onOpenGoal={vi.fn()} onOpenUpkeep={vi.fn()} onOpenSettings={vi.fn()} onStart={vi.fn()} />)
     await screen.findByRole('region', { name: 'Be fit' })
     await act(async () => {})
     first.unmount()

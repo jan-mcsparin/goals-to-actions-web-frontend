@@ -25,7 +25,7 @@ function renderPage(overrides: Partial<Parameters<typeof ComingUp>[0]> = {}) {
     onShowWeek: vi.fn(),
     ...overrides,
   }
-  render(<ComingUp {...props} />)
+  render(<ComingUp today="2026-11-11" {...props} />)
   return props
 }
 

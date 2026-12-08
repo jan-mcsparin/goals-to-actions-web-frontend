@@ -245,11 +245,16 @@ describe('knownDaySummaries', () => {
 
 describe('weekTitle', () => {
   it('names the weeks next to the current one, and any other by its Monday', () => {
-    expect(weekTitle('2026-11-23', '2026-11-23')).toBe('This week')
-    expect(weekTitle('2026-11-16', '2026-11-23')).toBe('Last week')
-    expect(weekTitle('2026-11-30', '2026-11-23')).toBe('Next week')
-    expect(weekTitle('2026-12-07', '2026-11-23')).toBe('Week of Dec 7')
-    expect(weekTitle('2026-11-09', '2026-11-23')).toBe('Week of Nov 9')
+    expect(weekTitle('2026-11-23', '2026-11-23', '2026-11-23')).toBe('This week')
+    expect(weekTitle('2026-11-16', '2026-11-23', '2026-11-23')).toBe('Last week')
+    expect(weekTitle('2026-11-30', '2026-11-23', '2026-11-23')).toBe('Next week')
+    expect(weekTitle('2026-12-07', '2026-11-23', '2026-11-23')).toBe('Week of Dec 7')
+    expect(weekTitle('2026-11-09', '2026-11-23', '2026-11-23')).toBe('Week of Nov 9')
+  })
+
+  it('gives a week in another year its year (L3)', () => {
+    expect(weekTitle('2027-01-11', '2026-12-28', '2026-12-30')).toBe('Week of Jan 11, 2027')
+    expect(weekTitle('2026-12-14', '2027-01-04', '2027-01-05')).toBe('Week of Dec 14, 2026')
   })
 })
 
@@ -307,9 +312,9 @@ describe('weekRange', () => {
   it.each([
     ['2026-11-09', 'Nov 9–15'],
     ['2026-11-30', 'Nov 30–Dec 6'],
-    ['2026-12-28', 'Dec 28–Jan 3'],
+    ['2026-12-28', 'Dec 28–Jan 3, 2027'],
   ])('%s → %s', (weekOf, expected) => {
-    expect(weekRange(weekOf)).toBe(expected)
+    expect(weekRange(weekOf, '2026-11-23')).toBe(expected)
   })
 })
 
@@ -453,7 +458,7 @@ describe('a week with leftover days after a Thursday wrap-up (spec 118)', () => 
   })
 
   it('gives its range from the wrap-up day', () => {
-    expect(weekRange(NEW_WEEK, THURSDAY)).toBe('Nov 12–22')
-    expect(weekRange('2026-11-30', '2026-11-26')).toBe('Nov 26–Dec 6')
+    expect(weekRange(NEW_WEEK, THURSDAY, THURSDAY)).toBe('Nov 12–22')
+    expect(weekRange('2026-11-30', THURSDAY, '2026-11-26')).toBe('Nov 26–Dec 6')
   })
 })

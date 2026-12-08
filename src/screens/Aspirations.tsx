@@ -9,6 +9,7 @@ import { useFleetingMessage } from '../hooks/useFleetingMessage.ts'
 import './Aspirations.css'
 
 type AspirationsProps = {
+  today: string
   onOpenAspiration: (aspirationId: string) => void
   onOpenGoal: (goalId: string) => void
   onOpenUpkeep: () => void
@@ -19,8 +20,8 @@ type AspirationsProps = {
 
 const PRIORITY_HINT = 'In order of priority. The first comes first when goals compete for time. Add one with +.'
 
-export function Aspirations({ onOpenAspiration, onOpenGoal, onOpenUpkeep, onOpenSettings, onStart }: AspirationsProps) {
-  const { view, start, message, clearMessage } = useAspirations()
+export function Aspirations({ today, onOpenAspiration, onOpenGoal, onOpenUpkeep, onOpenSettings, onStart }: AspirationsProps) {
+  const { view, start, message, clearMessage } = useAspirations(today)
   // With nothing loaded, the message is all there is, so it stays.
   const shownMessage = useFleetingMessage(message, { sticky: !view, onGone: clearMessage })
 

@@ -121,6 +121,7 @@ function App() {
           )}
           {current.screen === 'comingUp' && (
             <ComingUp
+              today={today}
               backTo={current.from.screen === 'week' ? 'Week' : 'Today'}
               onBack={() => goTo(current.from)}
               onOpenDay={(date) => goTo({ screen: 'day', date, from: current })}
@@ -130,6 +131,7 @@ function App() {
           )}
           {current.screen === 'aspirations' && (
             <Aspirations
+              today={today}
               onOpenAspiration={(aspirationId) => goTo({ screen: 'aspiration', aspirationId })}
               onOpenGoal={(goalId) => goTo({ screen: 'goal', goalId, from: { screen: 'aspirations' } })}
               onOpenUpkeep={() => goTo({ screen: 'upkeep' })}

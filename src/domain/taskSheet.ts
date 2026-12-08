@@ -2,7 +2,7 @@
 // renders this; the hooks queue what it returns. No React.
 import { addDays, fromLocalDay, mondayOfDay, toLocalDay, weekAfter, weekForDay } from '../api/dates.ts'
 import type { Task, TimeOfDay, Week } from '../api/types.ts'
-import { weekdayAndDate } from './add.ts'
+import { dateLabel } from './dateLabel.ts'
 import type { Change } from './replay.ts'
 import { stepHeading, type StepPlace } from './steps.ts'
 import { isDone } from './tasks.ts'
@@ -167,7 +167,7 @@ export function swapFor(task: Task, bankTask: Task, today: string): { change: Sh
       day,
       ...(across && { bankWeek: bankTask.week!, bankTask }),
     },
-    message: `Swapped: ${bankTask.title} is on ${weekdayAndDate(day, today)}.`,
+    message: `Swapped: ${bankTask.title} is on ${dateLabel(day, today, 'short')}.`,
   }
 }
 
@@ -191,7 +191,7 @@ function moveFor(
   const otherWeek = weekForDay(draft.day, thisWeek) !== week
   return {
     change: { kind: 'place', taskId: task.id, week, day: draft.day, ...(otherWeek && { task }) },
-    message: `Moved to ${weekdayAndDate(draft.day, today)}.`,
+    message: `Moved to ${dateLabel(draft.day, today, 'short')}.`,
   }
 }
 
@@ -209,7 +209,7 @@ function waitingMoveFor(
   if (draft.day === null) return undefined
   return {
     change: { kind: 'place', taskId: task.id, week: thisWeek, day: draft.day, task },
-    message: `Set for ${weekdayAndDate(draft.day, today)}.`,
+    message: `Set for ${dateLabel(draft.day, today, 'short')}.`,
   }
 }
 

@@ -1,7 +1,8 @@
 // Rules for the Add sheet: what a new task sends, the line confirming it, how
 // a goal's sentence splits, the Recurring tab's choices, and when a form is
 // ready to save. Which week a new task goes in is the server's (ADR-008).
-import { fromLocalDay, mondayOfDay } from '../api/dates.ts'
+import { mondayOfDay } from '../api/dates.ts'
+import { dateLabel } from './dateLabel.ts'
 import type {
   Aspiration,
   Goal,
@@ -17,7 +18,7 @@ import type {
   TimeOfDay,
   Week,
 } from '../api/types.ts'
-import { dayLabel, EMPTY_TARGET, isWithinGoal, parsedTarget, type TargetDraft } from './goalDetail.ts'
+import { EMPTY_TARGET, isWithinGoal, parsedTarget, type TargetDraft } from './goalDetail.ts'
 import { ordinal, repeatText, weekdayName, type Weekday } from './recurring.ts'
 import { savedTargetLine } from './targets.ts'
 import { newTask, predictedPlace } from './replay.ts'
@@ -32,23 +33,11 @@ export function taskConfirmation(
   today: string,
   currentWeek = mondayOfDay(today),
 ): string {
-  if (isPlanned(task)) return task.plannedDay === today ? 'Added to today.' : `Set for ${weekdayAndDate(task.plannedDay!, today)}.`
+  if (isPlanned(task)) return task.plannedDay === today ? 'Added to today.' : `Set for ${dateLabel(task.plannedDay!, today, 'short')}.`
   const week = weekOf(task)
   if (week === null) return "Saved. It joins the week it's due."
-  if (week !== null && week > currentWeek) return `Saved for the week of ${dayLabel(week, today)}.`
+  if (week !== null && week > currentWeek) return `Saved for the week of ${dateLabel(week, today)}.`
   return "Added to this week's bank."
-}
-
-// "Sat, Dec 12", with the year when it isn't this year's.
-export function weekdayAndDate(day: string, today: string): string {
-  const date = fromLocalDay(day)
-  const sameYear = date.getFullYear() === fromLocalDay(today).getFullYear()
-  return date.toLocaleDateString('en-US', {
-    weekday: 'short',
-    month: 'short',
-    day: 'numeric',
-    ...(!sameYear && { year: 'numeric' }),
-  })
 }
 
 // A title, and on a day, the day.

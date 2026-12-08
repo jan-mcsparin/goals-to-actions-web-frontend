@@ -1,7 +1,8 @@
 // A one-off goal's steps: its tasks, as the goal's page lists them (spec 031). Each row says where
 // the step is; the count is worked out here from the steps as shown, so it agrees with the list
 // before the queue sends (a display count, not a planning rule: ADR-008).
-import { fromLocalDay, mondayOfDay, weekAfter, weekDoneIn, weekForDay } from '../api/dates.ts'
+import { mondayOfDay, weekAfter, weekDoneIn, weekForDay } from '../api/dates.ts'
+import { dateLabel } from './dateLabel.ts'
 import type { Task, Week } from '../api/types.ts'
 import { edited, newTask, type Change } from './replay.ts'
 import { checkedOff, inTheBank, isDone, placedOnDay, uncheckedOff } from './tasks.ts'
@@ -25,7 +26,7 @@ export function stepRows(steps: Task[], today: string, thisWeek = mondayOfDay(to
   return steps.map((step) => ({
     stepId: step.id,
     title: step.title,
-    line: isDone(step) ? 'Done' : whereLine(step, thisWeek),
+    line: isDone(step) ? 'Done' : whereLine(step, today, thisWeek),
     done: isDone(step),
     waiting: step.week === null,
     tickable: step.week === null || step.week <= thisWeek,
@@ -108,14 +109,10 @@ function onTickedDay(step: Task, day: string, current: CurrentWeek | undefined):
   return { ...step, week, plannedDay: day }
 }
 
-function whereLine(step: Task, thisWeek: string): string {
-  if (step.plannedDay) return step.timeOfDay ? `${shortDay(step.plannedDay)} ${timeLabel(step.timeOfDay)}` : shortDay(step.plannedDay)
-  if (step.week === null) return step.dueDate ? `Not in a week yet · due ${shortDay(step.dueDate)}` : 'Not in a week yet'
+function whereLine(step: Task, today: string, thisWeek: string): string {
+  if (step.plannedDay) return step.timeOfDay ? `${dateLabel(step.plannedDay, today, 'short')} ${timeLabel(step.timeOfDay)}` : dateLabel(step.plannedDay, today, 'short')
+  if (step.week === null) return step.dueDate ? `Not in a week yet · due ${dateLabel(step.dueDate, today, 'short')}` : 'Not in a week yet'
   if (step.week <= thisWeek) return "In this week's bank"
-  return step.week === weekAfter(thisWeek) ? "In next week's bank" : `In the bank, week of ${shortDay(step.week)}`
+  return step.week === weekAfter(thisWeek) ? "In next week's bank" : `In the bank, week of ${dateLabel(step.week, today, 'short')}`
 }
 
-// "Wed, Dec 2"
-function shortDay(day: string): string {
-  return fromLocalDay(day).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })
-}

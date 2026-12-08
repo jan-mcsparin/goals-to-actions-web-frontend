@@ -77,6 +77,7 @@ describe('aspirationCards', () => {
           aspiration('fit', 1, { name: 'Be fit', why: 'To keep skiing.' }),
         ],
       }),
+      '2026-11-11',
     )
 
     expect(cards.map((card) => card.aspirationId)).toEqual(['fit', 'home'])
@@ -97,6 +98,7 @@ describe('aspirationCards', () => {
           goal('passport', { aspirationId: null }),
         ],
       }),
+      '2026-11-11',
     )
 
     expect(fit.goals.map((row) => row.goalId)).toEqual(['strong', 'mobility'])
@@ -105,7 +107,7 @@ describe('aspirationCards', () => {
   })
 
   it('has no goal rows for an aspiration with no goals', () => {
-    expect(aspirationCards(overviewOf({}))[0].goals).toEqual([])
+    expect(aspirationCards(overviewOf({}), '2026-11-11')[0].goals).toEqual([])
   })
 
   it("names the aspiration's active recurring items on one line", () => {
@@ -119,6 +121,7 @@ describe('aspirationCards', () => {
           recurring('Pay rent'),
         ],
       }),
+      '2026-11-11',
     )
 
     expect(fit.recurringLine).toBe('2 recurring: Stretch, Hockey')
@@ -133,6 +136,7 @@ describe('aspirationCards', () => {
         weeklyTargets: [target('strong', 3)],
         weekGoals: [weekGoal('strong', 'fit', 1, 3)],
       }),
+      '2026-11-11',
     )
 
     expect(fit.week).toEqual({ done: 1, total: 3, label: '1 of 3 this week' })
@@ -150,25 +154,25 @@ describe('goalProgress', () => {
   // How the count is made (the goal as the final milestone, a reached goal
   // complete) is the API's, and tested there and in the mock client.
   it("reads the goal's progress as the API counts it", () => {
-    expect(goalProgress(listedGoal('strong', 1, 6))).toBe('Milestone 1 of 6')
-    expect(goalProgress(listedGoal('look-good', 0, 1))).toBe('Milestone 0 of 1')
+    expect(goalProgress(listedGoal('strong', 1, 6), '2026-11-11')).toBe('Milestone 1 of 6')
+    expect(goalProgress(listedGoal('look-good', 0, 1), '2026-11-11')).toBe('Milestone 0 of 1')
   })
 
   it('reads Reached or Ended for a past goal', () => {
-    expect(goalProgress(listedGoal('5k', 4, 4, { status: 'reached' }))).toBe('Reached')
-    expect(goalProgress(listedGoal('look-good', 0, 1, { status: 'ended' }))).toBe('Ended')
+    expect(goalProgress(listedGoal('5k', 4, 4, { status: 'reached' }), '2026-11-11')).toBe('Reached')
+    expect(goalProgress(listedGoal('look-good', 0, 1, { status: 'ended' }), '2026-11-11')).toBe('Ended')
   })
 
   it('adds the deadline to a one-off goal, and to no other type', () => {
-    expect(goalProgress(listedGoal('garage', 3, 6, { type: 'oneOff', deadline: '2026-12-15' }))).toBe(
+    expect(goalProgress(listedGoal('garage', 3, 6, { type: 'oneOff', deadline: '2026-12-15' }), '2026-11-11')).toBe(
       'Step 3 of 6 · by Dec 15',
     )
-    expect(goalProgress(listedGoal('garage', 3, 6, { type: 'oneOff' }))).toBe('Step 3 of 6')
-    expect(goalProgress(listedGoal('garage', 3, 6, { deadline: '2026-12-15' }))).toBe('Milestone 3 of 6')
+    expect(goalProgress(listedGoal('garage', 3, 6, { type: 'oneOff' }), '2026-11-11')).toBe('Step 3 of 6')
+    expect(goalProgress(listedGoal('garage', 3, 6, { deadline: '2026-12-15' }), '2026-11-11')).toBe('Milestone 3 of 6')
   })
 
   it('reads Paused in place of the count', () => {
-    expect(goalProgress(listedGoal('cook', 1, 2, { status: 'paused' }))).toBe('Paused')
+    expect(goalProgress(listedGoal('cook', 1, 2, { status: 'paused' }), '2026-11-11')).toBe('Paused')
   })
 })
 
@@ -224,6 +228,7 @@ describe('otherGoals', () => {
           goal('blog', { aspirationId: null, status: 'ended' }),
         ],
       }),
+      '2026-11-11',
     )
 
     expect(other?.goals).toEqual([
@@ -245,6 +250,7 @@ describe('otherGoals', () => {
           goal('strong'),
         ],
       }),
+      '2026-11-11',
     )
 
     expect(other?.goals.map((row) => row.goalId)).toEqual(['talk'])
@@ -252,11 +258,11 @@ describe('otherGoals', () => {
   })
 
   it('is left out when every goal has an aspiration', () => {
-    expect(otherGoals(overviewOf({ goals: [goal('strong')] }))).toBeUndefined()
+    expect(otherGoals(overviewOf({ goals: [goal('strong')] }), '2026-11-11')).toBeUndefined()
   })
 
   it('is kept when only past goals have no aspiration', () => {
-    const other = otherGoals(overviewOf({ goals: [goal('taxes', { aspirationId: null, status: 'reached' })] }))
+    const other = otherGoals(overviewOf({ goals: [goal('taxes', { aspirationId: null, status: 'reached' })] }), '2026-11-11')
 
     expect(other?.goals).toEqual([])
     expect(other?.past).toHaveLength(1)
@@ -293,6 +299,7 @@ describe('aspirationsView', () => {
         goals: [goal('strong'), goal('passport', { aspirationId: null })],
         recurringItems: [recurring('Pay rent')],
       }),
+      '2026-11-11',
     )
 
     expect(view.cards.map((card) => card.aspirationId)).toEqual(['fit'])

@@ -367,9 +367,9 @@ describe('Week, any week', () => {
     unmount()
 
     render(<Stepping today={WEDNESDAY_DAY} from="2027-01-25" />)
-    expect(await screen.findByRole('heading', { level: 1, name: 'Week of Jan 25' })).toBeDefined()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Week of Jan 25, 2027' })).toBeDefined()
     await user.click(screen.getByRole('button', { name: 'Next week' }))
-    expect(title()).toBe('Week of Feb 1')
+    expect(title()).toBe('Week of Feb 1, 2027')
     expect(screen.getByRole('button', { name: 'Next week' }).hasAttribute('disabled')).toBe(true)
   })
 

@@ -96,7 +96,7 @@ describe('useWeek when the data revision changes', () => {
 
 describe('useAspirations when the data revision changes', () => {
   it('loads the aspirations again', async () => {
-    const hook = renderWithRevision(() => useAspirations())
+    const hook = renderWithRevision(() => useAspirations(TODAY))
     await waitFor(() => expect(hook.result.current.view).toBeDefined())
     await updateAspiration('asp-fit', { name: 'Be fitter' })
 
@@ -110,7 +110,7 @@ describe('useAspirations when the data revision changes', () => {
 describe.each([
   ['useDay', getWeek, () => useDay(TODAY, TODAY)],
   ['useWeek', getWeek, () => useWeek(TODAY, undefined, () => {})],
-  ['useAspirations', getAspirations, () => useAspirations()],
+  ['useAspirations', getAspirations, () => useAspirations(TODAY)],
   ['useAspiration', getAspiration, () => useAspiration('asp-fit', TODAY)],
   ['useUpkeep', getUpkeep, () => useUpkeep(TODAY)],
   ['useGoal', getGoal, () => useGoal('goal-strong', { screen: 'aspirations' }, TODAY)],

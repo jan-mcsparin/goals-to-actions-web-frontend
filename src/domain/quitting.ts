@@ -2,6 +2,7 @@
 // run line and its last days. A day with no answer is unknown, never a slip. The run is the
 // server's (ADR-008); queued changes only show on their days.
 import { addDays, fromLocalDay, toLocalDay } from '../api/dates.ts'
+import { dateLabel } from './dateLabel.ts'
 import type { QuitDay, QuitRecord, UrgeLevel, Week } from '../api/types.ts'
 import { isQuitChange, quitDayAfter, type Change } from './replay.ts'
 
@@ -87,7 +88,7 @@ export function recordDays(record: QuitRecord, today: string): RecordDay[] {
 function recordDayLabel(day: string, today: string): string {
   if (day === today) return 'Today'
   if (day === toLocalDay(addDays(fromLocalDay(today), -1))) return 'Yesterday'
-  return fromLocalDay(day).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })
+  return dateLabel(day, today, 'short')
 }
 
 // The goal page's record with this goal's queued answers and ratings on their days. The run

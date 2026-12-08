@@ -419,6 +419,10 @@ describe('dayHeading', () => {
     expect(dayHeading('2026-11-10', '2026-11-11')).toBe('Tuesday · Nov 10')
     expect(dayHeading('2026-12-01', '2026-11-11')).toBe('Tuesday · Dec 1')
   })
+
+  it('gives a day in another year its year (L3)', () => {
+    expect(dayHeading('2027-01-04', '2026-12-30')).toBe('Monday · Jan 4, 2027')
+  })
 })
 
 describe('bankRows', () => {

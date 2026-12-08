@@ -2,6 +2,7 @@
 // recurring items under no aspiration (a paused one reads "Paused"), and the loose tasks still to do with
 // where each one sits.
 import { fromLocalDay, mondayOfDay } from '../api/dates.ts'
+import { dateLabel } from './dateLabel.ts'
 import type { Task, Upkeep } from '../api/types.ts'
 import { repeatText } from './recurring.ts'
 import { weekOf } from './tasks'
@@ -36,7 +37,7 @@ export function upkeepView(upkeep: Upkeep, today: string, thisWeek = mondayOfDay
       taskId: task.id,
       title: task.title,
       where: whereLabel(task, today, thisWeek),
-      ...(task.dueDate && { due: `due ${shortDate(task.dueDate)}` }),
+      ...(task.dueDate && { due: `due ${dateLabel(task.dueDate, today)}` }),
     })),
   }
 }
@@ -46,7 +47,7 @@ export function upkeepView(upkeep: Upkeep, today: string, thisWeek = mondayOfDay
 export function whereLabel(task: Task, today: string, thisWeek = mondayOfDay(today)): string {
   const week = weekOf(task)
   if (week === null) return 'Later'
-  if (week > thisWeek) return `Week of ${shortDate(week)}`
+  if (week > thisWeek) return `Week of ${dateLabel(week, today)}`
   if (task.plannedDay === null) return 'In the bank'
   if (task.plannedDay === today) return 'Today'
   return fromLocalDay(task.plannedDay).toLocaleDateString('en-US', { weekday: 'long' })
@@ -66,6 +67,3 @@ function inPlanOrder(tasks: Task[]): Task[] {
 // Sorts after every real week.
 const NO_WEEK = '9999-12-31'
 
-function shortDate(day: string): string {
-  return fromLocalDay(day).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
-}

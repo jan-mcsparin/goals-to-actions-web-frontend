@@ -17,11 +17,11 @@ export type UseAspirations = {
   clearMessage: () => void
 }
 
-export function useAspirations(): UseAspirations {
+export function useAspirations(today: string): UseAspirations {
   const { data: overview, message, setMessage } = useLoaded('aspirations', getAspirations, LOAD_FAILED)
 
   return {
-    view: overview && aspirationsView(overview),
+    view: overview && aspirationsView(overview, today),
     ...(overview && { start: startStep(overview) }),
     message,
     clearMessage: () => setMessage(undefined),
