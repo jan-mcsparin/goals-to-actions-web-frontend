@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { answerQuitDay, checkOffTask, createGoal, deleteGoal, deleteMilestone, getGoal, getWeek, NotFoundError, pauseGoal, planNextWeek, setWeeklyTarget, updateGoal, updateMilestone, wrapUpWeek } from '../api/client.ts'
+import { answerQuitDay, checkOffTask, createGoal, deleteGoal, deleteMilestone, getGoal, getWeek, NotFoundError, pauseGoal, planNextWeek, resumeGoal, setWeeklyTarget, updateGoal, updateMilestone, wrapUpWeek } from '../api/client.ts'
 import { resetStore, store } from '../api/mockStore.ts'
 import { queued, resetQueue } from '../api/queue.ts'
 import { deadlineMin } from '../domain/goalEdit.ts'
@@ -20,6 +20,7 @@ vi.mock('../api/client.ts', async (importOriginal) => {
     deleteGoal: vi.fn(actual.deleteGoal),
     updateGoal: vi.fn(actual.updateGoal),
     pauseGoal: vi.fn(actual.pauseGoal),
+    resumeGoal: vi.fn(actual.resumeGoal),
     updateMilestone: vi.fn(actual.updateMilestone),
   }
 })
@@ -751,6 +752,22 @@ describe('GoalDetail, pause and end', () => {
     await user.click(screen.getByRole('button', { name: 'Resume' }))
     expect(await screen.findByText('Building')).toBeDefined()
     expect(screen.getByRole('button', { name: 'Pause' })).toBeDefined()
+  })
+
+  it('says what left this week on Pause, and a tap on that undoes it (H7)', async () => {
+    const week = await getWeek()
+    await planStore().weeks.put(week.week, week)
+    const left = week.tasks.filter((task) => task.goalId === 'goal-strong' && task.state === 'open').length
+    const user = userEvent.setup()
+    renderGoal()
+
+    await user.click(await screen.findByRole('button', { name: 'Pause' }))
+    const line = `Paused. Its ${left} sessions left this week. Tap to undo.`
+    await user.click(await screen.findByRole('button', { name: line }))
+
+    expect(await screen.findByText('Building')).toBeDefined()
+    expect(screen.getByRole('button', { name: 'Pause' })).toBeDefined()
+    expect(resumeGoal).toHaveBeenCalledWith('goal-strong')
   })
 
   it('ends as reached from a sheet that leads with what was achieved', async () => {

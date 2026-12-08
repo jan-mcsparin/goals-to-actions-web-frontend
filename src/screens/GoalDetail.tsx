@@ -354,7 +354,7 @@ export function GoalDetail({ goalId, from, today, onBack, onOpenAspiration, onNo
 
       <ScreenMessage
         message={shownMessage.shown}
-        onTap={messageDay && onOpenDay ? () => onOpenDay(messageDay) : undefined}
+        onTap={goal.undoPause ?? (messageDay && onOpenDay ? () => onOpenDay(messageDay) : undefined)}
         onDismiss={shownMessage.dismiss}
       />
     </main>

@@ -46,6 +46,7 @@ import {
 } from '../domain/goalDetail.ts'
 import { goalEdit } from '../domain/goalEdit.ts'
 import { withQueuedQuitDays } from '../domain/quitting.ts'
+import { pausedLine } from '../domain/pausing.ts'
 import { savedTargetLine } from '../domain/targets.ts'
 import type { Change } from '../domain/replay.ts'
 import { replaySteps } from '../domain/steps.ts'
@@ -101,7 +102,9 @@ export type UseGoal = {
   deletingGoal: UseDelete<string>
   deleted: boolean
   // These change the goal's status and its tasks, so they wait for the save; each says whether it saved.
+  // Pause then says what left this week with the goal (H7); while that line shows, undoPause resumes it.
   pause: () => Promise<boolean>
+  undoPause?: () => void
   // From paused, from ended (Go again), or from reached (Reopen).
   resume: () => Promise<boolean>
   end: (outcome: 'reached' | 'ended') => Promise<boolean>
@@ -129,6 +132,8 @@ export function useGoal(goalId: string, from: GoalOrigin, today: string): UseGoa
   )
   const [expanded, setExpanded] = useState(() => readTimelineExpanded(goalId))
   const [justHit, setJustHit] = useState<string>()
+  // The pause line that a tap can undo, while it's the message on show.
+  const [undoable, setUndoable] = useState<string>()
   const track = useSavesOnTheirWay(reload, setMessage)
   const deletingMilestone = useDelete<string>({ send: deleteMilestone, done: reload, failed: setMessage })
   const [deleted, setDeleted] = useState(false)
@@ -275,6 +280,17 @@ export function useGoal(goalId: string, from: GoalOrigin, today: string): UseGoa
     )
   }
 
+  // Counted from the stored week before the pause is sent, since pausing sets those tasks aside.
+  async function pause(): Promise<boolean> {
+    const paused = detail && pausedLine(detail.goal, weeks.current)
+    const saved = await saveThenReload(() => pauseGoal(goalId))
+    if (saved && paused) {
+      setMessage(paused.line)
+      setUndoable(paused.undoable ? paused.line : undefined)
+    }
+    return saved
+  }
+
   // Each way back is its own route: resume from paused, reopen from reached,
   // go again from ended.
   function comeBack(): Promise<Goal> {
@@ -308,7 +324,8 @@ export function useGoal(goalId: string, from: GoalOrigin, today: string): UseGoa
     deletingMilestone,
     deletingGoal,
     deleted,
-    pause: () => saveThenReload(() => pauseGoal(goalId)),
+    pause,
+    ...(undoable !== undefined && undoable === message && { undoPause: () => void saveThenReload(() => resumeGoal(goalId)) }),
     resume: () => saveThenReload(comeBack),
     end: (outcome) => saveThenReload(() => (outcome === 'reached' ? markGoalReached(goalId) : endGoal(goalId))),
     pushBack: (deadline) => saveThenReload(() => (detail ? updateGoal(goalId, { ...goalEdit(detail.goal), deadline }) : Promise.resolve())),
