@@ -599,6 +599,42 @@ describe('GoalDetail, checking in', () => {
     expect(within(card).getByText('You started at “5k in 31 minutes”. Now: “10k in 57 minutes”.')).toBeDefined()
   })
 
+  it('after a not yet, the sheet stays open with what comes next (M5)', async () => {
+    const user = userEvent.setup()
+    renderGoal('goal-endurance')
+
+    await user.click(within(await screen.findByRole('region', { name: 'Next check-in' })).getByRole('button', { name: 'Check in' }))
+    const sheet = screen.getByRole('dialog', { name: 'Run 10k in under 55 minutes' })
+    await user.type(within(sheet).getByRole('textbox', { name: 'Result (optional)' }), '10k in 57 minutes')
+    await user.click(within(sheet).getByRole('button', { name: 'Not yet' }))
+
+    expect(screen.getByRole('dialog', { name: 'Run 10k in under 55 minutes' })).toBe(sheet)
+    expect(within(sheet).queryByRole('textbox')).toBeNull()
+    expect(within(sheet).getByText('You started at “5k in 31 minutes”. Now: “10k in 57 minutes”.')).toBeDefined()
+    expect(within(sheet).getAllByRole('button').map((button) => button.textContent)).toEqual([
+      'Keep the date',
+      'Move the date',
+      'Adjust the milestone',
+    ])
+
+    await user.click(within(sheet).getByRole('button', { name: 'Move the date' }))
+    expect(screen.getByRole('dialog', { name: 'Move the date' })).toBeDefined()
+    expect(screen.queryByRole('dialog', { name: 'Run 10k in under 55 minutes' })).toBeNull()
+  })
+
+  it('keep the date from the sheet closes it, and the card goes (M5)', async () => {
+    const user = userEvent.setup()
+    renderGoal('goal-endurance')
+
+    await user.click(within(await screen.findByRole('region', { name: 'Next check-in' })).getByRole('button', { name: 'Check in' }))
+    const sheet = screen.getByRole('dialog', { name: 'Run 10k in under 55 minutes' })
+    await user.click(within(sheet).getByRole('button', { name: 'Not yet' }))
+    await user.click(within(sheet).getByRole('button', { name: 'Keep the date' }))
+
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(screen.queryByRole('region', { name: 'Not yet' })).toBeNull()
+  })
+
   it('with every milestone hit, hitting the goal itself marks it reached', async () => {
     const user = userEvent.setup()
     renderGoal('goal-look-good')
