@@ -679,10 +679,12 @@ describe('getWeek', () => {
     const week = await getWeek()
 
     expect(week.status).toBe('open')
-    const sessions = week.tasks.filter((task) => task.origin === 'weeklyTarget').length
-    expect(week.counts.goalSessions).toBe(sessions)
+    // Goal work: a goal's sessions, and a recurring item's tasks under an aspiration.
+    const goalWork = week.tasks.filter((task) => task.origin === 'weeklyTarget' || (task.origin === 'recurringItem' && task.aspiration))
+    expect(goalWork.some((task) => task.origin === 'recurringItem')).toBe(true)
+    expect(week.counts.goalSessions).toBe(goalWork.length)
     const onDays = week.days.reduce((sum, day) => sum + (day.counts?.goalSessions ?? 0), 0)
-    expect(onDays).toBe(week.tasks.filter((task) => task.origin === 'weeklyTarget' && task.plannedDay !== null).length)
+    expect(onDays).toBe(goalWork.filter((task) => task.plannedDay !== null).length)
     expect(week.occurrences).toEqual([])
   })
 
@@ -762,8 +764,9 @@ describe('getWeek', () => {
     expect(week.days.every((day) => day.counts === null)).toBe(true)
     expect(week.goals).toEqual([])
     expect(week.counts.added).toBe(1)
-    expect(week.counts.upkeep).toBeGreaterThanOrEqual(week.occurrences.length)
-    expect(week.counts).toMatchObject({ goalSessions: 5, goals: 2 })
+    // Goal work: 5 sessions, and the trash, laundry, stretching (3) and hockey, each under an
+    // aspiration; upkeep: the rent, under none.
+    expect(week.counts).toMatchObject({ goalSessions: 11, goals: 2, upkeep: 1 })
   })
 
   it('returns copies, so changing them does not change the store', async () => {

@@ -286,6 +286,15 @@ describe('replay, the counts', () => {
     expect(banked.days.map((mark) => mark.counts?.added)).toEqual([0, 0])
   })
 
+  it("moves a recurring item's task under an aspiration as goal work", () => {
+    const stretch = aTask('stretch', { recurringItemId: 'stretch', aspiration: { id: 'asp-fit', name: 'Be fit', position: 1 }, plannedDay: TODAY })
+    const stored = weekOf([stretch], { days: marks({ [TODAY]: { ...NONE, goalSessions: 1 }, '2026-11-12': NONE }) })
+
+    const moved = replay(stored, [{ kind: 'place', id: 'c1', taskId: 'stretch', week: WEEK, day: '2026-11-12' }])
+
+    expect(moved.days.map((mark) => mark.counts)).toEqual([NONE, { ...NONE, goalSessions: 1 }])
+  })
+
   it('counts a task added offline in the week, and on its day', () => {
     const stored = weekOf([], { days: marks({ [TODAY]: NONE }) })
 

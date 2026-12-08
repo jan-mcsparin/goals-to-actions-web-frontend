@@ -2228,17 +2228,17 @@ export interface components {
             added: number;
             /**
              * Goalsessions
-             * @description Tasks a goal's weekly target made.
+             * @description Goal work: tasks a goal's weekly target made, and tasks a recurring item under an aspiration made.
              */
             goalSessions: number;
             /**
              * Goals
-             * @description How many goals the goal sessions are for.
+             * @description How many goals the weekly-target tasks are for. A recurring item's aspiration isn't counted.
              */
             goals: number;
             /**
              * Upkeep
-             * @description Tasks a recurring item made.
+             * @description Tasks a recurring item under no aspiration made.
              */
             upkeep: number;
         };
