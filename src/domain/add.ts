@@ -19,7 +19,7 @@ import type {
   Week,
 } from '../api/types.ts'
 import { EMPTY_TARGET, isWithinGoal, parsedTarget, type TargetDraft } from './goalDetail.ts'
-import { ordinal, repeatText, weekdayName, type Weekday } from './recurring.ts'
+import { LAST_DAY, ordinal, repeatText, weekdayName, weekdaysOf, type Weekday } from './recurring.ts'
 import { savedTargetLine } from './targets.ts'
 import { newTask, predictedPlace } from './replay.ts'
 import { LATER_LINE } from './steps.ts'
@@ -200,15 +200,14 @@ export function aspirationReady(draft: AspirationDraft): boolean {
   return draft.name.trim() !== ''
 }
 
-// The Recurring tab's pickers. Each option's value names a schedule
-// ("weekly:tuesday", "monthly:1", "flexible:3:week"), read back by
-// scheduleOf.
+// The Recurring tab's pickers. A flexible option's value names its schedule
+// ("flexible:3:week"), read back by flexibleScheduleOf.
 export type RepeatOption = { value: string; label: string }
 
 function optionValue(schedule: Schedule): string {
   switch (schedule.kind) {
     case 'weekly':
-      return `weekly:${schedule.weekday}`
+      return `weekly:${weekdaysOf(schedule).join(',')}`
     case 'monthly':
       return `monthly:${schedule.dayOfMonth}`
     case 'flexible':
@@ -219,12 +218,27 @@ function optionValue(schedule: Schedule): string {
 // Weeks start Monday, so Sunday comes last.
 const WEEKDAYS: Weekday[] = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday']
 
-const WEEKLY_SCHEDULES: Schedule[] = WEEKDAYS.map((weekday) => ({ kind: 'weekly', weekday }))
+// Every week: a toggle for each day, "Mon" to "Sun".
+export const WEEKDAY_CHOICES: { weekday: Weekday; label: string }[] = WEEKDAYS.map((weekday) => ({
+  weekday,
+  label: weekdayName(weekday).slice(0, 3),
+}))
 
-// Up to the 28th, so every month has the day.
-const MONTH_DAYS = Array.from({ length: 28 }, (_, index) => index + 1)
+// A day turned on or off, kept in week order. The last day on stays on.
+export function toggleWeekday(weekdays: Weekday[], weekday: Weekday): Weekday[] {
+  if (!weekdays.includes(weekday)) return WEEKDAYS.filter((day) => day === weekday || weekdays.includes(day))
+  return weekdays.length === 1 ? weekdays : weekdays.filter((day) => day !== weekday)
+}
 
-const MONTHLY_SCHEDULES: Schedule[] = MONTH_DAYS.map((dayOfMonth) => ({ kind: 'monthly', dayOfMonth }))
+// Every month: "1st" to "30th", then "Last day" (the 31st, which a shorter month has on its last).
+export const MONTH_DAY_OPTIONS: RepeatOption[] = Array.from({ length: LAST_DAY }, (_, index) => index + 1).map((day) => ({
+  value: String(day),
+  label: day === LAST_DAY ? 'Last day' : ordinal(day),
+}))
+
+export function monthDayNote(dayOfMonth: number): string | undefined {
+  return dayOfMonth > 28 && dayOfMonth < LAST_DAY ? 'In shorter months, the last day.' : undefined
+}
 
 const FLEXIBLE_SCHEDULES: Schedule[] = [
   ...[1, 2, 3, 4, 5, 6].map((times) => ({ kind: 'flexible', times, period: 'week' }) as const),
@@ -232,30 +246,16 @@ const FLEXIBLE_SCHEDULES: Schedule[] = [
   { kind: 'flexible', times: 1, period: 'month' },
 ]
 
-// Labelled by the day alone, under "Every week on".
-export const WEEKDAY_OPTIONS: RepeatOption[] = WEEKDAYS.map((weekday) => ({
-  value: optionValue({ kind: 'weekly', weekday }),
-  label: weekdayName(weekday),
-}))
-
-// Labelled "1st" to "28th", under "Every month on the".
-export const MONTH_DAY_OPTIONS: RepeatOption[] = MONTH_DAYS.map((dayOfMonth) => ({
-  value: optionValue({ kind: 'monthly', dayOfMonth }),
-  label: ordinal(dayOfMonth),
-}))
-
 // Labelled as the schedule reads: "3 times a week".
 export const FLEXIBLE_OPTIONS: RepeatOption[] = FLEXIBLE_SCHEDULES.map((schedule) => ({
   value: optionValue(schedule),
   label: repeatText(schedule),
 }))
 
-const SCHEDULES_BY_VALUE = new Map(
-  [...WEEKLY_SCHEDULES, ...MONTHLY_SCHEDULES, ...FLEXIBLE_SCHEDULES].map((schedule) => [optionValue(schedule), schedule]),
-)
+const SCHEDULES_BY_VALUE = new Map(FLEXIBLE_SCHEDULES.map((schedule) => [optionValue(schedule), schedule]))
 
-// An option's value back as the schedule it stands for.
-export function scheduleOf(value: string): Schedule {
+// A flexible option's value back as the schedule it stands for.
+export function flexibleScheduleOf(value: string): Schedule {
   const schedule = SCHEDULES_BY_VALUE.get(value)
   if (!schedule) throw new Error(`Unknown repeat: ${value}`)
   return { ...schedule }
@@ -265,20 +265,30 @@ export function recurringReady(draft: { name: string }): boolean {
   return draft.name.trim() !== ''
 }
 
-// Both pickers keep their choice, so switching between Fixed day and Flexible
-// loses nothing. An empty aspirationId means Keep life running. fromGoalId is set
-// when a reached goal's practice is kept going, and isn't shown.
+// Every picker keeps its choice, so switching between Fixed day and Flexible, or every week
+// and every month, loses nothing. An empty aspirationId means Keep life running. fromGoalId is
+// set when a reached goal's practice is kept going, and isn't shown.
 export type RecurringDraft = {
   name: string
   fixedDay: boolean
-  fixed: string
+  every: 'week' | 'month'
+  weekdays: Weekday[]
+  dayOfMonth: number
   flexible: string
   aspirationId: string
   fromGoalId?: string
 }
 
 export function emptyRecurringDraft(aspirationId = ''): RecurringDraft {
-  return { name: '', fixedDay: true, fixed: WEEKDAY_OPTIONS[0].value, flexible: FLEXIBLE_OPTIONS[0].value, aspirationId }
+  return {
+    name: '',
+    fixedDay: true,
+    every: 'week',
+    weekdays: ['monday'],
+    dayOfMonth: 1,
+    flexible: FLEXIBLE_OPTIONS[0].value,
+    aspirationId,
+  }
 }
 
 // An aspiration the picker doesn't offer, such as a reached goal's that has since been
@@ -293,24 +303,30 @@ export function recurringInput(draft: RecurringDraft, today: string): NewRecurri
   return {
     name: draft.name.trim(),
     aspirationId: draft.aspirationId || null,
-    schedule: scheduleOf(draft.fixedDay ? draft.fixed : draft.flexible),
+    schedule: draft.fixedDay ? fixedSchedule(draft) : flexibleScheduleOf(draft.flexible),
     startsOn: today,
     ...(draft.fromGoalId && { fromGoalId: draft.fromGoalId }),
   }
 }
 
-// An item as the form shows it, to edit. The picker it doesn't use keeps its default, so
-// switching between Fixed day and Flexible starts somewhere.
+// An item as the form shows it, to edit. The pickers it doesn't use keep their defaults, so
+// switching between Fixed day and Flexible, or week and month, starts somewhere.
 export function recurringDraftOf(item: RecurringItem): RecurringDraft {
   const empty = emptyRecurringDraft(item.aspirationId ?? '')
-  const fixedDay = item.schedule.kind !== 'flexible'
-  const value = optionValue(item.schedule)
-  return {
-    ...empty,
-    name: item.name,
-    fixedDay,
-    ...(fixedDay ? { fixed: value } : { flexible: value }),
+  const { schedule } = item
+  const draft = { ...empty, name: item.name }
+  switch (schedule.kind) {
+    case 'weekly':
+      return { ...draft, weekdays: weekdaysOf(schedule) }
+    case 'monthly':
+      return { ...draft, every: 'month', dayOfMonth: schedule.dayOfMonth }
+    case 'flexible':
+      return { ...draft, fixedDay: false, flexible: optionValue(schedule) }
   }
+}
+
+function fixedSchedule(draft: RecurringDraft): Schedule {
+  return draft.every === 'week' ? { kind: 'weekly', weekdays: draft.weekdays } : { kind: 'monthly', dayOfMonth: draft.dayOfMonth }
 }
 
 // Sent whole. The start stays as the item has it: the API doesn't need a new one when the

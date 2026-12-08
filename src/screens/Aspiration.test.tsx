@@ -421,7 +421,8 @@ describe('Aspiration page, a recurring item', () => {
     const { user, recurring, sheet } = await openStretch()
 
     await user.click(within(sheet).getByRole('button', { name: 'Fixed day' }))
-    await user.selectOptions(within(sheet).getByLabelText('Day'), 'weekly:thursday')
+    await user.click(within(sheet).getByRole('button', { name: 'Thu' }))
+    await user.click(within(sheet).getByRole('button', { name: 'Mon' }))
     await user.click(within(sheet).getByRole('button', { name: 'Save' }))
 
     await waitFor(() => expect(recurringRows(recurring)).toEqual(['StretchEvery Thursday', 'HockeyEvery Sunday']))

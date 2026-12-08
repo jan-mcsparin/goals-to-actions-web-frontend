@@ -1526,7 +1526,8 @@ export interface components {
         };
         /**
          * MonthlySchedule
-         * @description Every month on a day, up to the 28th so every month has it: "Monthly on the 1st".
+         * @description Every month on a day: "Monthly on the 1st". In a month too short for the day, it's
+         *     the month's last, so the 31st is the last day of every month.
          */
         MonthlySchedule: {
             /** Dayofmonth */
@@ -2291,7 +2292,8 @@ export interface components {
         };
         /**
          * WeeklySchedule
-         * @description Every week on a weekday: "Every Tuesday".
+         * @description Every week on one to seven weekdays, each day its own task: "Every Monday and
+         *     Thursday".
          */
         WeeklySchedule: {
             /**
@@ -2300,10 +2302,10 @@ export interface components {
              */
             kind: "weekly";
             /**
-             * Weekday
-             * @enum {string}
+             * Weekdays
+             * @description No repeats. Sent back in week order, Monday first.
              */
-            weekday: "monday" | "tuesday" | "wednesday" | "thursday" | "friday" | "saturday" | "sunday";
+            weekdays: ("monday" | "tuesday" | "wednesday" | "thursday" | "friday" | "saturday" | "sunday")[];
         };
         /** WeeklyTarget */
         WeeklyTarget: {

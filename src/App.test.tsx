@@ -743,7 +743,8 @@ describe('the Add sheet', () => {
     await screen.findByRole('option', { name: 'Be fit' })
     expect(screen.getByRole('combobox', { name: 'Under an aspiration (optional)' })).toHaveProperty('value', 'asp-fit')
     await user.type(screen.getByRole('textbox', { name: 'Name' }), 'Foam roll')
-    await user.selectOptions(screen.getByRole('combobox', { name: 'Day' }), 'Friday')
+    await user.click(screen.getByRole('button', { name: 'Fri' }))
+    await user.click(screen.getByRole('button', { name: 'Mon' }))
     await user.click(screen.getByRole('button', { name: 'Save' }))
 
     expect(await screen.findByText("Added. It will show up in the plan when it's next due.")).toBeDefined()

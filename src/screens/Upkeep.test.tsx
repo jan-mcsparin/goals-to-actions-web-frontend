@@ -208,7 +208,7 @@ describe('Keep life running, a recurring item', () => {
     const { user, sheet } = await openRent()
 
     expect((within(sheet).getByLabelText('Name') as HTMLInputElement).value).toBe('Pay rent')
-    expect((within(sheet).getByLabelText('Day') as HTMLSelectElement).value).toBe('monthly:1')
+    expect((within(sheet).getByLabelText('Day') as HTMLSelectElement).value).toBe('1')
     const save = within(sheet).getByRole('button', { name: 'Save' }) as HTMLButtonElement
     expect(save.disabled).toBe(true)
 

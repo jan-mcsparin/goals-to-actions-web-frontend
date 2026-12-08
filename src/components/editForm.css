@@ -6,7 +6,10 @@
   margin-top: 1rem;
 }
 
-.edit-form label {
+/* Field labels, and the label over a group of buttons (a recurring item's weekdays). */
+.edit-form label,
+.edit-form .add-form-label {
+  margin: 0;
   color: var(--muted);
   font-size: 0.875rem;
   font-weight: 600;

@@ -2,10 +2,11 @@ import { useId } from 'react'
 import {
   FLEXIBLE_OPTIONS,
   MONTH_DAY_OPTIONS,
-  WEEKDAY_OPTIONS,
+  monthDayNote,
+  toggleWeekday,
+  WEEKDAY_CHOICES,
   type Choice,
   type RecurringDraft,
-  type RepeatOption,
 } from '../domain/add.ts'
 import './AddSheet.css'
 import './editForm.css'
@@ -22,9 +23,9 @@ type RecurringFormProps = {
   onCancel?: () => void
 }
 
-// The Add sheet's Recurring tab, and the edit sheet's form (RecurringEditSheet): a name, a fixed day (a weekday or a day of
-// the month) or a flexible rhythm, and, optionally, an aspiration; with none
-// it belongs to Keep life running. Opened on this tab, the sheet focuses
+// The Add sheet's Recurring tab, and the edit sheet's form (RecurringEditSheet): a name, a fixed day (every week on one or
+// more weekdays, or every month on a day, the last day included) or a flexible rhythm, and, optionally, an aspiration; with
+// none it belongs to Keep life running. Opened on this tab, the sheet focuses
 // Fixed day (AddSheet), so no keyboard comes up until a field is tapped.
 export function RecurringForm({
   draft,
@@ -38,6 +39,9 @@ export function RecurringForm({
 }: RecurringFormProps) {
   const nameId = useId()
   const repeatId = useId()
+  const onId = useId()
+  const dayNoteId = useId()
+  const dayNote = monthDayNote(draft.dayOfMonth)
   const aspirationId = useId()
   const aspirationsNoteId = useId()
 
@@ -70,11 +74,54 @@ export function RecurringForm({
 
       {draft.fixedDay ? (
         <>
-          <label htmlFor={repeatId}>Day</label>
-          <select id={repeatId} value={draft.fixed} onChange={(event) => onChange({ fixed: event.target.value })}>
-            <RepeatOptions label="Every week on" options={WEEKDAY_OPTIONS} />
-            <RepeatOptions label="Every month on the" options={MONTH_DAY_OPTIONS} />
-          </select>
+          <div className="add-choice" role="group" aria-label="Repeats every">
+            <button type="button" aria-pressed={draft.every === 'week'} onClick={() => onChange({ every: 'week' })}>
+              Every week
+            </button>
+            <button type="button" aria-pressed={draft.every === 'month'} onClick={() => onChange({ every: 'month' })}>
+              Every month
+            </button>
+          </div>
+          {draft.every === 'week' ? (
+            <>
+              <p id={onId} className="add-form-label">
+                On
+              </p>
+              <div className="add-choice add-weekdays" role="group" aria-labelledby={onId}>
+                {WEEKDAY_CHOICES.map(({ weekday, label }) => (
+                  <button
+                    key={weekday}
+                    type="button"
+                    aria-pressed={draft.weekdays.includes(weekday)}
+                    onClick={() => onChange({ weekdays: toggleWeekday(draft.weekdays, weekday) })}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </>
+          ) : (
+            <>
+              <label htmlFor={repeatId}>Day</label>
+              <select
+                id={repeatId}
+                value={String(draft.dayOfMonth)}
+                aria-describedby={dayNote ? dayNoteId : undefined}
+                onChange={(event) => onChange({ dayOfMonth: Number(event.target.value) })}
+              >
+                {MONTH_DAY_OPTIONS.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
+              </select>
+              {dayNote && (
+                <p id={dayNoteId} className="edit-form-note">
+                  {dayNote}
+                </p>
+              )}
+            </>
+          )}
         </>
       ) : (
         <>
@@ -126,17 +173,5 @@ export function RecurringForm({
         </button>
       </div>
     </form>
-  )
-}
-
-function RepeatOptions({ label, options }: { label: string; options: RepeatOption[] }) {
-  return (
-    <optgroup label={label}>
-      {options.map((option) => (
-        <option key={option.value} value={option.value}>
-          {option.label}
-        </option>
-      ))}
-    </optgroup>
   )
 }

@@ -1,15 +1,21 @@
-// How a recurring item's schedule reads, in one place: "Every Tuesday",
-// "Monthly on the 1st", "3 times a week". The API sends only the fields.
+// How a recurring item's schedule reads, in one place: "Every Tuesday", "Every Monday and
+// Thursday", "Monthly on the 1st", "3 times a week". The API sends only the fields.
 import type { Schedule } from '../api/types.ts'
 
-export type Weekday = Extract<Schedule, { kind: 'weekly' }>['weekday']
+type WeeklySchedule = Extract<Schedule, { kind: 'weekly' }>
+export type Weekday = WeeklySchedule['weekdays'][number]
+
+// The 31st is the last day of every month: a shorter month has it on its last day.
+export const LAST_DAY = 31
 
 export function repeatText(schedule: Schedule): string {
   switch (schedule.kind) {
-    case 'weekly':
-      return `Every ${weekdayName(schedule.weekday)}`
+    case 'weekly': {
+      const weekdays = weekdaysOf(schedule)
+      return weekdays.length === 7 ? 'Every day' : `Every ${listed(weekdays.map(weekdayName))}`
+    }
     case 'monthly':
-      return `Monthly on the ${ordinal(schedule.dayOfMonth)}`
+      return schedule.dayOfMonth === LAST_DAY ? 'Monthly on the last day' : `Monthly on the ${ordinal(schedule.dayOfMonth)}`
     case 'flexible':
       if (schedule.period === 'twoWeeks') return 'Every two weeks'
       if (schedule.period === 'month') return 'Once a month'
@@ -20,6 +26,18 @@ export function repeatText(schedule: Schedule): string {
 // A fixed-day item happens on its day; a flexible one fits wherever there's room.
 export function isFixedDay(schedule: Schedule): boolean {
   return schedule.kind !== 'flexible'
+}
+
+// A response kept on the phone from before several weekdays has one `weekday`. Read here
+// until that release is out (API #75, decision 4), then drop it.
+export function weekdaysOf(schedule: WeeklySchedule): Weekday[] {
+  const old = schedule as WeeklySchedule & { weekday?: Weekday }
+  return schedule.weekdays ?? (old.weekday ? [old.weekday] : [])
+}
+
+// "Monday", "Monday and Thursday", "Monday, Wednesday and Friday".
+function listed(names: string[]): string {
+  return names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`
 }
 
 export function weekdayName(weekday: Weekday): string {

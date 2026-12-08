@@ -26,16 +26,18 @@ export function dayCountsOf(tasks: (Counted & Pick<Task, 'plannedDay'>)[], day: 
   return { goalSessions, upkeep, added }
 }
 
-// A weekly or monthly item's day in the week, if the week holds it.
-export function fixedDayIn(schedule: Schedule, week: string): string | null {
+// A weekly or monthly item's days in the week, if the week holds any. A monthly day past a
+// month's end falls on its last day.
+export function fixedDaysIn(schedule: Schedule, week: string): string[] {
   const monday = fromLocalDay(week)
-  if (schedule.kind === 'weekly') return toLocalDay(addDays(monday, WEEKDAYS.indexOf(schedule.weekday)))
+  if (schedule.kind === 'weekly') return schedule.weekdays.map((weekday) => toLocalDay(addDays(monday, WEEKDAYS.indexOf(weekday))))
   if (schedule.kind === 'monthly') {
     const days = Array.from({ length: 7 }, (_, offset) => addDays(monday, offset))
-    const due = days.find((day) => day.getDate() === schedule.dayOfMonth)
-    return due ? toLocalDay(due) : null
+    const lastOf = (day: Date) => new Date(day.getFullYear(), day.getMonth() + 1, 0).getDate()
+    const due = days.find((day) => day.getDate() === Math.min(schedule.dayOfMonth, lastOf(day)))
+    return due ? [toLocalDay(due)] : []
   }
-  return null
+  return []
 }
 
 // Monday to Sunday, or from an earlier first day: a leftover day after a mid-week wrap-up.
@@ -60,7 +62,7 @@ export function expectedCounts(
   )
   const items = store.recurringItems.filter((item) => item.active && item.startsOn <= week)
   const tasksOf = (item: (typeof items)[number]) => {
-    if (item.schedule.kind !== 'flexible') return fixedDayIn(item.schedule, week) ? 1 : 0
+    if (item.schedule.kind !== 'flexible') return fixedDaysIn(item.schedule, week).filter((day) => item.startsOn <= day).length
     return item.schedule.period === 'week' ? item.schedule.times : 0
   }
   const itemTasks = (underAspiration: boolean) =>
@@ -78,10 +80,11 @@ export function expectedCounts(
 }
 
 export function occurrencesIn(store: MockData, week: string): Occurrence[] {
-  return store.recurringItems.flatMap((item) => {
-    const day = item.active ? fixedDayIn(item.schedule, week) : null
-    return day && item.startsOn <= day ? [{ recurringItemId: item.id, title: item.name, day }] : []
+  const found = store.recurringItems.flatMap((item) => {
+    const days = item.active ? fixedDaysIn(item.schedule, week) : []
+    return days.filter((day) => item.startsOn <= day).map((day) => ({ recurringItemId: item.id, title: item.name, day }))
   })
+  return found.sort((a, b) => a.day.localeCompare(b.day) || a.title.localeCompare(b.title))
 }
 
 // Dated milestones not hit yet, under active goals.
