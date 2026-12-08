@@ -21,4 +21,14 @@ describe('ScreenMessage', () => {
     await userEvent.click(screen.getByRole('button', { name: "Couldn't save that. Try again." }))
     expect(onDismiss).toHaveBeenCalledOnce()
   })
+
+  it('with an action, a tap runs it and lets the message go', async () => {
+    const onDismiss = vi.fn()
+    const onTap = vi.fn()
+    render(<ScreenMessage message="Moved to Thu, Dec 10." onTap={onTap} onDismiss={onDismiss} />)
+
+    await userEvent.click(screen.getByRole('button', { name: 'Moved to Thu, Dec 10.' }))
+    expect(onTap).toHaveBeenCalledOnce()
+    expect(onDismiss).toHaveBeenCalledOnce()
+  })
 })
