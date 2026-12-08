@@ -1,11 +1,15 @@
-# 116: A first step for a new account, and no blank pages
+# 118: Plan next week from Week, wrap up separately
 
-- [x] 1. Start step rules (`domain/startStep.ts`, `hooks/useStartStep.ts`)
-- [x] 2. The card on Today and the Aspirations tab
-- [x] 3. Week's pointer; counts hidden while it shows
-- [x] 4. The saved aspiration's words
-- [x] 5. Loading states on every screen
-- [x] Checkpoint: tests, lint, build by a Sonnet agent
-- [ ] 6. Docs (parent repo), notes on #118 and #123
-- [x] Review (fixes before the check)
-- [x] 7. The check at 390 px, then the PRs
+- [ ] 1. Contract and client: `planNextWeek`, `setPlanNextWeek`, `plannedOn`; mock opens on request or by the setting
+- [ ] 2. Week: Plan next week ›, Next week ›, expected label, notes before and after, offline and 409
+- [ ] 3. Wrap up on this week any day once next week is open; sheet from the week as it is (L7)
+- [ ] Checkpoint 1: tests, lint, build by a Sonnet agent
+- [ ] 4. `weekForDay` and `weekDoneIn`; the mock's leftover days after a mid-week wrap-up
+- [ ] 5. The phone follows the rule: `useDay`, `replay`, `add`, `taskSheet`, `steps` (offline included)
+- [ ] 6. Week draws its days, days left and range from `days`
+- [ ] Checkpoint 2: tests, lint, build by a Sonnet agent; review with Jan
+- [ ] 7. Settings: the planning-time choice; "Weeks start on Monday." as plain text (L8)
+- [ ] 8. Target changes take effect this week: no "From next week"; goal page uses the current week
+- [ ] Checkpoint 3: tests, lint, build; review, with fixes
+- [ ] 9. Docs (parent repo): screens README, checks 07, 11, 12 and a mid-week check, brief status; specs README decision 21
+- [ ] 10. The check at 390 px against the real API, then the PRs (web-frontend closes #118; the docs PR)
