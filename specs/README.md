@@ -113,7 +113,7 @@ Order: 079 → 080 and 082 → 081 → 083.
 
 ### Design review round 1 (drafted 2026-12-04)
 
-From the [brief](../../docs/briefs/design-review-round-1.md). The rest of its issues (#114, #116, #117, #119 to #122) are small enough that their acceptance criteria are the spec; re-plan (#123) gets one after #118 is built. Each needs its API piece first ([its map](../../api/specs/README.md), modules 18 to 21).
+From the [brief](../../docs/briefs/design-review-round-1.md). The rest of its issues (#114, #116, #117, #119 to #122) are small enough that their acceptance criteria are the spec (#120 built 2026-12-08); re-plan (#123) gets one after #118 is built. Each needs its API piece first ([its map](../../api/specs/README.md), modules 18 to 21).
 
 | Module id | Spec | Issue | Responsibility | Depends on |
 |---|---|---|---|---|
