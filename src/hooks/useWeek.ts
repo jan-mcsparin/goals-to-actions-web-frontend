@@ -217,7 +217,7 @@ export function useWeek(today: string, shown: string | undefined, onShowWeek: (w
 function viewOf(plan: Week, today: string, thisWeek: string): WeekView {
   // A week stored before weeks had a status is the current one or next, both open.
   const status = plan.status ?? 'open'
-  const note = weekNote({ ...plan, status }, thisWeek)
+  const note = weekNote({ ...plan, status }, thisWeek, today)
   if (status === 'notOpen') {
     return {
       status,
