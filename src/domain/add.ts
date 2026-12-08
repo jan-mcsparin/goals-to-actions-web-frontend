@@ -14,12 +14,14 @@ import type {
   SavedGoal,
   Schedule,
   Task,
+  TimeOfDay,
   Week,
 } from '../api/types.ts'
 import { dayLabel, EMPTY_TARGET, isWithinGoal, parsedTarget, type TargetDraft } from './goalDetail.ts'
 import { ordinal, repeatText, weekdayName, type Weekday } from './recurring.ts'
 import { savedTargetLine } from './targets.ts'
 import { newTask, predictedPlace } from './replay.ts'
+import { LATER_LINE } from './steps.ts'
 import type { SheetChange } from './taskSheet.ts'
 import { isPlanned, weekOf } from './tasks'
 
@@ -53,49 +55,68 @@ export function taskReady(draft: Pick<TaskDraft, 'title' | 'placement' | 'day'>)
 // Later: a one-off goal's step waiting on the goal, in no week (spec 113).
 export type Placement = 'onToday' | 'inBank' | 'onADay' | 'later'
 
-// The Task form as typed. Empty strings are fields left blank. Day and atTime are On a day's;
-// dueDate, timeKind and time the other two's. Each keeps what was typed when the choice changes.
+// Under When, what the choice does.
+export const WHEN_LINES: Record<Placement, string> = {
+  onToday: "It goes on today's list.",
+  inBank: "It waits in this week's bank until you put it on a day.",
+  onADay: 'It stays on that day, and the rest of the day is planned around it.',
+  later: LATER_LINE,
+}
+
+// The Task form as typed. Empty strings are fields left blank. Day is On a day's; the time is On
+// today's and On a day's, the due date the bank's. Each keeps what was typed when the choice changes.
 export type TaskDraft = {
   title: string
   goalId: string
   dueDate: string
-  timeKind: '' | 'by' | 'at'
-  time: string
+  timeOfDay: TimeOfDay | null
   placement: Placement
   day: string
-  atTime: string
 }
 
 export function emptyTaskDraft(placement: Placement): TaskDraft {
-  return { title: '', goalId: '', dueDate: '', timeKind: '', time: '', placement, day: '', atTime: '' }
+  return { title: '', goalId: '', dueDate: '', timeOfDay: null, placement, day: '' }
 }
 
-// Only what the chosen place shows is sent. On a day sends its day and an "at" time; the day is
-// the constraint, so no due date. A time of day needs both "by" or "at" and a time; half of one
-// is left out. "On today" sends today as its day; the bank sends none.
+// Only what the chosen place shows is sent (#117). On today and On a day send their day and the
+// time; the bank sends the due date; Later sends neither.
 export function taskInput(draft: TaskDraft, today: string): NewTask {
   const input: NewTask = { title: draft.title }
   if (draft.goalId) input.goalId = draft.goalId
-  if (draft.placement === 'onADay') {
-    input.day = draft.day
-    if (draft.atTime) input.timeOfDay = { kind: 'at', time: draft.atTime }
-    return input
+  if (draft.placement === 'onToday' || draft.placement === 'onADay') {
+    input.day = draft.placement === 'onToday' ? today : draft.day
+    if (draft.timeOfDay) input.timeOfDay = draft.timeOfDay
+  } else if (draft.placement === 'inBank' && draft.dueDate) {
+    input.dueDate = draft.dueDate
   }
-  if (draft.placement === 'later') return input
-  if (draft.placement === 'onToday') input.day = today
-  if (draft.dueDate) input.dueDate = draft.dueDate
-  if (draft.timeKind && draft.time) input.timeOfDay = { kind: draft.timeKind, time: draft.time }
   return input
 }
 
-export type Choice = { id: string; label: string }
+// A goal's choice also has its line when another goal has the same label, to tell them apart,
+// and its aspiration too when the line is the same as well.
+export type Choice = { id: string; label: string; detail?: string }
 
 // What the goal picker offers: active goals, by label.
-export function goalChoices(goals: Goal[]): Choice[] {
-  return goals
-    .filter((goal) => goal.status === 'active')
-    .map(({ id, label }) => ({ id, label }))
+export function goalChoices(goals: Goal[], aspirations: Aspiration[] = []): Choice[] {
+  const active = goals.filter((goal) => goal.status === 'active')
+  const sharing = (goal: Goal, same: (other: Goal) => boolean) => active.some((other) => other !== goal && same(other))
+  const aspirationName = (goal: Goal) => aspirations.find((aspiration) => aspiration.id === goal.aspirationId)?.name ?? 'No aspiration'
+  function detail(goal: Goal): string | undefined {
+    if (!sharing(goal, (other) => other.label === goal.label)) return undefined
+    if (!sharing(goal, (other) => other.label === goal.label && other.measurableLine === goal.measurableLine)) return goal.measurableLine
+    return `${goal.measurableLine} · ${aspirationName(goal)}`
+  }
+  return active
+    .map((goal) => {
+      const shown = detail(goal)
+      return { id: goal.id, label: goal.label, ...(shown && { detail: shown }) }
+    })
     .sort((a, b) => a.label.localeCompare(b.label))
+}
+
+// A goal the picker doesn't offer, such as a paused one's page, starts with none.
+export function withOfferedGoal(draft: TaskDraft, offered: Choice[]): TaskDraft {
+  return draft.goalId === '' || offered.some((choice) => choice.id === draft.goalId) ? draft : { ...draft, goalId: '' }
 }
 
 // "Be strong: bench 175, squat 350" → the label before the first colon and the

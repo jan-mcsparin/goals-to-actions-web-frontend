@@ -30,6 +30,7 @@ import {
   taskInput,
   taskReady,
   withOfferedAspiration,
+  withOfferedGoal,
   type AspirationDraft,
   type Choice,
   type GoalDraft,
@@ -46,21 +47,34 @@ const ASPIRATIONS_FAILED = "Couldn't load your aspirations. Try again in a momen
 
 export type AddTab = 'task' | 'goal' | 'aspiration' | 'recurring'
 
-// What the screen the sheet was opened over decides, and, from an
-// aspiration's page, the tab to open on with that aspiration selected. A
-// reached goal kept going starts the Recurring form with its label as the name
-// and remembers the goal.
+// What the screen the sheet was opened over decides (#117): the tab, the task's place and day,
+// and the goal or aspiration selected. A reached goal kept going starts the Recurring form with
+// its label as the name and remembers the goal.
 export type AddOrigin = {
   placement: Placement
   tab?: AddTab
+  day?: string
+  goalId?: string
   aspirationId?: string
   recurring?: { name: string; fromGoalId: string }
 }
 
-// Only the Today screen starts a task on today; an opened day doesn't, even
-// when it's today.
-export function addOriginFor(screen: Screen): AddOrigin {
-  return { placement: screen.screen === 'today' ? 'onToday' : 'inBank' }
+// Add opens on what the page implies, never the last tab used. A new account (no aspirations)
+// starts with one.
+export function addOriginFor(screen: Screen, today: string, newAccount: boolean): AddOrigin {
+  if (newAccount) return { placement: 'inBank', tab: 'aspiration' }
+  switch (screen.screen) {
+    case 'today':
+      return { placement: 'onToday' }
+    case 'day':
+      return screen.date > today ? { placement: 'onADay', day: screen.date } : { placement: 'onToday' }
+    case 'goal':
+      return { placement: 'inBank', goalId: screen.goalId }
+    case 'aspiration':
+      return { placement: 'inBank', tab: 'goal', aspirationId: screen.aspirationId }
+    default:
+      return { placement: 'inBank' }
+  }
 }
 
 // A new goal's page; back goes to its aspiration, or to the Aspirations tab.
@@ -101,7 +115,7 @@ export type UseAdd = {
 
 export function useAdd(origin: AddOrigin, today: string, { onSaved, onChanged }: AddCallbacks): UseAdd {
   const [tab, setTab] = useState<AddTab>(origin.tab ?? 'task')
-  const [task, setTask] = useState(() => emptyTaskDraft(origin.placement))
+  const [task, setTask] = useState(() => ({ ...emptyTaskDraft(origin.placement), day: origin.day ?? '', goalId: origin.goalId ?? '' }))
   const [goal, setGoal] = useState(() => ({ ...emptyGoalDraft(), aspirationId: origin.aspirationId ?? '' }))
   const [aspiration, setAspiration] = useState<AspirationDraft>(EMPTY_ASPIRATION)
   const [savedAspiration, setSavedAspiration] = useState<Choice>()
@@ -113,19 +127,25 @@ export function useAdd(origin: AddOrigin, today: string, { onSaved, onChanged }:
   const [message, setMessage] = useState<string>()
   const savingNow = useRef(false)
 
-  // Without the choices, the pickers offer only None and say why; saving
-  // still works. Opening the sheet again tries again.
+  // Without the choices, the pickers offer only None and say why, and a goal from the page
+  // opened over isn't kept unseen; saving still works. Opening the sheet again tries again.
   useEffect(() => {
     let current = true
     getChoices()
       .then((choices) => {
         if (!current) return
-        setGoals(goalChoices(choices.goals))
+        const goalsOffered = goalChoices(choices.goals, choices.aspirations)
+        setGoals(goalsOffered)
+        setTask((draft) => withOfferedGoal(draft, goalsOffered))
         const offered = aspirationChoices(choices.aspirations)
         setAspirations(offered)
         setRecurring((draft) => withOfferedAspiration(draft, offered))
       })
-      .catch(() => current && setChoicesFailed(true))
+      .catch(() => {
+        if (!current) return
+        setChoicesFailed(true)
+        setTask((draft) => withOfferedGoal(draft, []))
+      })
     return () => {
       current = false
     }
