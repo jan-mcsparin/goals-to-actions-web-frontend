@@ -1,6 +1,6 @@
 import { act, renderHook, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { getSettings, setIntensity } from '../api/client.ts'
+import { getSettings, setIntensity, setPlanNextWeek } from '../api/client.ts'
 import { resetStore } from '../api/mockStore.ts'
 import type { Settings } from '../api/types.ts'
 import { useFleetingMessage } from './useFleetingMessage.ts'
@@ -8,7 +8,12 @@ import { useSettings } from './useSettings.ts'
 
 vi.mock('../api/client.ts', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../api/client.ts')>()
-  return { ...actual, getSettings: vi.fn(actual.getSettings), setIntensity: vi.fn(actual.setIntensity) }
+  return {
+    ...actual,
+    getSettings: vi.fn(actual.getSettings),
+    setIntensity: vi.fn(actual.setIntensity),
+    setPlanNextWeek: vi.fn(actual.setPlanNextWeek),
+  }
 })
 
 beforeEach(() => {
@@ -21,6 +26,7 @@ afterEach(() => {
   vi.useRealTimers()
   vi.mocked(getSettings).mockClear()
   vi.mocked(setIntensity).mockClear()
+  vi.mocked(setPlanNextWeek).mockClear()
 })
 
 async function loaded() {
@@ -102,6 +108,30 @@ describe('useSettings', () => {
     await waitFor(() => expect(getSettings).toHaveBeenCalledTimes(2))
     await waitFor(() => expect(result.current.intensity).toBe('goingHard'))
     expect(result.current.message).toBe("Couldn't save that. Try again.")
+  })
+
+  it('loads when next week is planned if the person has not, and shows a new choice at once', async () => {
+    const { result } = await loaded()
+    expect(result.current.planNextWeek).toBe('whenWeekStarts')
+
+    act(() => result.current.choosePlanNextWeek('fridayEvening'))
+
+    expect(result.current.planNextWeek).toBe('fridayEvening')
+    expect(setPlanNextWeek).toHaveBeenCalledWith('fridayEvening')
+    expect(result.current.intensity).toBe('normal')
+  })
+
+  it('goes back to the choice the API had when that save fails offline, leaving intensity alone', async () => {
+    const { result } = await loaded()
+    vi.mocked(setPlanNextWeek).mockRejectedValueOnce(new Error('offline'))
+    vi.mocked(getSettings).mockRejectedValueOnce(new Error('offline'))
+
+    act(() => result.current.choosePlanNextWeek('saturdayMorning'))
+
+    await waitFor(() => expect(result.current.message).toBe("Couldn't save that. Try again."))
+    await waitFor(() => expect(getSettings).toHaveBeenCalledTimes(2))
+    expect(result.current.planNextWeek).toBe('whenWeekStarts')
+    expect(result.current.intensity).toBe('normal')
   })
 
   it('says export is coming later', async () => {

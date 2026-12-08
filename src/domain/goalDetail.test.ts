@@ -356,24 +356,16 @@ describe('goalPage target', () => {
     })
   })
 
-  it("says nothing of what fits while the latest target waits for next week: this week's count is against another", () => {
-    const fromNextWeek = { ...TARGET, sessions: 5, effectiveFrom: '2026-11-16' }
+  // After a Thursday wrap-up the week of Nov 16 is this week, though today's Monday is Nov 9.
+  it('counts a target from the new week as in force after a mid-week wrap-up (spec 118)', () => {
+    const fromNewWeek = { ...TARGET, sessions: 5, effectiveFrom: '2026-11-16' }
+    const page = goalPage(detail({ weeklyTarget: fromNewWeek, weekProgress: { done: 0, of: 5 }, sessionsThisWeek: 3 }), '2026-11-12', '2026-11-16')
 
-    expect(current(detail({ weeklyTarget: fromNextWeek, weekProgress: { done: 0, of: 3 }, sessionsThisWeek: 3 })).target).toMatchObject({
-      week: 'This week: 0 of 3',
-    })
+    expect(page.kind === 'current' && page.target).toMatchObject({ week: "This week: 0 of 5 lifting sessions · 3 fit in what's left" })
   })
 
   it('has no week line without progress this week', () => {
     expect(current(detail()).target).not.toHaveProperty('week')
-  })
-
-  it("leaves the unit off while the latest target waits for next week: this week's is another", () => {
-    const fromNextWeek = { ...TARGET, unit: 'gym visits', effectiveFrom: '2026-11-16' }
-
-    expect(current(detail({ weeklyTarget: fromNextWeek, weekProgress: { done: 2, of: 3 } })).target).toMatchObject({
-      week: 'This week: 2 of 3',
-    })
   })
 
   it('shows a one-off goal’s deadline, if any, and when a quitting goal started', () => {
@@ -790,10 +782,10 @@ describe('withSavedTarget', () => {
     expect(page.sessionsThisWeek).toBe(4)
   })
 
-  it("keeps this week's count when the target waits for next week: the save counts next week's", () => {
-    const page = withSavedTarget(detail({ sessionsThisWeek: 3 }), saved('2026-11-16', 5), TODAY)
+  it("takes the save's count after a mid-week wrap-up, when the target is from the new week (spec 118)", () => {
+    const page = withSavedTarget(detail({ sessionsThisWeek: 3 }), saved('2026-11-16', 5), '2026-11-12', '2026-11-16')
 
-    expect(page.sessionsThisWeek).toBe(3)
+    expect(page.sessionsThisWeek).toBe(5)
   })
 })
 

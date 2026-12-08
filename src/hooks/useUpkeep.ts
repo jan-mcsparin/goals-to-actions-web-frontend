@@ -3,6 +3,7 @@
 import { getUpkeep } from '../api/client.ts'
 import type { RecurringItem } from '../api/types.ts'
 import { upkeepView, type UpkeepView } from '../domain/upkeep.ts'
+import { useCurrentWeek } from './useCurrentWeek.ts'
 import { useLoaded } from './useLoaded.ts'
 
 const LOAD_FAILED = "Couldn't load this page. Try again in a moment."
@@ -20,9 +21,10 @@ export type UseUpkeep = {
 
 export function useUpkeep(today: string): UseUpkeep {
   const { data: upkeep, message, setMessage, reload } = useLoaded('upkeep', getUpkeep, LOAD_FAILED)
+  const { thisWeek } = useCurrentWeek(today)
 
   return {
-    view: upkeep && upkeepView(upkeep, today),
+    view: upkeep && upkeepView(upkeep, today, thisWeek),
     message,
     clearMessage: () => setMessage(undefined),
     recurringItems: upkeep?.recurringItems,

@@ -1,30 +1,43 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
+  addTask,
   answerStillMatters,
   checkOffTask,
+  getSettings,
   getWeek,
   placeTask,
+  planNextWeek,
+  setPlanNextWeek,
   wrapUpWeek,
 } from './client.ts'
+import { addDays, fromLocalDay, toLocalDay } from './dates.ts'
+import { RefusedError } from './errors.ts'
 import { resetStore } from './mockStore.ts'
 import { readBank, readDay } from '../test/plan.ts'
 import { checkOffAt, isInBank } from '../domain/tasks.ts'
 
 const THIS_WEEK = '2026-11-09'
+
+function daysOfWeek(monday: string): string[] {
+  return Array.from({ length: 7 }, (_, offset) => toLocalDay(addDays(fromLocalDay(monday), offset)))
+}
 const NEXT_WEEK = '2026-11-16'
 
-// Sunday 15 Nov 2026, just before and just after next week opens.
+// Sunday 15 Nov 2026, just before and just after next week opens when set to Sunday evening.
 const SUNDAY_BEFORE = new Date(2026, 10, 15, 17, 59)
 const SUNDAY_EVENING = new Date(2026, 10, 15, 18, 0)
+const TUESDAY_MORNING = new Date(2026, 10, 10, 9, 0)
 
 function at(moment: Date) {
   vi.setSystemTime(moment)
 }
 
-beforeEach(() => {
+beforeEach(async () => {
   vi.useFakeTimers()
   at(new Date(2026, 10, 11, 9, 0))
   resetStore()
+  // These tests open next week the way it opened before #118: on Sunday evening.
+  await setPlanNextWeek('sundayEvening')
 })
 
 afterEach(() => {
@@ -40,7 +53,7 @@ describe('getWeek and next week', () => {
     expect(await getWeek(NEXT_WEEK)).toMatchObject({ week: NEXT_WEEK, isCurrent: false, tasks: [] })
   })
 
-  it('opens next week from 6 p.m. on Sunday, not before', async () => {
+  it('opens next week from 6 p.m. on Sunday when set to, not before', async () => {
     at(SUNDAY_BEFORE)
     expect((await getWeek()).nextWeekOpen).toBe(false)
 
@@ -87,6 +100,164 @@ describe('getWeek and next week', () => {
 
     const placed = (await getWeek(NEXT_WEEK)).tasks.find((candidate) => candidate.id === task.id)
     expect(placed).toMatchObject({ plannedDay: '2026-11-17', placedByHand: true })
+  })
+})
+
+describe('when next week opens on its own (the setting)', () => {
+  it('is when the week starts unless chosen otherwise', async () => {
+    resetStore()
+
+    expect(await getSettings()).toEqual({ intensity: 'normal', planNextWeek: 'whenWeekStarts' })
+    at(new Date(2026, 10, 15, 23, 59))
+    expect((await getWeek()).nextWeekOpen).toBe(false)
+  })
+
+  it.each([
+    ['fridayEvening', new Date(2026, 10, 13, 17, 59), new Date(2026, 10, 13, 18, 0), '2026-11-13'],
+    ['saturdayMorning', new Date(2026, 10, 14, 6, 59), new Date(2026, 10, 14, 7, 0), '2026-11-14'],
+    ['sundayEvening', SUNDAY_BEFORE, SUNDAY_EVENING, '2026-11-15'],
+  ] as const)('opens it at %s, saying it was planned that day', async (choice, before, moment, day) => {
+    await setPlanNextWeek(choice)
+
+    at(before)
+    expect((await getWeek()).nextWeekOpen).toBe(false)
+    at(moment)
+    expect((await getWeek()).nextWeekOpen).toBe(true)
+    expect((await getWeek(NEXT_WEEK)).plannedOn).toBe(day)
+  })
+
+  it('saves the choice with the intensity, and returns both', async () => {
+    expect(await setPlanNextWeek('fridayEvening')).toEqual({ intensity: 'normal', planNextWeek: 'fridayEvening' })
+    expect(await getSettings()).toEqual({ intensity: 'normal', planNextWeek: 'fridayEvening' })
+  })
+
+  it('opens next week on the next read when the chosen moment has already passed', async () => {
+    await setPlanNextWeek('whenWeekStarts')
+    at(new Date(2026, 10, 14, 12, 0))
+    expect((await getWeek()).nextWeekOpen).toBe(false)
+
+    await setPlanNextWeek('saturdayMorning')
+
+    expect((await getWeek()).nextWeekOpen).toBe(true)
+  })
+
+  it('keeps next week open once opened, whatever is chosen after', async () => {
+    at(SUNDAY_EVENING)
+    expect((await getWeek()).nextWeekOpen).toBe(true)
+
+    await setPlanNextWeek('whenWeekStarts')
+
+    expect((await getWeek()).nextWeekOpen).toBe(true)
+  })
+})
+
+describe('planNextWeek', () => {
+  beforeEach(async () => {
+    await setPlanNextWeek('whenWeekStarts')
+    at(TUESDAY_MORNING)
+  })
+
+  it('opens next week on a Tuesday and returns it, planned today', async () => {
+    const next = await planNextWeek(NEXT_WEEK)
+
+    expect(next).toMatchObject({ week: NEXT_WEEK, status: 'open', isCurrent: false, nextWeekOpen: true })
+    expect(next.plannedOn).toBe('2026-11-10')
+    expect(next.tasks.length).toBeGreaterThan(0)
+    expect(await getWeek()).toMatchObject({ week: THIS_WEEK, isCurrent: true, nextWeekOpen: true, plannedOn: null })
+  })
+
+  it('changes nothing when sent again, the day it was planned included', async () => {
+    const first = await planNextWeek(NEXT_WEEK)
+    at(new Date(2026, 10, 12, 9, 0))
+
+    expect(await planNextWeek(NEXT_WEEK)).toEqual(first)
+  })
+
+  it("leaves this week alone: nothing is wrapped up", async () => {
+    const before = await getWeek()
+
+    await planNextWeek(NEXT_WEEK)
+
+    expect((await getWeek()).tasks).toEqual(before.tasks)
+  })
+
+  it('refuses any week but next week', async () => {
+    await expect(planNextWeek(THIS_WEEK)).rejects.toThrow(RefusedError)
+    await expect(planNextWeek('2026-11-23')).rejects.toThrow(RefusedError)
+  })
+
+  it('has no planned day once that week has started', async () => {
+    await planNextWeek(NEXT_WEEK)
+    at(new Date(2026, 10, 16, 9, 0))
+
+    expect((await getWeek()).plannedOn).toBeNull()
+  })
+})
+
+describe('after a Thursday wrap-up (spec 118)', () => {
+  const THURSDAY = '2026-11-12'
+  const SATURDAY = '2026-11-14'
+
+  beforeEach(async () => {
+    await setPlanNextWeek('whenWeekStarts')
+    at(new Date(2026, 10, 12, 9, 0))
+    await planNextWeek(NEXT_WEEK)
+    await wrapUpWeek(THIS_WEEK)
+  })
+
+  it('starts the new current week on the wrap-up day: 11 days', async () => {
+    const current = await getWeek()
+
+    expect(current.week).toBe(NEXT_WEEK)
+    expect(current.days.map((day) => day.day)).toEqual([
+      THURSDAY,
+      '2026-11-13',
+      SATURDAY,
+      '2026-11-15',
+      '2026-11-16',
+      '2026-11-17',
+      '2026-11-18',
+      '2026-11-19',
+      '2026-11-20',
+      '2026-11-21',
+      '2026-11-22',
+    ])
+  })
+
+  it('still reads the closed week Monday to Sunday', async () => {
+    const closed = await getWeek(THIS_WEEK)
+
+    expect(closed.status).toBe('closed')
+    expect(closed.days.map((day) => day.day)).toEqual(daysOfWeek(THIS_WEEK))
+  })
+
+  it('puts a task added on today in the current week, on today', async () => {
+    const added = await addTask({ title: 'Call the bank', day: THURSDAY })
+
+    expect(added).toMatchObject({ week: NEXT_WEEK, plannedDay: THURSDAY })
+    expect((await getWeek()).tasks.map((task) => task.id)).toContain(added.id)
+  })
+
+  it('places a task from the bank on a leftover day, in the current week', async () => {
+    const [banked] = (await readBank()).tasks.filter((task) => task.origin === 'byHand')
+
+    const placed = await placeTask(banked.id, NEXT_WEEK, SATURDAY)
+
+    expect(placed).toMatchObject({ week: NEXT_WEEK, plannedDay: SATURDAY })
+  })
+
+  it('refuses a leftover day named in the closed week', async () => {
+    const added = await addTask({ title: 'Call the bank' })
+
+    await expect(placeTask(added.id, THIS_WEEK, SATURDAY)).rejects.toThrow(RefusedError)
+  })
+
+  it("puts a step done today in the current week, and one done last week in that day's own week", async () => {
+    const today = await addTask({ title: 'Sort the shelves', goalId: 'goal-garage' })
+    const late = await addTask({ title: 'Measure the shelves', goalId: 'goal-garage' })
+
+    expect(await checkOffTask(today.id, checkOffAt(new Date(2026, 10, 12, 10, 0)))).toMatchObject({ week: NEXT_WEEK })
+    expect(await checkOffTask(late.id, checkOffAt(new Date(2026, 10, 10, 10, 0)))).toMatchObject({ week: THIS_WEEK })
   })
 })
 

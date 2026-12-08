@@ -106,7 +106,7 @@ export function Day({ date, today, onBack, backLabel, onOpenComingUp, signedOut,
     )
   }
 
-  const { isToday, canPlace, canCheckOff, isPast, progress, sections, quitRows, notOpen } = day
+  const { isToday, canPlace, canCheckOff, isPast, progress, sections, quitRows, notOpen, note } = day
   const isEmpty = progress.total === 0
   const emptyLine = isToday ? 'Nothing planned today. The day is yours.' : 'Nothing planned. The day is yours.'
   const offer = opened && offerFor(opened)
@@ -137,6 +137,8 @@ export function Day({ date, today, onBack, backLabel, onOpenComingUp, signedOut,
       ))}
 
       {isPast && <p className="today-note">This day has passed. You can still tick off what you did.</p>}
+
+      {note && <p className="today-note">{note}</p>}
 
       {!notOpen && !isEmpty && <ViewToggle label="View" view={view} options={DAY_VIEWS} onChange={setView} />}
 
@@ -274,7 +276,6 @@ function NotOpenDayBody({ day, onOpen }: NotOpenDayBodyProps) {
   const { rows, alsoThatDay } = day
   return (
     <>
-      <p className="today-note">Only what's set to a day shows here. Recurring work is placed when this week opens.</p>
       {rows.length === 0 && alsoThatDay.length === 0 && <p className="today-empty">Nothing set yet</p>}
       {rows.length > 0 && (
         <ul className="task-list">

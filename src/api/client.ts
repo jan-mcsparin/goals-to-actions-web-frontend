@@ -2,7 +2,7 @@
 // except that with the switch on real (mode.ts) the ones on the API call it
 // instead (realAspirations.ts, realGoals.ts, realPlan.ts), with the same
 // signatures.
-import { addDays, fromLocalDay, mondayOf, mondayOfDay, toLocalDay, weekAfter } from './dates.ts'
+import { addDays, fromLocalDay, mondayOf, toLocalDay, weekAfter, weekDoneIn, weekForDay } from './dates.ts'
 import { checkedOff, inTheBank, isDone, isInBank, isPlanned, placedOnDay, uncheckedOff } from '../domain/tasks.ts'
 import { isWithinGoal, MOST_SESSIONS, nextMilestone, pushedDates } from '../domain/goalDetail.ts'
 import { MOST_AMOUNT, MOST_UNIT_LENGTH } from '../domain/targets.ts'
@@ -32,6 +32,7 @@ import type {
   GoalStatus,
   Intensity,
   ListedGoal,
+  PlanNextWeek,
   Milestone,
   MilestoneEdit,
   QuitDay,
@@ -67,7 +68,10 @@ export async function checkOffTask(taskId: string, checkOff: CheckOff): Promise<
   if (task.state === 'dropped') throw new RefusedError("A dropped task can't be checked off.")
   if (task.week !== null && task.week > thisWeek()) throw new RefusedError("Can't check off a task in a week that hasn't started")
   // A waiting step ticked on its goal's page gets a done row on that day, as the API does.
-  if (task.week === null) Object.assign(task, { week: mondayOfDay(checkOff.completedOn), plannedDay: checkOff.completedOn })
+  if (task.week === null) {
+    const week = weekDoneIn(checkOff.completedOn, thisWeek(), firstDayOf(thisWeek()))
+    Object.assign(task, { week, plannedDay: checkOff.completedOn })
+  }
   replaceTask(task, checkedOff(task, checkOff))
   return taskOut(task)
 }
@@ -126,10 +130,11 @@ export async function getWeek(asked?: string): Promise<Week> {
     goals: status === 'notOpen' ? [] : weekGoals(week, tasks),
     days: dayMarks(week, tasks, status !== 'notOpen'),
     occurrences: status === 'notOpen' ? occurrencesIn(store, week) : [],
-    checkIns: checkInsIn(store, week),
-    deadlines: deadlinesIn(store, week),
+    checkIns: checkInsIn(store, week, firstDayOf(week)),
+    deadlines: deadlinesIn(store, week, firstDayOf(week)),
     quittingGoals: weekQuitGoals(week),
     nextUp: week === current ? nextUpAfter(toLocalDay(new Date())) : null,
+    plannedOn: week === weekAfter(current) && store.plannedNext?.week === week ? store.plannedNext.on : null,
   })
 }
 
@@ -235,12 +240,22 @@ const CAPS: Record<Intensity, number> = { easingOff: 3, normal: 4, goingHard: 6 
 
 function dayMarks(week: string, tasks: Task[], counted: boolean): Week['days'] {
   const cap = CAPS[store.settings.intensity]
-  return weekDays(week).map((day) => ({
+  return weekDays(week, firstDayOf(week)).map((day) => ({
     day,
     cap,
     full: tasks.filter((task) => task.plannedDay === day).length >= cap,
     counts: counted ? dayCountsOf(tasks, day) : null,
   }))
+}
+
+// Opens next week now, on any day of the current week, as the API does: its recurring work is
+// placed (the mock keeps it ready) and this week is untouched. Only next week; sent again, it
+// returns the week as it is.
+export async function planNextWeek(week: string): Promise<Week> {
+  if (realApi) return realPlan.planNextWeek(week)
+  if (week !== weekAfter(thisWeek())) throw new RefusedError('Only next week can be planned')
+  if (!nextWeekOpen()) store.plannedNext = { week, on: toLocalDay(new Date()) }
+  return getWeek(week)
 }
 
 // Closes the current week early, once next week is open, as the API does: what carries over
@@ -258,6 +273,9 @@ export async function wrapUpWeek(week: string): Promise<Week> {
     endWithItsWeek(task, next)
   }
   store.closedThrough = week
+  // Wrapped up before its Sunday ended, the rest of its days belong to the new week.
+  const today = toLocalDay(new Date())
+  if (today < next) store.leftoverFrom[next] ??= today
   return getWeek()
 }
 
@@ -352,9 +370,10 @@ function sessionsThisWeekOf(goalId: string): number | null {
   return target ? Math.min(target.sessions, daysLeftIn(week)) : null
 }
 
+// From today through Sunday, the week's leftover days included after a mid-week wrap-up.
 function daysLeftIn(week: string): number {
   const today = toLocalDay(new Date())
-  return weekDays(week).filter((day) => day >= today).length
+  return weekDays(week, firstDayOf(week)).filter((day) => day >= today).length
 }
 
 // As the API names a goal's sessions (API #71): a count's unit in the singular ("lifting
@@ -654,9 +673,9 @@ function quitRecordOf(goal: StoredGoal): QuitRecord | null {
 
 // Each active quitting goal started by the week's end, with its days that week from its start.
 function weekQuitGoals(week: string): WeekQuitGoal[] {
-  const days = daysFrom(week, dayBefore(weekAfter(week), 1))
+  const days = daysFrom(firstDayOf(week), dayBefore(weekAfter(week), 1))
   return store.goals
-    .filter((goal) => goal.type === 'quitting' && goal.status === 'active' && goal.startDate <= days[6])
+    .filter((goal) => goal.type === 'quitting' && goal.status === 'active' && goal.startDate <= days[days.length - 1])
     .map((goal) => ({
       id: goal.id,
       label: goal.label,
@@ -768,6 +787,16 @@ export async function setIntensity(intensity: Intensity): Promise<Settings> {
   return structuredClone(store.settings)
 }
 
+// Saved as the API does: a moment already past this week opens next week on the next read.
+export async function setPlanNextWeek(planNextWeek: PlanNextWeek): Promise<Settings> {
+  if (realApi) return realSettings.setPlanNextWeek(planNextWeek)
+  if (!Object.hasOwn(PLAN_NEXT_WEEK_AT, planNextWeek) && planNextWeek !== 'whenWeekStarts') {
+    throw new Error(`Unknown choice ${planNextWeek}`)
+  }
+  store.settings.planNextWeek = planNextWeek
+  return structuredClone(store.settings)
+}
+
 // In the bank of this week, or of its due week when that's later. With a day that's still
 // allowed (today or later, in an open week) it goes on that day, placed by hand, whatever its
 // due date; a day no longer allowed saves it in this week's bank, as the API does.
@@ -791,10 +820,10 @@ export async function addTask(task: NewTask, taskId = newDeviceId()): Promise<Ta
     dueDate: task.dueDate ?? null,
     timeOfDay: task.timeOfDay ? { ...task.timeOfDay } : null,
   })
-  // A day from today on is pinned there by hand, in any week from this one on, open or not.
-  const dayWeek = task.day ? toLocalDay(mondayOf(fromLocalDay(task.day))) : null
-  if (task.day && dayWeek && task.day >= today && dayWeek >= thisWeek()) {
-    replaceTask(added, placedOnDay({ ...added, week: dayWeek }, task.day))
+  // A day from today on is pinned there by hand, in its week (a leftover day's is the current
+  // one), open or not.
+  if (task.day && task.day >= today) {
+    replaceTask(added, placedOnDay({ ...added, week: weekForDay(task.day, thisWeek()) }, task.day))
   }
   store.tasks.push(added)
   return taskOut(added)
@@ -956,7 +985,7 @@ export async function placeTask(taskId: string, week: string, day: string): Prom
   if (task.plannedDay === day && task.placedByHand) return taskOut(task)
   if (task.week === null) return placeWaiting(task, day)
   checkWeek(task, week)
-  const dayWeek = mondayOfDay(day)
+  const dayWeek = weekForDay(day, thisWeek())
   if (dayWeek === week) {
     checkDay(day, week)
   } else {
@@ -1047,8 +1076,8 @@ export async function reorderSteps(goalId: string, ids: string[]): Promise<GoalD
 // that day's week; under a goal that isn't active it's set aside (API #60).
 function placeWaiting(task: StoredTask, day: string): Task {
   if (task.origin !== 'byHand') throw new RefusedError(`Task ${task.id} is not in play`)
-  const dayWeek = mondayOfDay(day)
-  if (day < toLocalDay(new Date()) || dayWeek < thisWeek()) throw new RefusedError('A task goes on a day from today on.')
+  if (day < toLocalDay(new Date())) throw new RefusedError('A task goes on a day from today on.')
+  const dayWeek = weekForDay(day, thisWeek())
   const goal = store.goals.find((candidate) => candidate.id === task.goalId)
   replaceTask(task, placedOnDay({ ...task, week: dayWeek }, day))
   task.setAside = goal !== undefined && goal.status !== 'active'
@@ -1061,7 +1090,13 @@ function checkWeek(task: Task, week: string) {
 
 function checkDay(day: string, week: string) {
   if (day < toLocalDay(new Date())) throw new RefusedError("Can't place a task on a past day")
-  if (toLocalDay(mondayOf(fromLocalDay(day))) !== week) throw new RefusedError('A task goes on a day in its own week')
+  if (weekForDay(day, thisWeek()) !== week) throw new RefusedError('A task goes on a day in its own week')
+}
+
+// Monday, or, while the week is current, the day the week before was wrapped up when that was
+// before its Sunday ended. Once closed it reads Monday to Sunday, as the API's does.
+function firstDayOf(week: string): string {
+  return week === thisWeek() ? (store.leftoverFrom[week] ?? week) : week
 }
 
 // The deletes (spec 038), as api/specs/delete.md's table: what goes with each is removed from
@@ -1221,11 +1256,26 @@ function thisWeek(): string {
   return store.closedThrough !== null && weekAfter(store.closedThrough) > phones ? weekAfter(store.closedThrough) : phones
 }
 
-// From 6 p.m. on the current week's Sunday (ADR-009), by the device clock.
+// When each choice opens next week on its own, by the device clock: days after the current
+// week's Monday, and the hour (the API's OPENS_EARLY). "When the week starts" never opens it early.
+const PLAN_NEXT_WEEK_AT: Partial<Record<PlanNextWeek, { day: number; hour: number }>> = {
+  fridayEvening: { day: 4, hour: 18 },
+  saturdayMorning: { day: 5, hour: 7 },
+  sundayEvening: { day: 6, hour: 18 },
+}
+
+// Once the person has planned it, or their chosen moment has passed, as the API's catch_up:
+// opened on the first read after that moment, and open from then on whatever is chosen after.
 function nextWeekOpen(): boolean {
-  const opensAt = addDays(fromLocalDay(thisWeek()), 6)
-  opensAt.setHours(18, 0, 0, 0)
-  return new Date() >= opensAt
+  const next = weekAfter(thisWeek())
+  if (store.plannedNext?.week === next) return true
+  const at = PLAN_NEXT_WEEK_AT[store.settings.planNextWeek]
+  if (!at) return false
+  const opensAt = addDays(fromLocalDay(thisWeek()), at.day)
+  opensAt.setHours(at.hour, 0, 0, 0)
+  if (new Date() < opensAt) return false
+  store.plannedNext = { week: next, on: toLocalDay(new Date()) }
+  return true
 }
 
 // A goal as the API sends it: with its latest target, and whether it has slipped.

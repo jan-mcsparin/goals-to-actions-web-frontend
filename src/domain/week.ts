@@ -58,8 +58,9 @@ function aheadLine(daysLeft: number, toPlan: number): string {
 }
 
 // Today through Sunday.
-export function daysLeft(weekOf: string, today: string): number {
-  return daysOf(weekOf).filter((day) => day >= today).length
+// Today through Sunday of a week as read: its leftover days count after a mid-week wrap-up.
+export function daysLeftIn(plan: Pick<Week, 'week' | 'days'>, today: string): number {
+  return datesOf(plan).filter((day) => day >= today).length
 }
 
 export function daysLeftLabel(count: number): string {
@@ -68,7 +69,7 @@ export function daysLeftLabel(count: number): string {
 
 // Done and the target are the API's; this only words the pacing from the tasks still ahead.
 export function weekProgress(plan: Week, today: string): ProgressRow[] {
-  const left = daysLeft(plan.week, today)
+  const left = plan.status === 'closed' ? 0 : daysLeftIn(plan, today)
   return byPriority(plan.goals).map((goal) => {
     const goalTasks = plan.tasks.filter((task) => task.goalId === goal.id)
     const plannedAhead = goalTasks.filter((task) => isPlannedOnOrAfter(task, today)).length
@@ -93,12 +94,12 @@ function byPriority(goals: WeekGoal[]): WeekGoal[] {
 }
 
 export function daySummaries(plan: Week, today: string): DaySummary[] {
-  return daysOf(plan.week).map((date) => {
+  return datesOf(plan).map((date) => {
     const tasks = inDayOrder(plan.tasks.filter((task) => wasOnDay(task, date)))
     const mark = plan.days.find((day) => day.day === date)
     return {
       date,
-      weekday: weekdayOf(date),
+      weekday: weekdayOf(date, plan.week),
       summary: tasks.length ? tasks.map(summaryTitle).join(' · ') : 'Free day',
       allDone: tasks.length > 0 && tasks.every(isDone),
       full: mark?.full ?? false,
@@ -112,7 +113,7 @@ export function daySummaries(plan: Week, today: string): DaySummary[] {
 // A week that hasn't opened: each day's tasks, then what's known of it (product rule 12).
 // Never full or done: most of its work isn't placed yet.
 export function knownDaySummaries(plan: Week, today: string): DaySummary[] {
-  return daysOf(plan.week).map((date) => {
+  return datesOf(plan).map((date) => {
     const known = [
       ...inDayOrder(plan.tasks.filter((task) => isOnDay(task, date))).map(summaryTitle),
       ...plan.occurrences.filter((item) => item.day === date).map((item) => item.title),
@@ -121,7 +122,7 @@ export function knownDaySummaries(plan: Week, today: string): DaySummary[] {
     ]
     return {
       date,
-      weekday: weekdayOf(date),
+      weekday: weekdayOf(date, plan.week),
       summary: known.length ? known.join(' · ') : 'Nothing set yet',
       allDone: false,
       full: false,
@@ -138,6 +139,53 @@ export function weekTitle(week: string, current: string): string {
   if (week === weekAfter(current)) return 'Next week'
   if (weekAfter(week) === current) return 'Last week'
   return `Week of ${fromLocalDay(week).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}`
+}
+
+// Planning next week (spec 118): offered on this week's header, on Week only, never prompted.
+export function nextWeekLinkLabel(nextWeekOpen: boolean): string {
+  return nextWeekOpen ? 'Next week' : 'Plan next week'
+}
+
+// Over the counts of a week that hasn't opened: what opening it would place, not what's there.
+export const EXPECTED_COUNTS = 'Expected, from your goals and recurring items'
+
+export type WeekNote = { text: string; canPlan: boolean }
+
+const ADDED_JOINS_BANK = "Anything you added that's still undone this week joins the bank when the week turns."
+
+// The note at the top of next week or a later one; none for this week or a past one.
+export function weekNote(plan: Pick<Week, 'week' | 'status' | 'plannedOn'>, current: string): WeekNote | undefined {
+  const isNext = plan.week === weekAfter(current)
+  if (plan.status === 'notOpen') {
+    return isNext
+      ? {
+          text: "Only what's set to a day shows here so far. Plan it whenever you like, today included; if you don't, it's planned when the week starts.",
+          canPlan: true,
+        }
+      : {
+          text: "Only what's set to a day shows here so far. Recurring work is placed when that week is planned, or when it starts.",
+          canPlan: false,
+        }
+  }
+  if (!isNext) return undefined
+  const planned = plan.plannedOn ? `Planned ${plannedDay(plan.plannedOn)}. ` : ''
+  return { text: `${planned}Move anything you like. ${ADDED_JOINS_BANK}`, canPlan: false }
+}
+
+// The note on a day of next week or a later one.
+export function dayNote(plan: Pick<Week, 'week' | 'status'>, current: string): string | undefined {
+  const isNext = plan.week === weekAfter(current)
+  if (plan.status === 'notOpen') {
+    return isNext
+      ? "Only what's set so far. Recurring work is placed when you plan next week, or when it starts."
+      : "Only what's set so far. Recurring work is placed when that week is planned, or when it starts."
+  }
+  return isNext ? 'Next week is planned. Move anything you like.' : undefined
+}
+
+// "Saturday, Nov 21".
+function plannedDay(day: string): string {
+  return fromLocalDay(day).toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' })
 }
 
 // How far the arrows go: back to the first week with rows, forward as far as Coming up.
@@ -189,34 +237,56 @@ function total({ goalSessions, upkeep, added }: DayCounts): number {
 }
 
 // "Nov 9–15", or "Nov 30–Dec 6" when the week crosses into a new month.
-export function weekRange(weekOf: string): string {
-  const monday = fromLocalDay(weekOf)
-  const sunday = addDays(monday, 6)
-  const start = monday.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
-  const sameMonth = monday.getMonth() === sunday.getMonth()
+// From Monday, or from the first of its leftover days after a mid-week wrap-up (spec 118).
+export function weekRange(weekOf: string, firstDay = weekOf): string {
+  const first = fromLocalDay(firstDay)
+  const sunday = addDays(fromLocalDay(weekOf), 6)
+  const start = first.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
+  const sameMonth = first.getMonth() === sunday.getMonth()
   const end = sameMonth
     ? String(sunday.getDate())
     : sunday.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
   return `${start}–${end}`
 }
 
-// Today, then the rest of the week. Past days aren't offered.
-export function pickableDays(weekOf: string, today: string): PickableDay[] {
-  return daysOf(weekOf)
+// Today, then the rest of the week, leftover days included. Past days aren't offered. A leftover
+// day is dated, as its weekday comes round again.
+export function pickableDays(weekOf: string, today: string, firstDay = weekOf): PickableDay[] {
+  return daysFrom(firstDay, weekOf)
     .filter((date) => date >= today)
     .map((date) => ({
       date,
-      label: date === today ? 'Today' : fromLocalDay(date).toLocaleDateString('en-US', { weekday: 'long' }),
+      label:
+        date === today
+          ? 'Today'
+          : fromLocalDay(date).toLocaleDateString('en-US', date < weekOf ? { weekday: 'long', month: 'short', day: 'numeric' } : { weekday: 'long' }),
     }))
 }
 
-function daysOf(weekOf: string): string[] {
-  const monday = fromLocalDay(weekOf)
-  return Array.from({ length: 7 }, (_, offset) => toLocalDay(addDays(monday, offset)))
+// Monday, or the first of its leftover days after a mid-week wrap-up (spec 118).
+export function firstDayOf(plan: Pick<Week, 'week' | 'days'>): string {
+  const first = plan.days[0]?.day
+  return first !== undefined && first < plan.week ? first : plan.week
 }
 
-function weekdayOf(date: string): string {
-  return fromLocalDay(date).toLocaleDateString('en-US', { weekday: 'short' })
+// Monday to Sunday, or from the first of its leftover days.
+function datesOf(plan: Pick<Week, 'week' | 'days'>): string[] {
+  return daysFrom(firstDayOf(plan), plan.week)
+}
+
+// From the first day through the week's Sunday.
+function daysFrom(firstDay: string, weekOf: string): string[] {
+  const sunday = toLocalDay(addDays(fromLocalDay(weekOf), 6))
+  const days: string[] = []
+  for (let day = fromLocalDay(firstDay); toLocalDay(day) <= sunday; day = addDays(day, 1)) days.push(toLocalDay(day))
+  return days
+}
+
+// "Mon"; a leftover day before the week's Monday is dated, as its weekday comes round again.
+function weekdayOf(date: string, weekOf: string): string {
+  const day = fromLocalDay(date)
+  const weekday = day.toLocaleDateString('en-US', { weekday: 'short' })
+  return date < weekOf ? `${weekday} ${day.getDate()}` : weekday
 }
 
 // On the day, or there when its week ended (a past week's rolled-over and lapsed rows).
@@ -232,11 +302,26 @@ function summaryTitle(task: Task): string {
   return task.timeOfDay ? `${task.title} ${timeLabel(task.timeOfDay)}` : task.title
 }
 
-// What the wrap-up sheet lists: each unfinished task by what closing the week does to it, as the
-// API says in `atClose` (the phone doesn't work this out).
-export function wrapUpLists(plan: Week): { carriesOver: Task[]; ends: Task[] } {
-  return {
-    carriesOver: plan.tasks.filter((task) => task.atClose === 'carriesOver'),
-    ends: plan.tasks.filter((task) => task.atClose === 'ends'),
-  }
+// What the wrap-up sheet says (d5): how the week went, then what closing it does to what's
+// still open, as the API says in `atClose` (the phone doesn't work this out). Drawn from the week
+// as it is, queued ticks included, so a task done since the read neither carries over nor lapses.
+export function wrapUpLines(plan: Week): string[] {
+  const kept = plan.tasks.filter((task) => task.state !== 'dropped')
+  if (kept.length === 0) return ['Nothing to carry over.']
+  const open = kept.filter((task) => task.state === 'open')
+  const carries = open.filter((task) => task.atClose === 'carriesOver').length
+  const lapses = open.filter((task) => task.atClose === 'ends').length
+  const done = kept.filter(isDone).length
+  const what = [
+    carries > 0 &&
+      (carries === 1 ? "1 unfinished thing moves to next week's bank." : `${carries} unfinished things move to next week's bank.`),
+    lapses > 0 &&
+      (lapses === 1
+        ? '1 session or recurring task just lapses; next week has its own.'
+        : `${lapses} sessions and recurring tasks just lapse; next week has its own.`),
+  ].filter((part) => part !== false)
+  return [
+    `${done} of ${kept.length} done this week.`,
+    what.length > 0 ? what.join(' ') : 'Everything is done. Nothing to carry over.',
+  ]
 }

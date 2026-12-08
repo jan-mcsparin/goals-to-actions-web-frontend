@@ -1,8 +1,9 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { aTask } from '../test/tasks'
 import {
   canMoveInWeek,
   checkedOff,
+  checkOffNow,
   canTickLate,
   checkOffAt,
   inTheBank,
@@ -171,5 +172,16 @@ describe('canMoveInWeek', () => {
   it("isn't a task that isn't fixed-day, nor a done one", () => {
     expect(canMoveInWeek({ ...trash, fixedDay: false }, '2026-11-11')).toBe(false)
     expect(canMoveInWeek({ ...trash, state: 'done' }, '2026-11-11')).toBe(false)
+  })
+})
+
+describe('checkOffNow', () => {
+  it('counts a tap on today for today, and one on a past day for that day', () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(2026, 10, 12, 9, 0))
+
+    expect(checkOffNow('2026-11-12', '2026-11-12').completedOn).toBe('2026-11-12')
+    expect(checkOffNow('2026-11-10', '2026-11-12').completedOn).toBe('2026-11-10')
+    vi.useRealTimers()
   })
 })

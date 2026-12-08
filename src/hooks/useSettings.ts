@@ -1,12 +1,12 @@
-// Settings, ready to render, and the one change it allows: intensity. Loads
-// through the API client. A new intensity shows at once; if a save fails, the
-// choice goes back to the last one the API had, and settings are read again
+// Settings, ready to render, and the changes it allows: intensity, and when next week is planned
+// if the person hasn't (spec 118). Loads through the API client. A new choice shows at once; if a
+// save fails, that choice goes back to the last one the API had, and settings are read again
 // once the saves on their way are done (useSavesOnTheirWay). Going back first
 // matters offline, where that read fails and would leave the guess showing. Export isn't built yet and says so, once settings have loaded, so
 // it never takes the place of a load failure.
 import { useRef } from 'react'
-import { getSettings, setIntensity } from '../api/client.ts'
-import type { Intensity } from '../api/types.ts'
+import { getSettings, setIntensity, setPlanNextWeek } from '../api/client.ts'
+import type { Intensity, PlanNextWeek, Settings } from '../api/types.ts'
 import { useLoaded } from './useLoaded.ts'
 import { useSavesOnTheirWay } from './useSavesOnTheirWay.ts'
 
@@ -17,11 +17,13 @@ export type UseSettings = {
   // Intensity and Export wait for this; the fixed rows don't.
   loaded: boolean
   intensity?: Intensity
+  planNextWeek?: PlanNextWeek
   message?: string
   // Lets the message go once it has gone from the screen, so the same text set
   // again shows again.
   clearMessage: () => void
   chooseIntensity: (intensity: Intensity) => void
+  choosePlanNextWeek: (choice: PlanNextWeek) => void
   exportData: () => void
 }
 
@@ -34,26 +36,27 @@ export function useSettings(): UseSettings {
     reload,
   } = useLoaded('settings', getSettings, LOAD_FAILED)
   const track = useSavesOnTheirWay(reload, setMessage)
-  // The intensity the API last had, as far as the phone knows, while choices are on their way.
-  const confirmed = useRef<Intensity>(undefined)
+  // The settings the API last had, as far as the phone knows, while choices are on their way.
+  const confirmed = useRef<Settings>(undefined)
   const onTheirWay = useRef(0)
 
-  function show(intensity: Intensity) {
-    setSettings((before) => before && { ...before, intensity })
+  function show(change: Partial<Settings>) {
+    setSettings((before) => before && { ...before, ...change })
   }
 
-  function chooseIntensity(intensity: Intensity) {
+  // Shown at once and sent; a failure puts back what the API last had for that one setting.
+  function choose<K extends keyof Settings>(key: K, value: Settings[K], send: (value: Settings[K]) => Promise<Settings>) {
     if (!settings) return
-    if (onTheirWay.current === 0) confirmed.current = settings.intensity
+    if (onTheirWay.current === 0) confirmed.current = settings
     onTheirWay.current += 1
-    show(intensity)
-    const save = setIntensity(intensity).then(
+    show({ [key]: value })
+    const save = send(value).then(
       (saved) => {
-        confirmed.current = intensity
+        if (confirmed.current) confirmed.current = { ...confirmed.current, [key]: value }
         return saved
       },
       (error: unknown) => {
-        if (confirmed.current) show(confirmed.current)
+        if (confirmed.current) show({ [key]: confirmed.current[key] })
         throw error
       },
     )
@@ -68,9 +71,11 @@ export function useSettings(): UseSettings {
   return {
     loaded: settings !== undefined,
     intensity: settings?.intensity,
+    planNextWeek: settings?.planNextWeek,
     message,
     clearMessage: () => setMessage(undefined),
-    chooseIntensity,
+    chooseIntensity: (intensity) => choose('intensity', intensity, setIntensity),
+    choosePlanNextWeek: (choice) => choose('planNextWeek', choice, setPlanNextWeek),
     exportData,
   }
 }

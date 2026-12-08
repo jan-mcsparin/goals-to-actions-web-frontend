@@ -33,7 +33,7 @@ type WeekProps = {
 export function Week({ today, week: shown, onShowWeek, onOpenDay, onOpenComingUp, onOpenGoal, onStart }: WeekProps) {
   const stepping = useWeek(today, shown, onShowWeek)
   const start = useStartStep()
-  const { week, message, clearMessage, offerFor, save, deleting, removing, wrapUp } = stepping
+  const { week, message, clearMessage, offerFor, save, deleting, removing, wrapUp, planNext, planning } = stepping
   const [wrapping, setWrapping] = useState(false)
   // The bank task whose sheet is open (spec 112).
   const [opened, setOpened] = useState<Task>()
@@ -52,7 +52,7 @@ export function Week({ today, week: shown, onShowWeek, onOpenDay, onOpenComingUp
   if (!week) {
     return (
       <main className="week" aria-busy={!message}>
-        <WeekTop stepping={stepping} onOpenComingUp={() => onOpenComingUp(shown)} />
+        <WeekTop stepping={stepping} showNextWeek={!start} onOpenComingUp={() => onOpenComingUp(shown)} />
         {!message && <Loading />}
         <ScreenMessage message={shownMessage.shown} onDismiss={shownMessage.dismiss} />
       </main>
@@ -61,12 +61,15 @@ export function Week({ today, week: shown, onShowWeek, onOpenDay, onOpenComingUp
 
   return (
     <main className="week">
-      <WeekTop stepping={stepping} onOpenComingUp={() => onOpenComingUp(shown)}>
+      <WeekTop stepping={stepping} showNextWeek={!start} onOpenComingUp={() => onOpenComingUp(shown)}>
         {week.counts && !start && (
-          <div className="week-fullness">
-            <CountsLine counts={week.counts} />
-            <FullnessBar counts={week.counts} against={TYPICAL_WEEK} size="week" label={weekBarLabel(week.counts)} />
-          </div>
+          <>
+            {week.countsLabel && <p className="week-counts-label">{week.countsLabel}</p>}
+            <div className="week-fullness">
+              <CountsLine counts={week.counts} />
+              <FullnessBar counts={week.counts} against={TYPICAL_WEEK} size="week" label={weekBarLabel(week.counts)} />
+            </div>
+          </>
         )}
       </WeekTop>
 
@@ -80,11 +83,15 @@ export function Week({ today, week: shown, onShowWeek, onOpenDay, onOpenComingUp
         </p>
       )}
 
-      {week.status === 'notOpen' && (
-        <p className="week-note">
-          Only what's set to a day shows here. Recurring work is placed when this week opens, on the Sunday evening
-          before.
-        </p>
+      {week.note && (
+        <div className="week-note">
+          <p>{week.note.text}</p>
+          {week.note.canPlan && (
+            <button type="button" className="week-plan" onClick={planNext} disabled={planning}>
+              {planning ? 'Planning…' : 'Plan next week'}
+            </button>
+          )}
+        </div>
       )}
 
       {week.progress.length > 0 && (
@@ -137,15 +144,17 @@ export function Week({ today, week: shown, onShowWeek, onOpenDay, onOpenComingUp
       )}
 
       {wrapUp && (
-        <button type="button" className="week-wrap-up" onClick={() => setWrapping(true)}>
-          Wrap up this week
-        </button>
+        <div className="week-wrap-up">
+          <button type="button" className="week-wrap-up-link" onClick={() => setWrapping(true)}>
+            Wrap up this week
+          </button>
+          <p>Whenever you like. If you don't, it closes on its own when Sunday ends.</p>
+        </div>
       )}
 
       <WrapUpSheet
         open={wrapping && wrapUp !== undefined}
-        carriesOver={wrapUp?.carriesOver ?? []}
-        ends={wrapUp?.ends ?? []}
+        lines={wrapUp?.lines ?? []}
         onConfirm={() => {
           setWrapping(false)
           wrapUp?.confirm()
@@ -186,11 +195,12 @@ export function Week({ today, week: shown, onShowWeek, onOpenDay, onOpenComingUp
   )
 }
 
-type WeekTopProps = { stepping: UseWeek; onOpenComingUp: () => void; children?: ReactNode }
+type WeekTopProps = { stepping: UseWeek; showNextWeek: boolean; onOpenComingUp: () => void; children?: ReactNode }
 
-// The pinned top: ‹ the week's title ›, its range, the way back to this week, and Coming up.
-function WeekTop({ stepping, onOpenComingUp, children }: WeekTopProps) {
-  const { title, range, canGoBack, canGoForward, step, toThisWeek } = stepping
+// The pinned top: ‹ the week's title ›, its range, the way back to this week or on to next
+// week, and Coming up. A new account isn't offered next week (#116).
+function WeekTop({ stepping, showNextWeek, onOpenComingUp, children }: WeekTopProps) {
+  const { title, range, canGoBack, canGoForward, step, toThisWeek, nextWeekLink } = stepping
   return (
     <header className="screen-top week-header">
       <div className="week-title-row">
@@ -220,6 +230,11 @@ function WeekTop({ stepping, onOpenComingUp, children }: WeekTopProps) {
         {toThisWeek && (
           <button type="button" className="week-link" onClick={toThisWeek}>
             This week
+          </button>
+        )}
+        {nextWeekLink && showNextWeek && (
+          <button type="button" className="week-link" onClick={nextWeekLink.show}>
+            {nextWeekLink.label} ›
           </button>
         )}
         <button type="button" className="week-link week-link-coming-up" onClick={onOpenComingUp}>

@@ -8,13 +8,13 @@ import { queued, waitingCount } from '../api/queue.ts'
 import { DataRevision } from './dataRevision.ts'
 import { useDay, type UseDay } from './useDay.ts'
 import { whereIs } from '../test/tasks.ts'
-import { checkOffAt } from '../domain/tasks.ts'
+import { checkOffNow } from '../domain/tasks.ts'
 import { draftOf } from '../domain/taskSheet.ts'
 import type { Task } from '../api/types.ts'
 
 vi.mock('../domain/tasks.ts', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../domain/tasks.ts')>()
-  return { ...actual, checkOffAt: vi.fn(actual.checkOffAt) }
+  return { ...actual, checkOffNow: vi.fn(actual.checkOffNow) }
 })
 
 vi.mock('../api/client.ts', async (importOriginal) => {
@@ -42,8 +42,8 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.useRealTimers()
-  // Back to the real checkOffAt, the one given to vi.fn.
-  vi.mocked(checkOffAt).mockReset()
+  // Back to the real checkOffNow, the one given to vi.fn.
+  vi.mocked(checkOffNow).mockReset()
 })
 
 function deferred<T>() {
@@ -73,7 +73,7 @@ describe('useDay toggleDone', () => {
   it('sends the moment it shows: one tap, one moment and day', async () => {
     // A clock that moves on with every reading: two readings would disagree.
     let readings = 0
-    vi.mocked(checkOffAt).mockImplementation(() => {
+    vi.mocked(checkOffNow).mockImplementation(() => {
       readings += 1
       return { completedAt: `2026-11-11T16:0${readings}:00.000Z`, completedOn: '2026-11-11' }
     })

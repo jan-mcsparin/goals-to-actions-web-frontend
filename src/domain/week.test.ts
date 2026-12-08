@@ -5,16 +5,19 @@ import {
   barSegments,
   countsLine,
   dayBarLabel,
+  dayNote,
+  nextWeekLinkLabel,
   daySummaries,
   knownDaySummaries,
   pacingLine,
   pickableDays,
   weekBarLabel,
   weekLimits,
+  weekNote,
   weekProgress,
   weekRange,
   weekTitle,
-  wrapUpLists,
+  wrapUpLines,
 } from './week.ts'
 import { aTask } from '../test/tasks.ts'
 import { aWeekRead } from '../test/weeks.ts'
@@ -53,6 +56,13 @@ describe('pacingLine', () => {
 })
 
 describe('weekProgress', () => {
+  // Wrapped up on its own Monday, a closed week still holds today: no days are left in it.
+  it('leaves no days in a closed week, even one that holds today', () => {
+    const plan = { ...week([], [weekGoal('goal-strong', 'Be strong', fit, 0)]), status: 'closed' as const, isCurrent: false }
+
+    expect(weekProgress(plan, MONDAY)[0].pacing).toBe('0 days left · 3 more to plan')
+  })
+
   // Done and the target are the API's (the week's goals); only the pacing is worked out here.
   it("takes the goal's progress from the week and paces against the rest of the week", () => {
     const plan = week(
@@ -319,8 +329,9 @@ describe('pickableDays', () => {
   })
 })
 
-describe('wrapUpLists', () => {
-  it("sorts a week's unfinished tasks by what closing does to them, in the order given", () => {
+describe('wrapUpLines (spec 118, d5)', () => {
+  // What carries over is the API's (atClose): tasks you added and fixed-day items alike.
+  it('says how the week went, what moves to next week and what lapses', () => {
     const plan = week([
       task('mow', undefined, { atClose: 'carriesOver' }),
       task('lift', '2026-11-12', { atClose: 'ends' }),
@@ -329,13 +340,120 @@ describe('wrapUpLists', () => {
       task('done', '2026-11-10', { state: 'done', atClose: null }),
     ])
 
-    const { carriesOver, ends } = wrapUpLists(plan)
-
-    expect(carriesOver.map((item) => item.id)).toEqual(['mow', 'call'])
-    expect(ends.map((item) => item.id)).toEqual(['lift', 'run'])
+    expect(wrapUpLines(plan)).toEqual([
+      '1 of 5 done this week.',
+      "2 unfinished things move to next week's bank. 2 sessions and recurring tasks just lapse; next week has its own.",
+    ])
   })
 
-  it('has two empty lists when everything is done', () => {
-    expect(wrapUpLists(week([task('done', '2026-11-10', { state: 'done' })]))).toEqual({ carriesOver: [], ends: [] })
+  it('words one of each in the singular, and leaves out what has none', () => {
+    expect(wrapUpLines(week([task('mow', undefined, { atClose: 'carriesOver' })]))[1]).toBe(
+      "1 unfinished thing moves to next week's bank.",
+    )
+    expect(wrapUpLines(week([task('lift', '2026-11-12', { atClose: 'ends' })]))[1]).toBe(
+      '1 session or recurring task just lapses; next week has its own.',
+    )
+  })
+
+  it('counts the week as it is: a task ticked since the read is done, not carried or lapsed', () => {
+    const ticked = task('lift', '2026-11-12', { state: 'done', atClose: 'ends' })
+
+    expect(wrapUpLines(week([ticked]))).toEqual(['1 of 1 done this week.', 'Everything is done. Nothing to carry over.'])
+  })
+
+  it('says only that nothing carries over when the week had nothing in it', () => {
+    expect(wrapUpLines(week([]))).toEqual(['Nothing to carry over.'])
+    expect(wrapUpLines(week([task('gone', '2026-11-11', { state: 'dropped', atClose: null })]))).toEqual(['Nothing to carry over.'])
+  })
+
+  it('leaves out dropped tasks', () => {
+    const plan = week([task('done', '2026-11-10', { state: 'done' }), task('gone', '2026-11-11', { state: 'dropped', atClose: null })])
+
+    expect(wrapUpLines(plan)[0]).toBe('1 of 1 done this week.')
+  })
+})
+
+describe('planning next week (spec 118)', () => {
+  const NEXT = '2026-11-16'
+  const LATER = '2026-11-23'
+
+  it('links to next week by what it still needs: planning, or nothing', () => {
+    expect(nextWeekLinkLabel(false)).toBe('Plan next week')
+    expect(nextWeekLinkLabel(true)).toBe('Next week')
+  })
+
+  it('offers to plan next week before it is, saying it is planned when it starts otherwise', () => {
+    expect(weekNote(aWeekRead({ week: NEXT, status: 'notOpen' }), MONDAY)).toEqual({
+      text: "Only what's set to a day shows here so far. Plan it whenever you like, today included; if you don't, it's planned when the week starts.",
+      canPlan: true,
+    })
+  })
+
+  it('says when next week was planned, and what happens to what you added this week', () => {
+    expect(weekNote(aWeekRead({ week: NEXT, status: 'open', plannedOn: '2026-11-14' }), MONDAY)).toEqual({
+      text: "Planned Saturday, Nov 14. Move anything you like. Anything you added that's still undone this week joins the bank when the week turns.",
+      canPlan: false,
+    })
+  })
+
+  it("offers no planning for a later week, only what's set so far", () => {
+    expect(weekNote(aWeekRead({ week: LATER, status: 'notOpen' }), MONDAY)).toEqual({
+      text: "Only what's set to a day shows here so far. Recurring work is placed when that week is planned, or when it starts.",
+      canPlan: false,
+    })
+  })
+
+  it('has no note for this week or a past one', () => {
+    expect(weekNote(aWeekRead({ week: MONDAY }), MONDAY)).toBeUndefined()
+    expect(weekNote(aWeekRead({ week: '2026-11-02', status: 'closed' }), MONDAY)).toBeUndefined()
+  })
+
+  it("words a day of next week before and after planning, and a day of a later week", () => {
+    expect(dayNote(aWeekRead({ week: NEXT, status: 'notOpen' }), MONDAY)).toBe(
+      "Only what's set so far. Recurring work is placed when you plan next week, or when it starts.",
+    )
+    expect(dayNote(aWeekRead({ week: NEXT, status: 'open', plannedOn: '2026-11-14' }), MONDAY)).toBe(
+      'Next week is planned. Move anything you like.',
+    )
+    expect(dayNote(aWeekRead({ week: LATER, status: 'notOpen' }), MONDAY)).toBe(
+      "Only what's set so far. Recurring work is placed when that week is planned, or when it starts.",
+    )
+    expect(dayNote(aWeekRead({ week: MONDAY }), MONDAY)).toBeUndefined()
+  })
+})
+
+describe('a week with leftover days after a Thursday wrap-up (spec 118)', () => {
+  const NEW_WEEK = '2026-11-16'
+  const THURSDAY = '2026-11-12'
+  const dates = ['2026-11-12', '2026-11-13', '2026-11-14', '2026-11-15', '2026-11-16', '2026-11-17', '2026-11-18', '2026-11-19', '2026-11-20', '2026-11-21', '2026-11-22']
+  const plan = aWeekRead({
+    week: NEW_WEEK,
+    days: dates.map((day) => ({ day, cap: 4, full: false, counts: null })),
+    tasks: [aTask('call', { week: NEW_WEEK, plannedDay: '2026-11-14', placedByHand: true })],
+  })
+
+  it('lists every day from the wrap-up day, a leftover day with its date', () => {
+    const days = daySummaries(plan, '2026-11-13')
+
+    expect(days.map((day) => day.weekday)).toEqual(['Thu 12', 'Fri 13', 'Sat 14', 'Sun 15', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'])
+    expect(days[0]).toMatchObject({ isPast: true })
+    expect(days[2].summary).toBe('call')
+  })
+
+  it('counts days left from today to Sunday', () => {
+    expect(weekProgress({ ...plan, goals: [strong] }, THURSDAY)[0].pacing).toMatch(/^11 days left/)
+  })
+
+  it('offers today and the days after it, leftover ones dated', () => {
+    expect(pickableDays(NEW_WEEK, '2026-11-14', THURSDAY).slice(0, 3)).toEqual([
+      { date: '2026-11-14', label: 'Today' },
+      { date: '2026-11-15', label: 'Sunday, Nov 15' },
+      { date: '2026-11-16', label: 'Monday' },
+    ])
+  })
+
+  it('gives its range from the wrap-up day', () => {
+    expect(weekRange(NEW_WEEK, THURSDAY)).toBe('Nov 12–22')
+    expect(weekRange('2026-11-30', '2026-11-26')).toBe('Nov 26–Dec 6')
   })
 })

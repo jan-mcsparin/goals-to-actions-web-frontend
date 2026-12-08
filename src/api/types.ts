@@ -97,6 +97,8 @@ export type RecurringItemEdit = Schemas['RecurringItemEdit']
 // Weeks always start Monday, so that's no setting either.
 export type Settings = Schemas['Settings']
 export type Intensity = Settings['intensity']
+// If the person hasn't planned next week, when it opens on its own.
+export type PlanNextWeek = Settings['planNextWeek']
 
 // The plan read (ADR-010): every task in a week, on a day then in the bank, done ones
 // included; each active building goal with a target that week and its progress; each day's

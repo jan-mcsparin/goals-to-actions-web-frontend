@@ -106,3 +106,36 @@
   outline: 2px solid var(--accent);
   outline-offset: -2px;
 }
+
+/* Plain text under intensity: weeks always start on Monday. */
+.settings-weeks {
+  margin-top: -0.75rem;
+}
+
+/* When next week is planned if the person hasn't: a label, a native select, a note. */
+.settings-plan-next-week {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--line);
+}
+
+.settings-plan-next-week select {
+  min-height: 2.75rem;
+  padding: 0 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+}
+
+.settings-plan-next-week select:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.settings-plan-next-week .settings-note {
+  margin: 0;
+}

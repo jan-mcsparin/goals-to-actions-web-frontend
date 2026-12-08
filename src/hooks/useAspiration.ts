@@ -21,6 +21,7 @@ import {
   type ItsWork,
   type NameAndWhy,
 } from '../domain/aspiration.ts'
+import { useCurrentWeek } from './useCurrentWeek.ts'
 import { useDelete, type UseDelete } from './useDelete.ts'
 import { useLoaded } from './useLoaded.ts'
 import { SAVE_FAILED, useSavesOnTheirWay } from './useSavesOnTheirWay.ts'
@@ -50,6 +51,7 @@ export type UseAspiration = {
 }
 
 export function useAspiration(aspirationId: string, today: string): UseAspiration {
+  const { current } = useCurrentWeek(today)
   const { data: detail, setData: setDetail, message, setMessage, notFound, reload, forget } = useLoaded(
     `aspiration/${aspirationId}`,
     useCallback(() => getAspiration(aspirationId), [aspirationId]),
@@ -124,7 +126,7 @@ export function useAspiration(aspirationId: string, today: string): UseAspiratio
   }
 
   return {
-    page: detail && aspirationPage(detail, today),
+    page: detail && aspirationPage(detail, today, current),
     editing: detail && { name: detail.aspiration.name, why: detail.aspiration.why ?? '' },
     message,
     clearMessage: () => setMessage(undefined),

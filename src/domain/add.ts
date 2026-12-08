@@ -26,11 +26,16 @@ import type { SheetChange } from './taskSheet.ts'
 import { isPlanned, weekOf } from './tasks'
 
 // As the server placed it. One due beyond the open weeks waits with no week until its week opens.
-export function taskConfirmation(task: Pick<Task, 'state' | 'plannedDay' | 'week'>, today: string): string {
+// `currentWeek` is the phone's, or the one after once that's been wrapped up early.
+export function taskConfirmation(
+  task: Pick<Task, 'state' | 'plannedDay' | 'week'>,
+  today: string,
+  currentWeek = mondayOfDay(today),
+): string {
   if (isPlanned(task)) return task.plannedDay === today ? 'Added to today.' : `Set for ${weekdayAndDate(task.plannedDay!, today)}.`
   const week = weekOf(task)
   if (week === null) return "Saved. It joins the week it's due."
-  if (week !== null && week > mondayOfDay(today)) return `Saved for the week of ${dayLabel(week, today)}.`
+  if (week !== null && week > currentWeek) return `Saved for the week of ${dayLabel(week, today)}.`
   return "Added to this week's bank."
 }
 

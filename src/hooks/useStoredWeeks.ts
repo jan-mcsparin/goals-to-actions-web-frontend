@@ -27,6 +27,9 @@ export type StoredWeeks = {
   setMessage: Dispatch<SetStateAction<string | undefined>>
   // Weeks the server sent back from a write (wrap-up): shown and stored.
   keep: (weeks: Week[]) => void
+  // A week the server sent back from a write (planning next week), shown and stored beside the
+  // others.
+  add: (week: Week) => void
   // Read again, after a write that isn't queued (Still matter?).
   reload: () => void
 }
@@ -83,6 +86,16 @@ export function useStoredWeeks(read: WeeksRead, loadFailed: string): StoredWeeks
     [read],
   )
 
+  const add = useCallback(
+    (week: Week) => {
+      setServer((shown) =>
+        shown?.read === read ? { read, weeks: [...shown.weeks.filter((each) => each.week !== week.week), week] } : shown,
+      )
+      store([week])
+    },
+    [read],
+  )
+
   const reload = useCallback(() => setAsked((count) => count + 1), [])
 
   const shown = server?.read === read ? server.weeks : undefined
@@ -91,6 +104,7 @@ export function useStoredWeeks(read: WeeksRead, loadFailed: string): StoredWeeks
     message: shown && message === loadFailed ? undefined : message,
     setMessage,
     keep,
+    add,
     reload,
   }
 }
@@ -101,11 +115,11 @@ function isOpen(week: Week): boolean {
   return week.status === undefined || week.status === 'open'
 }
 
-// A copy for next time; if it can't be written, the screen still has it.
+// A copy for next time; if it can't be written, the screen still has it. A week read closed
+// (wrapped up, here or on another device) loses its copy, so it's never shown as current again.
 function store(weeks: Week[]) {
-  for (const week of weeks.filter(isOpen)) {
-    planStore()
-      .weeks.put(week.week, week)
-      .catch(() => {})
+  for (const week of weeks) {
+    if (isOpen(week)) planStore().weeks.put(week.week, week).catch(() => {})
+    else if (week.status === 'closed') planStore().weeks.delete(week.week).catch(() => {})
   }
 }

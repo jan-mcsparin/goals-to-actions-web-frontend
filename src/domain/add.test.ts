@@ -61,6 +61,12 @@ describe('taskConfirmation', () => {
     expect(taskConfirmation({ state: 'open', plannedDay: null, week: THIS_MONDAY }, WEDNESDAY)).toBe("Added to this week's bank.")
   })
 
+  it("confirms a task in the current week's bank after a wrap-up as this week's (spec 118)", () => {
+    expect(taskConfirmation({ state: 'open', plannedDay: null, week: '2026-11-16' }, WEDNESDAY, '2026-11-16')).toBe(
+      "Added to this week's bank.",
+    )
+  })
+
   it('confirms a task waiting for a later week', () => {
     expect(taskConfirmation({ state: 'open', plannedDay: null, week: '2026-11-23' }, WEDNESDAY)).toBe('Saved for the week of Nov 23.')
   })

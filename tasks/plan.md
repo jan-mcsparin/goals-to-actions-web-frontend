@@ -1,44 +1,120 @@
-# Plan: a first step for a new account, and no blank pages (#116)
+# Plan: plan next week from Week, wrap up separately (#118)
 
-From the [brief](../../docs/briefs/design-review-round-1.md), part C; screens `c1`–`c4`; wording from `../docs/prototype/round-1.dc.html`. No spec: the specs README says #116's acceptance criteria are its spec. No API change: everything comes from reads the app already makes.
+Spec: [`specs/118-plan-next-week.md`](../specs/118-plan-next-week.md). Needs API #76 (built, PR #87). API #74 (expected counts that include recurring items under an aspiration) is still open; this work only labels the counts the API already sends for a week that hasn't opened, so it doesn't wait for #74.
 
 ## What's already there
 
-- **An empty Today** already hides "0 of 0 done" and the bar (`Day.tsx`, `isEmpty`; tested in `Day.test.tsx`, "shows a warm empty state"). Nothing to build; the check covers it.
-- **Add a goal for this** after an aspiration saves exists (`AspirationSaved`); only its words change to `c4`'s.
-- **Plan next week and Re-plan** aren't on Week yet (#118, #123). Nothing to hide now; those issues get a note to stay hidden while the start card shows.
+- `api/openapi.ts` is behind `../api/openapi.json`: no `planNextWeek`, `setPlanNextWeek` or `plannedOn` yet. `npm run api:types` regenerates it.
+- The mock opens next week at 6 p.m. on Sunday (`client.ts` `nextWeekOpen()`), refuses wrap-up before that, and keeps no leftover days: `getWeek` always gives Monday to Sunday.
+- `useWeek` offers wrap-up only while next week is on show; `Week.tsx` puts the button at the bottom of whatever week shows. `WrapUpSheet` already takes its lists from `atClose`.
+- `domain/week.ts` builds day rows, days left and pickable days from `daysOf(plan.week)` (Monday to Sunday), not from `plan.days`.
+- About 15 callers use `mondayOfDay` to find the week a day is in. `useDay` reads `mondayOfDay(date)`, so after a mid-week wrap-up Today would read the closed week.
+- `domain/aspiration.ts` `weekLineFor` still writes "From next week: …"; `goalDetail.ts` compares with `mondayOfDay(today)`.
+
+## Dependency graph
+
+```
+openapi.ts regenerated, client functions (T1)
+ ├── Week: Plan next week, the notes (T2)
+ │    └── Wrap up on this week, any day; the sheet (T3)
+ │         └── mock: leftover days, weekForDay (T4)
+ │              ├── phone: reach-back in useDay, replay, add, task sheet, steps (T5)
+ │              └── Week draws its days from `days` (T6)
+ ├── Settings: the planning time (T7)
+ └── targets take effect this week (T8)
+docs (T9) after all of it
+```
 
 ## Decisions
 
-1. **The start card has two steps**, as in the prototype, worked out from the Aspirations tab's read (`getAspirations`):
-   - **No aspirations:** "Start with what matters to you", "Name an aspiration: who you want to be, or what you want your life to have. Goals go under it, and your days fill from them.", **Name your first aspiration** (Add, Aspiration tab).
-   - **Aspirations but no goals at all:** "Next: a goal for <first active aspiration>", "A goal is something you can measure on the way there. Its weekly target is what fills your days.", **Add a goal** (Add, Goal tab, that aspiration).
-   - **Any goal** (in any state, under an aspiration or not): no card. Retired aspirations count as aspirations, so a returning person isn't treated as new.
-
-   It's worked out from the data, with no "new account" flag, so someone who deletes every goal sees the goal step again. That's the empty state saying where to start, not a prompt.
-2. **Where it shows:** Today, above the day (and its empty line); the Aspirations tab, in place of today's "Nothing here yet…" line; Week, as the one-line "Your weeks fill from your goals." with **Name your first aspiration ›** (or **Add a goal ›**), between the header and Days.
-3. **Week hides its counts line and bar while the card shows**, the first-run condition, rather than whenever the counts are zero.
-4. **Today and Week get the card from the Aspirations tab's read**, under the same kept key (`useLoaded('aspirations', …)`), so it shows from the phone at once and refreshes behind. That's one more small read when they open; it doesn't hold anything up. It reads again when the Add sheet saves (App's `revision`).
-5. **Loading:** each screen, while nothing is shown and nothing has failed, shows its heading (where it has one before data) and a quiet "Loading…", which fades in after about 0.4 s. A kept response from the phone appears in milliseconds, so most opens never show it. One shared component, `components/Loading.tsx`; the `aria-busy` the screens already set stays.
-6. **After an aspiration saves:** "**Be fit** is saved." and "Next, a goal: something you can measure on the way there.", then Done · **Add a goal for this** (`c4`).
+1. **Settled in the spec:** leftover days stay usable after a mid-week wrap-up (API decision 2a). Plan next week isn't queued; Wrap up moves to the bottom of this week.
+2. **"Planned <day>." when the setting opened it:** the same note for now (Jan, 2026-12-07). Recording which way it opened is a good idea but not part of this: API [#89](https://github.com/jan-mcsparin/goals-to-actions-api/issues/89), with a front-end follow-up once it's in.
+3. **Leftover days once the new week has started:** shown, as past days of this week (Jan, 2026-12-07).
+4. **Hidden for a new account:** while `useStartStep()` returns a step, Week shows neither Plan next week nor Next week › (comment on #118 from #116), as it already hides the counts (Jan, 2026-12-07).
+5. **`weekForDay(day, currentWeek)` lives in `src/api/dates.ts`,** next to `mondayOfDay`, since the mock uses it too. A check-off on a waiting step uses its own rule (`weekDoneIn`, beside it), mirroring the API's `week_done_in`.
+6. **Week's range line** for a week with leftover days starts at its first day ("Thu 3 – Sun 13 Dec"), since its day rows do (Jan, 2026-12-07).
+7. **One web-frontend PR** closing #118, small commits per task. One parent-repo docs PR (`Part of` wording not needed there: it closes nothing).
 
 ## Tasks
 
-1. **Start step rules.** `domain/startStep.ts`: `startStep(overview) → { kind: 'aspiration' } | { kind: 'goal', aspirationId, name } | undefined`, with the card's words. Tests: none, retired only, aspirations and no goals, other goals only, a goal under one. `hooks/useStartStep.ts` reads it for Today and Week.
-2. **The card on Today and the Aspirations tab.** `components/StartCard.tsx` (+ css): title, text, button that opens Add on the right tab. Today above the day, in every state of the day; Aspirations in place of the empty line. Page tests for both.
-3. **Week's pointer and counts.** The one line with its link; counts line and bar hidden while it shows. Page tests.
-4. **The saved aspiration's words** (`AspirationSaved`, given the name). Test.
-5. **Loading states.** `components/Loading.tsx` (+ css with the delayed fade); used by Day, Week, Coming up, Aspirations, Aspiration, Keep life running, Goal detail and Settings. A test per screen that the line shows before the read settles.
-   - Checkpoint: tests, lint, build (Sonnet agent).
-6. **Docs** (parent repo, own branch): screens README (the start card on Today, Aspirations, Week; loading; the saved line); checks ASP-01 and ASP-02 rewritten, and a first-run check (fresh user: Today, Week, Aspirations, then an aspiration, then a goal). Brief status. A note on #118 and #123.
-   - Review, with fixes.
-7. **The check at 390 × 844** by a Sonnet agent on a fresh user, then the PRs (web-frontend closes #116; the docs PR).
+See `todo.md` for the checklist. Each task leaves tests, lint and build passing.
 
-## Files
+### Phase 1: planning next week
 
-New: `domain/startStep.ts` (+ test), `hooks/useStartStep.ts`, `components/StartCard.tsx` (+ css), `components/Loading.tsx` (+ css). Changed: `screens/Day.tsx`, `Week.tsx`, `Aspirations.tsx`, `Aspiration.tsx`, `Upkeep.tsx`, `GoalDetail.tsx`, `ComingUp.tsx`, `Settings.tsx` and their tests, `components/AspirationForm.tsx`, `App.tsx` (the card's Add openings, `revision`).
+**T1. Contract and client** (S–M)
+Regenerate `openapi.ts`. `Week.plannedOn`, `Settings.planNextWeek`, `PlanNextWeek` in `api/types.ts`. `planNextWeek(week)` in `realPlan.ts` (`POST /weeks/{week}/open`, not queued) and `setPlanNextWeek` in `realSettings.ts`. The mock: `planNextWeek` opens next week and sets `plannedOn`; it keeps the setting; `nextWeekOpen()` follows the request or the setting's moment (Sun 6 p.m., Sat 7 a.m., Fri 6 p.m., or the week's start). Sent twice, it returns the week as it is.
+- Acceptance: both clients have both functions; the mock opens next week on request on a Tuesday and at the setting's moment; a second call changes nothing; `getSettings` returns `planNextWeek`.
+- Verify: `api/realPlan.test.ts`, `realSettings.test.ts`, `nextWeek.test.ts` (Tuesday opening, each setting's moment, the default no longer opening on Sunday evening).
+- Files: `openapi.ts`, `types.ts`, `realPlan.ts`, `realSettings.ts`, `client.ts`, tests.
+
+**T2. Week: Plan next week and its notes** (M)
+`useWeek.planNext()`: online only, stores the returned week as an open next week, shows it; offline "Planning next week needs a connection. Nothing changed."; a 409 reads the weeks again. Header link on this week: **Plan next week ›** or, once open, **Next week ›** (shows next week); hidden for a new account. Next week before planning (`d2`): "Expected, from your goals and recurring items" with the counts, the note and the **Plan next week** button. After (`d3`): the "Planned <day>. …" note from `plannedOn`. A day of next week reads the spec's words before and after (`Day.tsx`). The wording lives in `domain/week.ts`.
+- Acceptance: the link shows on any day of this week, only on Week; before/after wording as in the spec; offline nothing changes and the line says so.
+- Verify: `domain/week.test.ts` (wording), `hooks/useWeek.test.tsx` (planNext online, offline, 409), `screens/Week.test.tsx`, `screens/Day.test.tsx`.
+- Files: `useWeek.ts`, `domain/week.ts`, `Week.tsx`, `Week.css`, `Day.tsx`, tests.
+
+**T3. Wrap up on this week, any day** (S–M)
+Offered at the bottom of this week (not next week) whenever next week is open, with "Whenever you like. If you don't, it closes on its own when Sunday ends." The sheet's text is built from the week when it opens: "11 of 17 done", what carries over, what ends, can't be undone; Not yet cancels (L7).
+- Acceptance: shows on a Wednesday once next week is planned, not before; never on next week; the sheet's counts and lists match the week at the moment it opens.
+- Verify: `useWeek.test.tsx`, `Week.test.tsx`, `WrapUpSheet.test.tsx`.
+- Files: `useWeek.ts`, `domain/week.ts`, `Week.tsx`, `WrapUpSheet.tsx`, tests.
+
+**Checkpoint 1:** tests, lint, build (Sonnet agent). Planning next week and wrapping up work on mock data on a weekday.
+
+### Phase 2: the days after a mid-week wrap-up (highest risk)
+
+**T4. weekForDay, and leftover days in the mock** (M)
+`weekForDay` and `weekDoneIn` in `dates.ts`. The mock: wrapping up mid-week gives the new current week `days` from the wrap-up day (up to 11), its check-ins, deadlines and quitting days too; the closed week still reads Monday to Sunday; add, place, swap and move go through `weekForDay`; a waiting step done on a day goes through `weekDoneIn` (`client.ts:70`); the planner never places on leftover days.
+- Acceptance: after a Thursday wrap-up the mock's current week has 11 days; an add "On today" and a place on Saturday land in it; a late check-off dated last week stays in last week.
+- Verify: `dates.test.ts`, `nextWeek.test.ts`, `mockWeek.test.ts`.
+- Files: `dates.ts`, `client.ts`, `mockWeek.ts`, tests.
+
+**T5. The phone follows the rule** (M–L; split if it passes 5 source files)
+`useDay`: today and a leftover day are drawn from the current week's stored document; `pull` and moves name it. `replay.ts` (`placed`, `dayPlace`), `add.ts` (where an add lands, its line), `taskSheet.ts` (`otherWeek`), `steps.ts` (a step placed on a day; a step done uses `weekDoneIn`).
+- Acceptance: after a Thursday wrap-up, offline: an add on today shows on Today at once, a place on Saturday shows on Saturday, and both replay into the current week once sent.
+- Verify: `replay.test.ts`, `add.test.ts`, `taskSheet.test.ts`, `steps.test.ts`, `useDay.test.tsx`.
+- Files: `useDay.ts`, `replay.ts`, `add.ts`, `taskSheet.ts`, `steps.ts`, tests.
+
+**T6. Week draws its days from `days`** (S)
+`daySummaries`, `knownDaySummaries`, `daysLeft`, `pickableDays` and the range line use the week's `days`, not Monday to Sunday. Leftover days show as days of this week, past ones as past.
+- Acceptance: an 11-day week shows 11 rows and the right days left; a normal week is unchanged.
+- Verify: `week.test.ts`, `Week.test.tsx`.
+- Files: `domain/week.ts`, `Week.tsx`, tests.
+
+**Checkpoint 2:** tests, lint, build (Sonnet agent). Review with Jan before Phase 3.
+
+### Phase 3: settings and targets
+
+**T7. Settings: when next week is planned** (S–M)
+"If I haven't planned next week, plan it": When the week starts (default) · Sunday evening · Saturday morning · Friday evening, with "You can always plan it earlier yourself, from Week." "Weeks start on Monday." as plain text under intensity (L8). `useSettings.choosePlanNextWeek`, saved like intensity (shows at once, back on failure).
+- Acceptance: the choice saves and survives a reload; a failed save shows its message and the confirmed choice; the week-start line isn't a row.
+- Verify: `domain/settings.test.ts`, `useSettings.test.tsx`, `Settings.test.tsx`.
+- Files: `domain/settings.ts`, `useSettings.ts`, `Settings.tsx`, `Settings.css`, tests.
+
+**T8. A target change takes effect this week** (S)
+`weekLineFor`'s "From next week" goes; `goalDetail.ts` compares `effectiveFrom` with the current week, not `mondayOfDay(today)`; their comments go. The mock's target change takes effect this week (and next week once open); a goal made on Sunday evening gets that Sunday's session.
+- Acceptance: no goal reads "From next week"; after a Thursday wrap-up the goal page's line counts the new week.
+- Verify: `aspiration.test.ts`, `goalDetail.test.ts`, `client.test.ts`.
+- Files: `domain/aspiration.ts`, `domain/goalDetail.ts`, `client.ts`, tests.
+
+**Checkpoint 3:** tests, lint, build; review (`/code-review`), fixes.
+
+### Phase 4: docs and the check
+
+**T9. Docs** (parent repo, own branch): `docs/screens/README.md` (Week's Next week, the wrap-up, Settings; drop "from 6 p.m. on Sunday"); `docs/checks/` 07-later-weeks' notes, 12 FEEL-03, 11-needs-time's Sunday-evening section, plus a check for planning mid-week and a Thursday wrap-up; the brief's status line. In web-frontend: `specs/README.md` decision 21 and 118 marked done; spec status finalised; `CLAUDE.md` if what's stored changes.
+
+**T10. The check at 390 × 844** by a Sonnet agent against the real API: plan next week on a weekday, the notes, wrap up, add on today after, Settings. Then the PRs (web-frontend closes #118; the docs PR).
 
 ## Risks
 
-- **A flash of "Loading…"** on fast opens: the delayed fade-in covers it; the check looks for it.
-- **Today's extra read** could fail offline: a failure just means no card, and Today says nothing about it.
+| Risk | Impact | Mitigation |
+| --- | --- | --- |
+| A caller still uses `mondayOfDay` after a wrap-up and a task lands in the closed week | High: a day becomes unusable (no dead stretches) | T5 lists every caller from a grep; a Thursday-wrap-up test per caller; the check in T10 |
+| Today reads the closed week on first open after a wrap-up, before the fresh read | High | `useDay` picks the current week from stored weeks the way `storedCurrentAndNext` does; tested with only stored data |
+| The mock drifts from the API's `first_day` rules | Med | T4 mirrors the API's As built notes; T10 runs against the real API |
+| The real clock moment in the mock (Fri 6 p.m. etc.) versus the API's `OPENS_EARLY` | Low | Values from the spec; tested per setting |
+| API #74 changes what the expected counts include | Low | Only the label is ours |
+
+## Open questions
+
+None. Decisions 2, 3, 4 and 6 settled with Jan on 2026-12-07.

@@ -1,6 +1,6 @@
 // The task sheet (spec 112): what it offers for a task, and what Save and Swap send. The sheet
 // renders this; the hooks queue what it returns. No React.
-import { addDays, fromLocalDay, mondayOfDay, toLocalDay, weekAfter } from '../api/dates.ts'
+import { addDays, fromLocalDay, mondayOfDay, toLocalDay, weekAfter, weekForDay } from '../api/dates.ts'
 import type { Task, TimeOfDay, Week } from '../api/types.ts'
 import { weekdayAndDate } from './add.ts'
 import type { Change } from './replay.ts'
@@ -17,6 +17,8 @@ export type SheetContext = {
   swapSources: Task[]
   // A one-off goal's step opened on its goal's page: its place in the hand order (spec 113).
   step?: StepPlace
+  // The current week: the phone's, or the one after once that's been wrapped up early.
+  thisWeek?: string
 }
 
 export type WhenOffer = {
@@ -58,7 +60,7 @@ export type Draft = {
 // A change as the sheet makes it: the hook gives it its id.
 export type SheetChange = Change extends infer C ? (C extends Change ? Omit<C, 'id'> : never) : never
 
-export function offers(task: Task, { today, weekStatus, swapSources, step }: SheetContext): SheetOffer {
+export function offers(task: Task, { today, weekStatus, swapSources, step, thisWeek = mondayOfDay(today) }: SheetContext): SheetOffer {
   const base = step ? { heading: stepHeading(step), from: undefined } : { heading: headingOf(task), from: fromOf(task) }
   const past = weekStatus === 'closed' || (task.plannedDay !== null && task.plannedDay < today)
   if (past || task.state !== 'open') {
@@ -79,13 +81,15 @@ export function offers(task: Task, { today, weekStatus, swapSources, step }: She
   return {
     ...base,
     editable: true,
-    canTick: !notComeYet(task, today, weekStatus),
+    canTick: !notComeYet(task, today, weekStatus, thisWeek),
     ...(task.fixedDay && { note: fixedDayNote(task) }),
     when: {
       bank: !task.fixedDay && !notOpen,
       // The API sends a step Later only from an open week.
       later: step !== undefined && !notOpen,
-      min: task.week && !byHand && task.week > today ? task.week : today,
+      // A later week's own task waits for its Monday; one in the current week can go on any day
+      // from today on, a leftover day after a mid-week wrap-up included (spec 118).
+      min: task.week && !byHand && task.week > thisWeek ? task.week : today,
       max: byHand || !task.week ? undefined : toLocalDay(addDays(fromLocalDay(task.week), 6)),
     },
     swap: onDay && !task.fixedDay && !notOpen && !step ? swapSources : [],
@@ -184,7 +188,7 @@ function moveFor(
     return { change: { kind: 'toBank', taskId: task.id, week }, message: `In ${which} week's bank.` }
   }
   if (draft.day === null || draft.day === task.plannedDay) return undefined
-  const otherWeek = mondayOfDay(draft.day) !== week
+  const otherWeek = weekForDay(draft.day, thisWeek) !== week
   return {
     change: { kind: 'place', taskId: task.id, week, day: draft.day, ...(otherWeek && { task }) },
     message: `Moved to ${weekdayAndDate(draft.day, today)}.`,
@@ -235,10 +239,10 @@ function dayHasCome(task: Task, today: string): boolean {
 }
 
 // A day that hasn't come, or a week not yet open, can't be ticked (the brief, part A).
-function notComeYet(task: Task, today: string, weekStatus: Week['status']): boolean {
+function notComeYet(task: Task, today: string, weekStatus: Week['status'], thisWeek: string): boolean {
   if (weekStatus === 'notOpen') return true
   if (task.plannedDay !== null) return task.plannedDay > today
-  return task.week !== null && task.week > mondayOfDay(today)
+  return task.week !== null && task.week > thisWeek
 }
 
 function sameTime(a: TimeOfDay | null, b: TimeOfDay | null): boolean {

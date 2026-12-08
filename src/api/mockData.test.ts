@@ -176,7 +176,7 @@ describe('mock data contents', () => {
     expect(data.tasks.some((task) => task.carriedOver >= 2)).toBe(true)
   })
 
-  it('starts at normal intensity', () => {
-    expect(data.settings).toEqual({ intensity: 'normal' })
+  it('starts at normal intensity, planning next week when it starts', () => {
+    expect(data.settings).toEqual({ intensity: 'normal', planNextWeek: 'whenWeekStarts' })
   })
 })

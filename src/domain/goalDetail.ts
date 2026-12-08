@@ -137,12 +137,13 @@ export type EndedPage = PageBase & {
 
 export type GoalPage = CurrentPage | ReachedPage | EndedPage
 
-export function goalPage(detail: GoalDetail, today: string): GoalPage {
+// `thisWeek` is the current week: the phone's, or the one after once that's been wrapped up early.
+export function goalPage(detail: GoalDetail, today: string, thisWeek = mondayOfDay(today)): GoalPage {
   const { goal } = detail
   const started = startedLines(detail)
   const record = detail.quitRecord && { runLine: runLine(detail.quitRecord), days: recordDays(detail.quitRecord, today) }
   const oneOff = goal.type === 'oneOff'
-  const progress = oneOff ? { steps: stepsSection(detail, today) } : { timeline: timeline(detail) }
+  const progress = oneOff ? { steps: stepsSection(detail, today, thisWeek) } : { timeline: timeline(detail) }
   const base = { header: header(detail), ...(started && { started }), ...progress, ...(record && { record }) }
 
   if (goal.status === 'reached' || goal.status === 'ended') {
@@ -159,7 +160,7 @@ export function goalPage(detail: GoalDetail, today: string): GoalPage {
     }
   }
 
-  const target = targetSection(detail, today)
+  const target = targetSection(detail, thisWeek)
   const notYet = notYetCard(detail)
   const slipped = slippedCard(detail)
   return {
@@ -254,12 +255,12 @@ function parsedAmount(text: string): number | undefined {
   return amount !== undefined && amount > 0 ? amount : undefined
 }
 
-// The goal with its new target, from this week's Monday, as the API saves it. This week's
+// The goal with its new target, from the current week, as the API saves it (spec 118). This week's
 // progress follows a target of the same kind; across kinds it's left out until the goal is read
 // again, rather than showing miles against runs. How many sessions fit is left out until the save
 // says (withSavedTarget).
-export function withTarget(detail: GoalDetail, target: WeeklyTargetInput, today: string): GoalDetail {
-  const weeklyTarget = { ...target, amount: target.amount ?? null, effectiveFrom: mondayOfDay(today) }
+export function withTarget(detail: GoalDetail, target: WeeklyTargetInput, today: string, thisWeek = mondayOfDay(today)): GoalDetail {
+  const weeklyTarget = { ...target, amount: target.amount ?? null, effectiveFrom: thisWeek }
   const before = detail.goal.weeklyTarget
   const progress = detail.weekProgress
   const sameKind = before?.kind === weeklyTarget.kind
@@ -269,10 +270,15 @@ export function withTarget(detail: GoalDetail, target: WeeklyTargetInput, today:
 }
 
 // The page once a target save comes back: the goal as saved, and its sessions this week when the
-// target is in force this week. One waiting for next week counts next week's, so this week's stays.
-export function withSavedTarget(detail: GoalDetail, { sessionsThisWeek, ...goal }: SavedGoal, today: string): GoalDetail {
-  const thisWeek = goal.weeklyTarget !== null && goal.weeklyTarget.effectiveFrom <= mondayOfDay(today)
-  return { ...detail, goal, sessionsThisWeek: thisWeek ? sessionsThisWeek : detail.sessionsThisWeek }
+// target is in force in the current week (after a mid-week wrap-up, the one after the phone's).
+export function withSavedTarget(
+  detail: GoalDetail,
+  { sessionsThisWeek, ...goal }: SavedGoal,
+  today: string,
+  thisWeek = mondayOfDay(today),
+): GoalDetail {
+  const inForce = goal.weeklyTarget !== null && goal.weeklyTarget.effectiveFrom <= thisWeek
+  return { ...detail, goal, sessionsThisWeek: inForce ? sessionsThisWeek : detail.sessionsThisWeek }
 }
 
 // A line and an optional date from the goal's start to its deadline, or
@@ -546,8 +552,8 @@ function timeline(detail: GoalDetail): Timeline {
   }
 }
 
-function stepsSection({ goal, steps }: GoalDetail, today: string): StepsSection {
-  return { count: stepCount(steps), rows: stepRows(steps, today), canTick: goal.status === 'active' }
+function stepsSection({ goal, steps }: GoalDetail, today: string, thisWeek: string): StepsSection {
+  return { count: stepCount(steps), rows: stepRows(steps, today, thisWeek), canTick: goal.status === 'active' }
 }
 
 // "The deadline was Fri, Nov 20." The API says whether it slipped (active, deadline before
@@ -578,18 +584,18 @@ export function nextMilestone<M extends Pick<Milestone, 'status'>>(milestones: M
 }
 
 // A quitting goal's record takes the place of when it started.
-function targetSection({ goal, goal: { weeklyTarget }, quitRecord, weekProgress, sessionsThisWeek }: GoalDetail, today: string): TargetSection | undefined {
+function targetSection({ goal, goal: { weeklyTarget }, quitRecord, weekProgress, sessionsThisWeek }: GoalDetail, thisWeek: string): TargetSection | undefined {
   if (goal.type === 'quitting') return quitRecord ? undefined : { kind: 'note', line: `Since ${shortDate(goal.startDate)}` }
   if (goal.type === 'oneOff') return goal.deadline ? { kind: 'note', line: `Deadline: ${shortDate(goal.deadline)}` } : undefined
   if (!weeklyTarget) return { kind: 'weekly', line: 'No weekly target yet', action: 'Set' }
-  const week = weekProgress && weekLine(weekProgress, weeklyTarget, sessionsThisWeek, today)
+  const week = weekProgress && weekLine(weekProgress, weeklyTarget, sessionsThisWeek, thisWeek)
   return { kind: 'weekly', line: targetLine(weeklyTarget), ...(week && { week }), action: 'Edit' }
 }
 
-// "This week: 14 of 25 miles". A target waiting for next week isn't this week's, so its unit
-// would be wrong: the line goes without one.
-function weekLine(progress: WeekProgress, latest: WeeklyTarget, sessionsThisWeek: number | null, today: string): string {
-  const inForce = latest.effectiveFrom <= mondayOfDay(today)
+// "This week: 14 of 25 miles". A target is in force from the current week on (spec 118); one that
+// isn't yet would have another week's unit, so the line would go without one.
+function weekLine(progress: WeekProgress, latest: WeeklyTarget, sessionsThisWeek: number | null, thisWeek: string): string {
+  const inForce = latest.effectiveFrom <= thisWeek
   const line = `This week: ${progressLine(progress, inForce ? latest : undefined)}`
   const fit = inForce && sessionsThisWeek !== null && sessionsThisWeek < latest.sessions
   return fit ? `${line} · ${fitsLeft(sessionsThisWeek, latest.kind)}` : line

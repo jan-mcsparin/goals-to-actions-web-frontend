@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { addDays, fromLocalDay, mondayOf, mondayOfDay, toLocalDay } from './dates.ts'
+import { addDays, fromLocalDay, mondayOf, mondayOfDay, toLocalDay, weekDoneIn, weekForDay } from './dates.ts'
 
 describe('toLocalDay', () => {
   it('uses the local date, not UTC, late in the evening', () => {
@@ -45,5 +45,32 @@ describe('fromLocalDay', () => {
 
     expect([date.getFullYear(), date.getMonth(), date.getDate(), date.getHours()]).toEqual([2026, 10, 30, 0])
     expect(toLocalDay(fromLocalDay('2026-12-01'))).toBe('2026-12-01')
+  })
+})
+
+// After a wrap-up on Thursday 12 Nov, the week of 16 Nov is current and starts that Thursday.
+const CURRENT = '2026-11-16'
+
+describe('weekForDay (spec 118)', () => {
+  it("is the day's own week, from the current week on", () => {
+    expect(weekForDay('2026-11-18', CURRENT)).toBe(CURRENT)
+    expect(weekForDay('2026-11-25', CURRENT)).toBe('2026-11-23')
+  })
+
+  it('is the current week for a leftover day before its Monday', () => {
+    expect(weekForDay('2026-11-12', CURRENT)).toBe(CURRENT)
+    expect(weekForDay('2026-11-15', CURRENT)).toBe(CURRENT)
+  })
+})
+
+describe('weekDoneIn (spec 118)', () => {
+  it('is the current week for one of its leftover days', () => {
+    expect(weekDoneIn('2026-11-12', CURRENT, '2026-11-12')).toBe(CURRENT)
+    expect(weekDoneIn('2026-11-17', CURRENT, '2026-11-12')).toBe(CURRENT)
+  })
+
+  it("is the day's own week for a day before the leftover days, as a late check-off can be", () => {
+    expect(weekDoneIn('2026-11-11', CURRENT, '2026-11-12')).toBe('2026-11-09')
+    expect(weekDoneIn('2026-11-04', CURRENT, CURRENT)).toBe('2026-11-02')
   })
 })

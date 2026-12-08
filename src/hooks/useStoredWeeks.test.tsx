@@ -64,6 +64,28 @@ describe('useStoredWeeks', () => {
     expect((await planStore().weeks.get(WEEK))?.tasks[0].title).toBe('As it is')
   })
 
+  // Wrapped up, here or on another device: its copy would otherwise still say it's current.
+  it('forgets the copy of a week read closed', async () => {
+    await planStore().weeks.put(WEEK, aWeek([laundry]))
+    const read = reading(async () => [aWeekRead({ week: WEEK, status: 'closed', isCurrent: false, tasks: [laundry] })])
+
+    const { result } = renderHook(() => useStoredWeeks(read, LOAD_FAILED))
+
+    await waitFor(() => expect(result.current.weeks?.[0].status).toBe('closed'))
+    await waitFor(async () => expect(await planStore().weeks.get(WEEK)).toBeUndefined())
+  })
+
+  it('adds a week a write sent back beside those shown, and stores it', async () => {
+    const read = reading(async () => [aWeek([laundry])])
+    const { result } = renderHook(() => useStoredWeeks(read, LOAD_FAILED))
+    await waitFor(() => expect(result.current.weeks).toHaveLength(1))
+
+    act(() => result.current.add(aWeekRead({ week: '2026-11-16', isCurrent: false })))
+
+    expect(result.current.weeks?.map((week) => week.week)).toEqual([WEEK, '2026-11-16'])
+    expect(await planStore().weeks.get('2026-11-16')).toBeDefined()
+  })
+
   it("shows a week that isn't open but never stores it: other weeks are read online (ADR-010)", async () => {
     for (const status of ['closed', 'notOpen'] as const) {
       const read = reading(async () => [aWeekRead({ week: WEEK, status, tasks: [laundry] })])

@@ -34,8 +34,12 @@ export function fixedDayIn(schedule: Schedule, week: string): string | null {
   return null
 }
 
-export function weekDays(week: string): string[] {
-  return Array.from({ length: 7 }, (_, offset) => toLocalDay(addDays(fromLocalDay(week), offset)))
+// Monday to Sunday, or from an earlier first day: a leftover day after a mid-week wrap-up.
+export function weekDays(week: string, firstDay = week): string[] {
+  const days: string[] = []
+  const sunday = toLocalDay(addDays(fromLocalDay(week), 6))
+  for (let day = fromLocalDay(firstDay); toLocalDay(day) <= sunday; day = addDays(day, 1)) days.push(toLocalDay(day))
+  return days
 }
 
 // What opening the week would bring: each active building goal's sessions, each item that's
@@ -74,8 +78,8 @@ export function occurrencesIn(store: MockData, week: string): Occurrence[] {
 }
 
 // Dated milestones not hit yet, under active goals.
-export function checkInsIn(store: MockData, week: string): CheckInDate[] {
-  const days = weekDays(week)
+export function checkInsIn(store: MockData, week: string, firstDay = week): CheckInDate[] {
+  const days = weekDays(week, firstDay)
   return store.goals.flatMap((goal) => {
     if (goal.status !== 'active') return []
     const milestones = store.milestones.filter((milestone) => milestone.goalId === goal.id)
@@ -87,8 +91,8 @@ export function checkInsIn(store: MockData, week: string): CheckInDate[] {
   })
 }
 
-export function deadlinesIn(store: MockData, week: string): GoalDeadline[] {
-  const days = weekDays(week)
+export function deadlinesIn(store: MockData, week: string, firstDay = week): GoalDeadline[] {
+  const days = weekDays(week, firstDay)
   return store.goals.flatMap((goal) =>
     goal.status === 'active' && goal.deadline && days.includes(goal.deadline)
       ? [{ goalId: goal.id, goalLabel: goal.label, day: goal.deadline }]

@@ -1,4 +1,5 @@
-// Settings: the one dial, intensity, and the few other preferences, shown.
+// Settings: the one dial, intensity; when next week is planned if the person hasn't (spec 118);
+// and the few other preferences, shown.
 // Opened only when the person chooses; nothing here suggests a change. Sign
 // out sits at the bottom, under Account, and asks once.
 import { useState } from 'react'
@@ -6,7 +7,7 @@ import { Loading } from '../components/Loading.tsx'
 import { BackLink } from '../components/BackLink.tsx'
 import { ScreenMessage } from '../components/ScreenMessage.tsx'
 import { SignOutSheet } from '../components/SignOutSheet.tsx'
-import { INTENSITIES } from '../domain/settings.ts'
+import { fullAtLine, INTENSITIES, isPlanNextWeek, PLAN_NEXT_WEEK_CHOICES } from '../domain/settings.ts'
 import { useFleetingMessage } from '../hooks/useFleetingMessage.ts'
 import { useSettings } from '../hooks/useSettings.ts'
 import './Settings.css'
@@ -22,7 +23,8 @@ type SettingsProps = {
 
 export function Settings({ onBack, onSignOut, signingOut, unsent, onCancelSignOut }: SettingsProps) {
   const [askingToSignOut, setAskingToSignOut] = useState(false)
-  const { loaded, intensity, chooseIntensity, exportData, message, clearMessage } = useSettings()
+  const { loaded, intensity, planNextWeek, chooseIntensity, choosePlanNextWeek, exportData, message, clearMessage } =
+    useSettings()
   // With nothing loaded, the message stays.
   const shownMessage = useFleetingMessage(message, { sticky: !loaded, onGone: clearMessage })
 
@@ -59,16 +61,36 @@ export function Settings({ onBack, onSignOut, signingOut, unsent, onCancelSignOu
             ))}
           </div>
           <p id="intensity-note" className="settings-note">
-            Sets how full days are and how much is free.
+            Sets how full days are and how much is free.{intensity && ` ${fullAtLine(intensity)}`}
+          </p>
+        </section>
+      )}
+
+      {/* Fixed, so plain text, not a row that looks changeable (L8). */}
+      <p className="settings-note settings-weeks">Weeks start on Monday.</p>
+
+      {planNextWeek && (
+        <section className="settings-plan-next-week">
+          <label htmlFor="plan-next-week">If I haven't planned next week, plan it</label>
+          <select
+            id="plan-next-week"
+            value={planNextWeek}
+            aria-describedby="plan-next-week-note"
+            onChange={(event) => isPlanNextWeek(event.target.value) && choosePlanNextWeek(event.target.value)}
+          >
+            {PLAN_NEXT_WEEK_CHOICES.map((choice) => (
+              <option key={choice.value} value={choice.value}>
+                {choice.label}
+              </option>
+            ))}
+          </select>
+          <p id="plan-next-week-note" className="settings-note">
+            You can always plan it earlier yourself, from Week.
           </p>
         </section>
       )}
 
       <dl className="settings-rows">
-        <div className="settings-row">
-          <dt>Week starts</dt>
-          <dd>Monday</dd>
-        </div>
         <div className="settings-row">
           <dt>Notifications</dt>
           <dd>Off</dd>

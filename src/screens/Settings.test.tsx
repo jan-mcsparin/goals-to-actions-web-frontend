@@ -1,13 +1,18 @@
 import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { getSettings, setIntensity } from '../api/client.ts'
+import { getSettings, setIntensity, setPlanNextWeek } from '../api/client.ts'
 import { resetStore } from '../api/mockStore.ts'
 import { Settings } from './Settings.tsx'
 
 vi.mock('../api/client.ts', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../api/client.ts')>()
-  return { ...actual, getSettings: vi.fn(actual.getSettings), setIntensity: vi.fn(actual.setIntensity) }
+  return {
+    ...actual,
+    getSettings: vi.fn(actual.getSettings),
+    setIntensity: vi.fn(actual.setIntensity),
+    setPlanNextWeek: vi.fn(actual.setPlanNextWeek),
+  }
 })
 
 beforeEach(() => {
@@ -18,6 +23,7 @@ afterEach(() => {
   vi.useRealTimers()
   vi.mocked(getSettings).mockClear()
   vi.mocked(setIntensity).mockClear()
+  vi.mocked(setPlanNextWeek).mockClear()
 })
 
 // For the tests that wait out a message: timeouts are faked, and still run on
@@ -50,21 +56,65 @@ describe('Settings', () => {
     expect(onBack).toHaveBeenCalledOnce()
   })
 
-  it('shows Week starts Monday and Notifications Off, neither a control', () => {
+  it('says weeks start on Monday as plain text, and shows Notifications Off, not a control', async () => {
     render(<Settings onBack={() => {}} onSignOut={() => {}} />)
 
-    expect(rowValue('Week starts')?.textContent).toBe('Monday')
+    const weeks = await screen.findByText('Weeks start on Monday.')
+    expect(weeks.tagName).toBe('P')
     expect(rowValue('Notifications')?.textContent).toBe('Off')
-    for (const label of ['Week starts', 'Notifications']) {
-      const row = screen.getByText(label).parentElement!
-      expect(within(row).queryByRole('button')).toBeNull()
-      expect(within(row).queryByRole('radio')).toBeNull()
-      expect(within(row).queryByRole('checkbox')).toBeNull()
-    }
+    const row = screen.getByText('Notifications').parentElement!
+    expect(within(row).queryByRole('button')).toBeNull()
+    expect(within(row).queryByRole('radio')).toBeNull()
+  })
+})
+
+describe('Settings, planning next week (spec 118)', () => {
+  it('offers when next week is planned if you have not, when the week starts at first', async () => {
+    render(<Settings onBack={() => {}} onSignOut={() => {}} />)
+
+    const choice = (await screen.findByRole('combobox', { name: "If I haven't planned next week, plan it" })) as HTMLSelectElement
+    expect(choice.value).toBe('whenWeekStarts')
+    expect(within(choice).getAllByRole('option').map((option) => option.textContent)).toEqual([
+      'When the week starts (Monday)',
+      'Sunday evening, 6 p.m.',
+      'Saturday morning, 7 a.m.',
+      'Friday evening, 6 p.m.',
+    ])
+    expect(screen.getByText('You can always plan it earlier yourself, from Week.')).toBeDefined()
+  })
+
+  it('saves a choice at once', async () => {
+    const user = userEvent.setup()
+    render(<Settings onBack={() => {}} onSignOut={() => {}} />)
+
+    await user.selectOptions(await screen.findByRole('combobox'), 'fridayEvening')
+
+    expect(setPlanNextWeek).toHaveBeenCalledWith('fridayEvening')
+    expect((screen.getByRole('combobox') as HTMLSelectElement).value).toBe('fridayEvening')
+  })
+
+  it('goes back to the earlier choice, with a message, when the save fails', async () => {
+    vi.mocked(setPlanNextWeek).mockRejectedValueOnce(new Error('offline'))
+    const user = userEvent.setup()
+    render(<Settings onBack={() => {}} onSignOut={() => {}} />)
+
+    await user.selectOptions(await screen.findByRole('combobox'), 'sundayEvening')
+
+    expect((await screen.findByRole('status')).textContent).toBe("Couldn't save that. Try again.")
+    expect((screen.getByRole('combobox') as HTMLSelectElement).value).toBe('whenWeekStarts')
   })
 })
 
 describe('Settings, intensity', () => {
+  it('says when a day is full at the intensity chosen (L8)', async () => {
+    const user = userEvent.setup()
+    render(<Settings onBack={() => {}} onSignOut={() => {}} />)
+
+    expect(await screen.findByText(/A day reaches full at 4 things\.$/)).toBeDefined()
+    await user.click(screen.getByRole('radio', { name: 'Going hard' }))
+    expect(screen.getByText(/A day reaches full at 6 things\.$/)).toBeDefined()
+  })
+
   it('offers the three intensities in a row, with Normal selected at first', async () => {
     render(<Settings onBack={() => {}} onSignOut={() => {}} />)
 
@@ -75,7 +125,7 @@ describe('Settings, intensity', () => {
       'Going hard',
     ])
     expect(checkedIntensity()).toBe('Normal')
-    expect(screen.getByText('Sets how full days are and how much is free.')).toBeDefined()
+    expect(screen.getByText(/^Sets how full days are and how much is free\./)).toBeDefined()
     expect(screen.queryByRole('button', { name: /save/i })).toBeNull()
   })
 
@@ -140,7 +190,7 @@ describe('Settings, when it can’t load', () => {
     const message = await screen.findByRole('status')
     expect(message.textContent).toBe("Couldn't load settings. Try again in a moment.")
     expect(screen.getByRole('heading', { level: 1, name: 'Settings' })).toBeDefined()
-    expect(rowValue('Week starts')?.textContent).toBe('Monday')
+    expect(screen.getByText('Weeks start on Monday.')).toBeDefined()
     expect(screen.queryByRole('radiogroup')).toBeNull()
     expect(screen.queryByRole('button', { name: 'Export my data' })).toBeNull()
 

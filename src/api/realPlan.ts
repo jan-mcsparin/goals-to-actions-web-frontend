@@ -85,6 +85,13 @@ export async function answerStillMatters(taskId: string, answer: StillMattersAns
   return request('POST', `/tasks/${taskId}/still-matters`, answer)
 }
 
+// Opens next week now, on any day: its recurring work is placed and this week is untouched.
+// Needs a connection (not queued): the answer is the week to show. Sent again, it returns the
+// week as it is.
+export async function planNextWeek(week: string): Promise<Week> {
+  return request('POST', `/weeks/${week}/open`)
+}
+
 // Returns the new current week.
 export async function wrapUpWeek(week: string): Promise<Week> {
   return request('POST', `/weeks/${week}/wrap-up`)
