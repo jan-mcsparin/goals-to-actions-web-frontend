@@ -119,7 +119,7 @@ function isOpen(week: Week): boolean {
 // (wrapped up, here or on another device) loses its copy, so it's never shown as current again.
 function store(weeks: Week[]) {
   for (const week of weeks) {
-    const kept = isOpen(week) ? planStore().weeks.put(week.week, week) : week.status === 'closed' ? planStore().weeks.delete(week.week) : undefined
-    kept?.catch(() => {})
+    if (isOpen(week)) planStore().weeks.put(week.week, week).catch(() => {})
+    else if (week.status === 'closed') planStore().weeks.delete(week.week).catch(() => {})
   }
 }

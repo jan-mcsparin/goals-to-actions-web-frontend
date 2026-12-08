@@ -7,7 +7,7 @@ import type { Aspiration, AspirationDetail, Goal, ListedGoal, RecurringItem, Wee
 import { goalProgress, weekCount } from './aspirations.ts'
 import { progressLine } from './targets.ts'
 import { dayLabel } from './goalDetail.ts'
-import { daysLeft, daysLeftIn, daysLeftLabel } from './week.ts'
+import { daysLeftIn, daysLeftLabel } from './week.ts'
 import { repeatText } from './recurring.ts'
 
 export type GoalCard = {
@@ -61,8 +61,13 @@ export type RetiredPage = {
 
 export type AspirationPage = ActivePage | RetiredPage
 
-// `current` is the current week as stored: after a mid-week wrap-up its days start early.
-export function aspirationPage(detail: AspirationDetail, today: string, current?: Pick<Week, 'week' | 'days'>): AspirationPage {
+// `current` is the current week as stored, after a mid-week wrap-up with its leftover days;
+// Monday to Sunday of the phone's week until one is stored.
+export function aspirationPage(
+  detail: AspirationDetail,
+  today: string,
+  current: Pick<Week, 'week' | 'days'> = { week: mondayOfDay(today), days: [] },
+): AspirationPage {
   const { aspiration } = detail
   const heading = {
     aspirationId: aspiration.id,
@@ -97,7 +102,7 @@ export function aspirationPage(detail: AspirationDetail, today: string, current?
       week: {
         done: week.done,
         total: week.total,
-        label: `${week.done} of ${week.total} · ${daysLeftLabel(current ? daysLeftIn(current, today) : daysLeft(mondayOfDay(today), today))}`,
+        label: `${week.done} of ${week.total} · ${daysLeftLabel(daysLeftIn(current, today))}`,
       },
     }),
     activeGoalsLine: `${active.length} active`,

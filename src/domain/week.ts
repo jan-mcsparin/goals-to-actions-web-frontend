@@ -58,10 +58,6 @@ function aheadLine(daysLeft: number, toPlan: number): string {
 }
 
 // Today through Sunday.
-export function daysLeft(weekOf: string, today: string): number {
-  return daysOf(weekOf).filter((day) => day >= today).length
-}
-
 // Today through Sunday of a week as read: its leftover days count after a mid-week wrap-up.
 export function daysLeftIn(plan: Pick<Week, 'week' | 'days'>, today: string): number {
   return datesOf(plan).filter((day) => day >= today).length
@@ -267,14 +263,15 @@ export function pickableDays(weekOf: string, today: string, firstDay = weekOf): 
     }))
 }
 
-// Monday to Sunday, or from the first of its leftover days after a mid-week wrap-up (spec 118).
-function datesOf(plan: Pick<Week, 'week' | 'days'>): string[] {
+// Monday, or the first of its leftover days after a mid-week wrap-up (spec 118).
+export function firstDayOf(plan: Pick<Week, 'week' | 'days'>): string {
   const first = plan.days[0]?.day
-  return daysFrom(first !== undefined && first < plan.week ? first : plan.week, plan.week)
+  return first !== undefined && first < plan.week ? first : plan.week
 }
 
-function daysOf(weekOf: string): string[] {
-  return daysFrom(weekOf, weekOf)
+// Monday to Sunday, or from the first of its leftover days.
+function datesOf(plan: Pick<Week, 'week' | 'days'>): string[] {
+  return daysFrom(firstDayOf(plan), plan.week)
 }
 
 // From the first day through the week's Sunday.
@@ -310,6 +307,7 @@ function summaryTitle(task: Task): string {
 // as it is, queued ticks included, so a task done since the read neither carries over nor lapses.
 export function wrapUpLines(plan: Week): string[] {
   const kept = plan.tasks.filter((task) => task.state !== 'dropped')
+  if (kept.length === 0) return ['Nothing to carry over.']
   const open = kept.filter((task) => task.state === 'open')
   const carries = open.filter((task) => task.atClose === 'carriesOver').length
   const lapses = open.filter((task) => task.atClose === 'ends').length
@@ -322,7 +320,6 @@ export function wrapUpLines(plan: Week): string[] {
         ? '1 session or recurring task just lapses; next week has its own.'
         : `${lapses} sessions and recurring tasks just lapse; next week has its own.`),
   ].filter((part) => part !== false)
-  if (kept.length === 0) return ['Nothing to carry over.']
   return [
     `${done} of ${kept.length} done this week.`,
     what.length > 0 ? what.join(' ') : 'Everything is done. Nothing to carry over.',
