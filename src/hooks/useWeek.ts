@@ -2,10 +2,11 @@
 // and an open next week are drawn from the weeks the phone stored, then the fresh read, with the
 // queue's changes replayed on top (ADR-010). Every other week is read when shown, online only.
 // The arrows go back to the first week with rows and forward 12 weeks. A bank task opens the
-// task sheet; its Save is queued and shows at once; wrapping up needs a connection, and its answer is kept. Rules come from
-// domain/week.ts.
+// task sheet; its Save is queued and shows at once; planning next week and wrapping up need a
+// connection, and their answers are kept. Rules come from domain/week.ts.
 import { useMemo } from 'react'
-import { deleteTask, dropTask, getWeek, wrapUpWeek } from '../api/client.ts'
+import { deleteTask, dropTask, getWeek, planNextWeek, wrapUpWeek } from '../api/client.ts'
+import { RefusedError, SignedOutError } from '../api/errors.ts'
 import { addDays, fromLocalDay, mondayOfDay, toLocalDay, weekAfter } from '../api/dates.ts'
 import { newDeviceId } from '../api/ids.ts'
 import { enqueue } from '../api/queue.ts'
@@ -15,12 +16,16 @@ import type { Change } from '../domain/replay.ts'
 import { changesFor, offers, type Draft, type SheetOffer } from '../domain/taskSheet.ts'
 import {
   daySummaries,
+  EXPECTED_COUNTS,
   knownDaySummaries,
+  nextWeekLinkLabel,
   weekLimits,
   weekProgress,
   weekRange,
+  weekNote,
   weekTitle,
   type DaySummary,
+  type WeekNote,
   wrapUpLists,
   type ProgressRow,
 } from '../domain/week.ts'
@@ -32,6 +37,8 @@ import { isInBank } from '../domain/tasks'
 const LOAD_FAILED = "Couldn't load this week. Try again in a moment."
 const OTHER_FAILED = "Other weeks need a connection. They'll show once you're back online."
 const WRAP_UP_FAILED = "Couldn't wrap up the week. Nothing changed."
+const PLAN_OFFLINE = 'Planning next week needs a connection. Nothing changed.'
+const PLAN_FAILED = "Couldn't plan next week. Nothing changed."
 
 export type WeekView = {
   // A week that hasn't opened shows only what's known; a closed one can't be placed on.
@@ -41,6 +48,10 @@ export type WeekView = {
   progress: ProgressRow[]
   days: DaySummary[]
   bank: Task[]
+  // Over the counts of a week that hasn't opened: they're what to expect.
+  countsLabel?: string
+  // Next week or a later one: what it holds so far, and whether it can be planned from here.
+  note?: WeekNote
 }
 
 export type UseWeek = {
@@ -58,6 +69,10 @@ export type UseWeek = {
   step: (weeks: -1 | 1) => void
   // Shown when the week on show isn't this one.
   toThisWeek?: () => void
+  // On this week: the way to next week, "Plan next week" until it's planned (spec 118).
+  nextWeekLink?: { label: string; show: () => void }
+  // Opens next week now, from its note. Needs a connection; the week the server returns shows.
+  planNext: () => void
   // What the task sheet offers for a bank task (spec 112).
   offerFor: (task: Task) => SheetOffer | undefined
   // The sheet's Save: queued, and shown at once; the line says where it went.
@@ -133,18 +148,39 @@ export function useWeek(today: string, shown: string | undefined, onShowWeek: (w
       .catch(() => stored.setMessage(WRAP_UP_FAILED))
   }
 
+  // Not queued: placing a week is the server's work (ADR-008), and its answer is what shows.
+  // Refused means another device has already moved the weeks on, so they're read again.
+  function planNext() {
+    source.setMessage(undefined)
+    planNextWeek(weekAfter(thisWeek))
+      .then((planned) => {
+        stored.add(planned)
+        stored.reload()
+      })
+      .catch((error: unknown) => {
+        if (error instanceof SignedOutError) return
+        if (error instanceof RefusedError) return stored.reload()
+        source.setMessage(navigator.onLine === false ? PLAN_OFFLINE : PLAN_FAILED)
+      })
+  }
+
   const isOpenNext = next !== undefined && monday === next.week
   const lists = current ? wrapUpLists(current) : { carriesOver: [], ends: [] }
   return {
     title: weekTitle(monday, thisWeek),
     range: weekRange(monday),
-    week: plan && viewOf(plan, today),
+    week: plan && viewOf(plan, today, thisWeek),
     message: source.message,
     clearMessage: () => source.setMessage(undefined),
     canGoBack: limits !== undefined && monday > limits.first,
     canGoForward: limits !== undefined && monday < limits.last,
     step: (weeks) => onShowWeek(toLocalDay(addDays(fromLocalDay(monday), weeks * 7))),
     toThisWeek: monday === thisWeek ? undefined : () => onShowWeek(undefined),
+    nextWeekLink:
+      current && monday === thisWeek
+        ? { label: nextWeekLinkLabel(next !== undefined), show: () => onShowWeek(weekAfter(thisWeek)) }
+        : undefined,
+    planNext,
     offerFor,
     save,
     deleting,
@@ -159,15 +195,25 @@ export function useWeek(today: string, shown: string | undefined, onShowWeek: (w
   }
 }
 
-function viewOf(plan: Week, today: string): WeekView {
+function viewOf(plan: Week, today: string, thisWeek: string): WeekView {
   // A week stored before weeks had a status is the current one or next, both open.
   const status = plan.status ?? 'open'
+  const note = weekNote({ ...plan, status }, thisWeek)
   if (status === 'notOpen') {
-    return { status, counts: plan.counts, progress: [], days: knownDaySummaries(plan, today), bank: [] }
+    return {
+      status,
+      counts: plan.counts,
+      countsLabel: EXPECTED_COUNTS,
+      note,
+      progress: [],
+      days: knownDaySummaries(plan, today),
+      bank: [],
+    }
   }
   return {
     status,
     counts: plan.counts,
+    note,
     progress: weekProgress(plan, today),
     days: daySummaries(plan, today),
     bank: plan.tasks.filter(isInBank),

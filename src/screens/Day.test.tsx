@@ -13,6 +13,7 @@ import {
   getAspirations,
   getWeek,
   placeTask,
+  planNextWeek,
   rateUrge,
   setWeeklyTarget,
   swapTasks,
@@ -1072,6 +1073,32 @@ describe('Day, the task sheet: moving or dropping', () => {
   })
 })
 
+describe('Day in next week, planned or not (spec 118)', () => {
+  const TUESDAY_AFTER = '2026-11-17'
+
+  it('says recurring work is placed when you plan next week, before you do', async () => {
+    render(<Day date={TUESDAY_AFTER} today={WEDNESDAY_DAY} onBack={() => {}} />)
+
+    expect(
+      await screen.findByText("Only what's set so far. Recurring work is placed when you plan next week, or when it starts."),
+    ).toBeDefined()
+  })
+
+  it("says it's planned, once it is", async () => {
+    await planNextWeek('2026-11-16')
+    render(<Day date={TUESDAY_AFTER} today={WEDNESDAY_DAY} onBack={() => {}} />)
+
+    expect(await screen.findByText('Next week is planned. Move anything you like.')).toBeDefined()
+  })
+
+  it('has no note on a day of this week', async () => {
+    render(<Day date={WEDNESDAY_DAY} today={WEDNESDAY_DAY} onBack={() => {}} />)
+    await screen.findAllByRole('checkbox')
+
+    expect(screen.queryByText(/^Next week is planned|^Only what's set/)).toBeNull()
+  })
+})
+
 describe("Day of a week that hasn't opened", () => {
   const TUESDAY = '2026-12-08'
 
@@ -1085,7 +1112,9 @@ describe("Day of a week that hasn't opened", () => {
     const user = userEvent.setup()
     render(<Day date={TUESDAY} today={WEDNESDAY_DAY} onBack={() => {}} />)
 
-    expect(await screen.findByText("Only what's set to a day shows here. Recurring work is placed when this week opens.")).toBeDefined()
+    expect(
+      await screen.findByText("Only what's set so far. Recurring work is placed when that week is planned, or when it starts."),
+    ).toBeDefined()
     const car = screen.getByRole('checkbox', { name: 'Move the car for street sweeping' }) as HTMLButtonElement
     expect(car.disabled).toBe(true)
     const also = screen.getByRole('region', { name: 'Also that day' })

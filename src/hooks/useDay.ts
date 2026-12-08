@@ -31,7 +31,7 @@ import { notOpenDayOf, type NotOpenDay } from '../domain/notOpenDay.ts'
 import { quitRows, type QuitRow } from '../domain/quitting.ts'
 import type { Change } from '../domain/replay.ts'
 import { checkOffAt, isDone, weekOf } from '../domain/tasks'
-import { pickableDays, weekTitle, type PickableDay } from '../domain/week.ts'
+import { dayNote, pickableDays, weekTitle, type PickableDay } from '../domain/week.ts'
 import { planStore } from '../storage/planStore.ts'
 import { readNotNow, saveNotNow } from '../storage/stillMattersNotNow.ts'
 import { readTodayView, saveTodayView, type TodayViewMode } from '../storage/viewPreference.ts'
@@ -59,6 +59,8 @@ export type DayView = {
   quitRows: QuitRow[]
   // A day of a week that hasn't opened shows only what's set and known (spec 082).
   notOpen?: NotOpenDay
+  // A day of next week or a later one: whether its recurring work is placed yet (spec 118).
+  note?: string
 }
 
 // Today's "Still matter?" card for one task, and what each answer does.
@@ -275,7 +277,7 @@ export function useDay(date: string, today: string, { signedOut = false }: { sig
   return {
     heading: dayHeading(date, today),
     weekTitle: weekTitle(monday, currentWeek(monday, week, today)),
-    day: plan && week && viewOf(plan, week, view, today),
+    day: plan && week && viewOf(plan, week, view, today, currentWeek(monday, week, today)),
     asking: date === today ? asked.map(askAbout) : [],
     // Signed out, the banner or sheet says how many wait.
     waiting: date === today && queue.stalled && !signedOut ? waitingLine(queue.waiting) : undefined,
@@ -307,7 +309,7 @@ function currentWeek(monday: string, week: Week | undefined, today: string): str
   return week?.status === 'closed' && monday === phonesWeek ? weekAfter(phonesWeek) : phonesWeek
 }
 
-function viewOf(plan: Day, week: Week, view: TodayViewMode, today: string): DayView {
+function viewOf(plan: Day, week: Week, view: TodayViewMode, today: string, thisWeek: string): DayView {
   const sections = view === 'byGoal' ? groupByGoal(plan) : groupForList(plan)
   return {
     isToday: plan.date === today,
@@ -318,5 +320,6 @@ function viewOf(plan: Day, week: Week, view: TodayViewMode, today: string): DayV
     sections,
     quitRows: quitRows(week, plan.date, today),
     ...(week.status === 'notOpen' && { notOpen: notOpenDayOf(week, plan.date) }),
+    note: dayNote({ ...week, status: week.status ?? 'open' }, thisWeek),
   }
 }

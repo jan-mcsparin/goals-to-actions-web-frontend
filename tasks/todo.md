@@ -1,7 +1,7 @@
 # 118: Plan next week from Week, wrap up separately
 
 - [x] 1. Contract and client: `planNextWeek`, `setPlanNextWeek`, `plannedOn`; mock opens on request or by the setting
-- [ ] 2. Week: Plan next week ›, Next week ›, expected label, notes before and after, offline and 409
+- [x] 2. Week: Plan next week ›, Next week ›, expected label, notes before and after, offline and 409
 - [ ] 3. Wrap up on this week any day once next week is open; sheet from the week as it is (L7)
 - [ ] Checkpoint 1: tests, lint, build by a Sonnet agent
 - [ ] 4. `weekForDay` and `weekDoneIn`; the mock's leftover days after a mid-week wrap-up

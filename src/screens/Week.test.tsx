@@ -2,7 +2,18 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { useState } from 'react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { addTask, checkOffTask, deleteTask, getAspirations, getWeek, placeTask, setWeeklyTarget, wrapUpWeek } from '../api/client.ts'
+import {
+  addTask,
+  checkOffTask,
+  deleteTask,
+  getAspirations,
+  getWeek,
+  placeTask,
+  planNextWeek,
+  setWeeklyTarget,
+  wrapUpWeek,
+} from '../api/client.ts'
+import { RefusedError } from '../api/errors.ts'
 import { resetStore } from '../api/mockStore.ts'
 import { Week } from './Week.tsx'
 import { isInBank } from '../domain/tasks.ts'
@@ -17,6 +28,7 @@ vi.mock('../api/client.ts', async (importOriginal) => {
     getWeek: vi.fn(actual.getWeek),
     getAspirations: vi.fn(actual.getAspirations),
     placeTask: vi.fn(actual.placeTask),
+    planNextWeek: vi.fn(actual.planNextWeek),
     wrapUpWeek: vi.fn(actual.wrapUpWeek),
   }
 })
@@ -409,7 +421,12 @@ describe("Week, a week that hasn't opened", () => {
     await addTask({ title: 'Dentist cleaning', day: '2026-12-12', timeOfDay: { kind: 'at', time: '15:00' } })
     render(<Stepping today={WEDNESDAY_DAY} from="2026-12-07" />)
 
-    expect(await screen.findByText(/^Only what's set to a day shows here\. Recurring work is placed when this week opens/)).toBeDefined()
+    expect(
+      await screen.findByText(
+        "Only what's set to a day shows here so far. Recurring work is placed when that week is planned, or when it starts.",
+      ),
+    ).toBeDefined()
+    expect(screen.queryByRole('button', { name: 'Plan next week' })).toBeNull()
     const summaries = dayButtons().map((day) => day.querySelector('.week-day-summary')?.textContent)
     expect(summaries[1]).toBe('Take out the trash')
     expect(summaries[5]).toBe('Dentist cleaning at 3 p.m.')
@@ -449,6 +466,83 @@ describe('Week, a past week', () => {
 
     await waitFor(() => expect(dayButtons()[3].textContent).toContain('Lift: pull day'))
     expect(screen.getByRole('region', { name: 'Progress' })).toBeDefined()
+  })
+})
+
+describe('Week, planning next week (spec 118)', () => {
+  async function toNextWeek(user = userEvent.setup()) {
+    render(<Stepping today={WEDNESDAY_DAY} />)
+    await user.click(await screen.findByRole('button', { name: 'Plan next week ›' }))
+    expect(await screen.findByRole('heading', { level: 1, name: 'Next week' })).toBeDefined()
+    return user
+  }
+
+  it("offers it from this week's header on any day, and shows next week with what to expect", async () => {
+    await toNextWeek()
+
+    expect(await screen.findByText('Expected, from your goals and recurring items')).toBeDefined()
+    expect(screen.getByText(/^Only what's set to a day shows here so far\. Plan it whenever you like/)).toBeDefined()
+    expect(screen.getByRole('button', { name: 'Plan next week' })).toBeDefined()
+    expect(screen.queryByRole('region', { name: /^Bank/ })).toBeNull()
+  })
+
+  it('plans it: its work shows on its days, and the note says when it was planned', async () => {
+    const user = await toNextWeek()
+
+    await user.click(await screen.findByRole('button', { name: 'Plan next week' }))
+
+    expect(planNextWeek).toHaveBeenCalledWith('2026-11-16')
+    expect(
+      await screen.findByText(
+        "Planned Wednesday, Nov 11. Move anything you like. Anything you added that's still undone this week joins the bank when the week turns.",
+      ),
+    ).toBeDefined()
+    expect(screen.queryByText('Expected, from your goals and recurring items')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Plan next week' })).toBeNull()
+    expect(await screen.findByRole('region', { name: /^Bank/ })).toBeDefined()
+    await user.click(screen.getByRole('button', { name: 'This week' }))
+    expect(await screen.findByRole('button', { name: 'Next week ›' })).toBeDefined()
+  })
+
+  it("leaves this week as it is: it isn't wrapped up", async () => {
+    const user = await toNextWeek()
+    await user.click(await screen.findByRole('button', { name: 'Plan next week' }))
+    await screen.findByText(/^Planned Wednesday/)
+
+    await user.click(screen.getByRole('button', { name: 'This week' }))
+
+    expect(await screen.findByText('Nov 9–15')).toBeDefined()
+    expect(wrapUpWeek).not.toHaveBeenCalled()
+  })
+
+  it('says planning needs a connection, and changes nothing, when it can\'t be sent', async () => {
+    vi.mocked(planNextWeek).mockRejectedValueOnce(new TypeError('Failed to fetch'))
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValueOnce(false)
+    const user = await toNextWeek()
+
+    await user.click(await screen.findByRole('button', { name: 'Plan next week' }))
+
+    expect(await screen.findByText('Planning next week needs a connection. Nothing changed.')).toBeDefined()
+    expect(screen.getByRole('button', { name: 'Plan next week' })).toBeDefined()
+  })
+
+  it('reads the weeks again when another device has moved them on', async () => {
+    vi.mocked(planNextWeek).mockImplementationOnce(async (week) => {
+      await actual.planNextWeek(week)
+      throw new RefusedError('Already open')
+    })
+    const user = await toNextWeek()
+
+    await user.click(await screen.findByRole('button', { name: 'Plan next week' }))
+
+    expect(await screen.findByText(/^Planned Wednesday/)).toBeDefined()
+  })
+
+  it('is offered on this week only', async () => {
+    render(<Stepping today={WEDNESDAY_DAY} from="2026-11-02" />)
+    await screen.findByRole('region', { name: 'Days' })
+
+    expect(screen.queryByRole('button', { name: /^Plan next week/ })).toBeNull()
   })
 })
 
@@ -572,5 +666,13 @@ describe('Week, a new account (#116)', () => {
     await waitFor(() => expect(getAspirations).toHaveBeenCalled())
     expect(await screen.findByText(/ for \d+ goals?/)).toBeDefined()
     expect(screen.queryByText('Your weeks fill from your goals.')).toBeNull()
+  })
+
+  it('offers no planning next week until there is something to plan', async () => {
+    vi.mocked(getAspirations).mockResolvedValueOnce(NOTHING)
+    render(<Week onStart={() => {}} today={WEDNESDAY_DAY} onShowWeek={() => {}} onOpenDay={() => {}} onOpenComingUp={() => {}} />)
+
+    await screen.findByText('Your weeks fill from your goals.')
+    expect(screen.queryByRole('button', { name: /^Plan next week/ })).toBeNull()
   })
 })

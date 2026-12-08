@@ -140,6 +140,53 @@ export function weekTitle(week: string, current: string): string {
   return `Week of ${fromLocalDay(week).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}`
 }
 
+// Planning next week (spec 118): offered on this week's header, on Week only, never prompted.
+export function nextWeekLinkLabel(nextWeekOpen: boolean): string {
+  return nextWeekOpen ? 'Next week' : 'Plan next week'
+}
+
+// Over the counts of a week that hasn't opened: what opening it would place, not what's there.
+export const EXPECTED_COUNTS = 'Expected, from your goals and recurring items'
+
+export type WeekNote = { text: string; canPlan: boolean }
+
+const ADDED_JOINS_BANK = "Anything you added that's still undone this week joins the bank when the week turns."
+
+// The note at the top of next week or a later one; none for this week or a past one.
+export function weekNote(plan: Pick<Week, 'week' | 'status' | 'plannedOn'>, current: string): WeekNote | undefined {
+  const isNext = plan.week === weekAfter(current)
+  if (plan.status === 'notOpen') {
+    return isNext
+      ? {
+          text: "Only what's set to a day shows here so far. Plan it whenever you like, today included; if you don't, it's planned when the week starts.",
+          canPlan: true,
+        }
+      : {
+          text: "Only what's set to a day shows here so far. Recurring work is placed when that week is planned, or when it starts.",
+          canPlan: false,
+        }
+  }
+  if (!isNext) return undefined
+  const planned = plan.plannedOn ? `Planned ${plannedDay(plan.plannedOn)}. ` : ''
+  return { text: `${planned}Move anything you like. ${ADDED_JOINS_BANK}`, canPlan: false }
+}
+
+// The note on a day of next week or a later one.
+export function dayNote(plan: Pick<Week, 'week' | 'status'>, current: string): string | undefined {
+  const isNext = plan.week === weekAfter(current)
+  if (plan.status === 'notOpen') {
+    return isNext
+      ? "Only what's set so far. Recurring work is placed when you plan next week, or when it starts."
+      : "Only what's set so far. Recurring work is placed when that week is planned, or when it starts."
+  }
+  return isNext ? 'Next week is planned. Move anything you like.' : undefined
+}
+
+// "Saturday, Nov 21".
+function plannedDay(day: string): string {
+  return fromLocalDay(day).toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' })
+}
+
 // How far the arrows go: back to the first week with rows, forward as far as Coming up.
 export const WEEKS_AHEAD = 12
 

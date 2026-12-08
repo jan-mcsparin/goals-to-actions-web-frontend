@@ -5,12 +5,15 @@ import {
   barSegments,
   countsLine,
   dayBarLabel,
+  dayNote,
+  nextWeekLinkLabel,
   daySummaries,
   knownDaySummaries,
   pacingLine,
   pickableDays,
   weekBarLabel,
   weekLimits,
+  weekNote,
   weekProgress,
   weekRange,
   weekTitle,
@@ -337,5 +340,54 @@ describe('wrapUpLists', () => {
 
   it('has two empty lists when everything is done', () => {
     expect(wrapUpLists(week([task('done', '2026-11-10', { state: 'done' })]))).toEqual({ carriesOver: [], ends: [] })
+  })
+})
+
+describe('planning next week (spec 118)', () => {
+  const NEXT = '2026-11-16'
+  const LATER = '2026-11-23'
+
+  it('links to next week by what it still needs: planning, or nothing', () => {
+    expect(nextWeekLinkLabel(false)).toBe('Plan next week')
+    expect(nextWeekLinkLabel(true)).toBe('Next week')
+  })
+
+  it('offers to plan next week before it is, saying it is planned when it starts otherwise', () => {
+    expect(weekNote(aWeekRead({ week: NEXT, status: 'notOpen' }), MONDAY)).toEqual({
+      text: "Only what's set to a day shows here so far. Plan it whenever you like, today included; if you don't, it's planned when the week starts.",
+      canPlan: true,
+    })
+  })
+
+  it('says when next week was planned, and what happens to what you added this week', () => {
+    expect(weekNote(aWeekRead({ week: NEXT, status: 'open', plannedOn: '2026-11-14' }), MONDAY)).toEqual({
+      text: "Planned Saturday, Nov 14. Move anything you like. Anything you added that's still undone this week joins the bank when the week turns.",
+      canPlan: false,
+    })
+  })
+
+  it("offers no planning for a later week, only what's set so far", () => {
+    expect(weekNote(aWeekRead({ week: LATER, status: 'notOpen' }), MONDAY)).toEqual({
+      text: "Only what's set to a day shows here so far. Recurring work is placed when that week is planned, or when it starts.",
+      canPlan: false,
+    })
+  })
+
+  it('has no note for this week or a past one', () => {
+    expect(weekNote(aWeekRead({ week: MONDAY }), MONDAY)).toBeUndefined()
+    expect(weekNote(aWeekRead({ week: '2026-11-02', status: 'closed' }), MONDAY)).toBeUndefined()
+  })
+
+  it("words a day of next week before and after planning, and a day of a later week", () => {
+    expect(dayNote(aWeekRead({ week: NEXT, status: 'notOpen' }), MONDAY)).toBe(
+      "Only what's set so far. Recurring work is placed when you plan next week, or when it starts.",
+    )
+    expect(dayNote(aWeekRead({ week: NEXT, status: 'open', plannedOn: '2026-11-14' }), MONDAY)).toBe(
+      'Next week is planned. Move anything you like.',
+    )
+    expect(dayNote(aWeekRead({ week: LATER, status: 'notOpen' }), MONDAY)).toBe(
+      "Only what's set so far. Recurring work is placed when that week is planned, or when it starts.",
+    )
+    expect(dayNote(aWeekRead({ week: MONDAY }), MONDAY)).toBeUndefined()
   })
 })
