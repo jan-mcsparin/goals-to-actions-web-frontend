@@ -49,7 +49,7 @@ import { withQueuedQuitDays } from '../domain/quitting.ts'
 import { pausedLine } from '../domain/pausing.ts'
 import { savedTargetLine } from '../domain/targets.ts'
 import type { Change } from '../domain/replay.ts'
-import { replaySteps } from '../domain/steps.ts'
+import { replayTasks } from '../domain/steps.ts'
 import { readTimelineExpanded, saveTimelineExpanded } from '../storage/timelinePreference.ts'
 import type { GoalOrigin } from './useNavigation.ts'
 import { useDelete, type UseDelete } from './useDelete.ts'
@@ -341,7 +341,7 @@ export function useGoal(goalId: string, from: GoalOrigin, today: string): UseGoa
 // The queue's changes over the goal's last read: a quitting goal's days, a one-off goal's steps.
 // A page kept from before steps were sent has none until the fresh read lands.
 function withQueued(loaded: GoalDetail, goalId: string, changes: Change[], current: Week | undefined): GoalDetail {
-  const detail = { ...loaded, steps: replaySteps(loaded.steps ?? [], changes, goalId, current) }
+  const detail = { ...loaded, steps: replayTasks(loaded.steps ?? [], changes, goalId, current) }
   return loaded.quitRecord ? { ...detail, quitRecord: withQueuedQuitDays(loaded.quitRecord, goalId, changes) } : detail
 }
 

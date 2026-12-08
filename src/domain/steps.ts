@@ -69,9 +69,9 @@ export function reordered(steps: Pick<Task, 'id'>[], stepId: string, direction: 
 // after a mid-week wrap-up (spec 118).
 export type CurrentWeek = { week: string; days: Pick<Week['days'][number], 'day'>[] }
 
-// The queue's changes to this goal's steps, over the goal's last read (ADR-010). With no goal,
-// the same for the tasks under none (Keep life running's To do).
-export function replaySteps(steps: Task[], changes: Change[], goalId: string | null, current?: CurrentWeek): Task[] {
+// The queue's changes to a goal's tasks (its steps), over the goal's last read (ADR-010). With
+// no goal, the same for the tasks under none (Keep life running's To do).
+export function replayTasks(tasks: Task[], changes: Change[], goalId: string | null, current?: CurrentWeek): Task[] {
   return changes.reduce((shown, change) => {
     switch (change.kind) {
       case 'checkOff':
@@ -96,7 +96,7 @@ export function replaySteps(steps: Task[], changes: Change[], goalId: string | n
       default:
         return shown
     }
-  }, steps)
+  }, tasks)
 }
 
 function withStep(steps: Task[], stepId: string, change: (step: Task) => Task): Task[] {

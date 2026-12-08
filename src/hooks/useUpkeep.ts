@@ -9,7 +9,7 @@ import { enqueue, onEmptied } from '../api/queue.ts'
 import type { RecurringItem, Task } from '../api/types.ts'
 import { REMOVE_FAILED } from '../domain/deleting.ts'
 import type { Change } from '../domain/replay.ts'
-import { replaySteps } from '../domain/steps.ts'
+import { replayTasks } from '../domain/steps.ts'
 import { changesFor, offers, stepWeekStatus, type Draft, type SheetChange, type SheetOffer } from '../domain/taskSheet.ts'
 import { checkOffAt, isDone } from '../domain/tasks.ts'
 import { upkeepView, type UpkeepView } from '../domain/upkeep.ts'
@@ -49,7 +49,7 @@ export function useUpkeep(today: string): UseUpkeep {
   const { messageDay, nameDay } = useMessageDay(message)
   const dropping = useDelete<Task>({ send: (task) => dropTask(task.id), done: reload, failed: setMessage, failure: REMOVE_FAILED })
   const deleting = useDelete<Task>({ send: (task) => deleteTask(task.id), done: reload, failed: setMessage })
-  const tasks = upkeep && replaySteps(upkeep.tasks, queue.changes, null, weeks.current)
+  const tasks = upkeep && replayTasks(upkeep.tasks, queue.changes, null, weeks.current)
 
   const readAgain = useEffectEvent(() => void reload())
   useEffect(() => onEmptied(readAgain), [])
