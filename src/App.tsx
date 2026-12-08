@@ -13,6 +13,7 @@ import { DataRevision, useRevisionCounter } from './hooks/dataRevision.ts'
 import { useFleetingMessage } from './hooks/useFleetingMessage.ts'
 import { useNavigation, type Screen } from './hooks/useNavigation.ts'
 import { useQueue } from './hooks/useQueue.ts'
+import { useStartStep } from './hooks/useStartStep.ts'
 import { useSession, type UseSession } from './hooks/useSession.ts'
 import { Aspiration } from './screens/Aspiration.tsx'
 import { Aspirations } from './screens/Aspirations.tsx'
@@ -35,6 +36,8 @@ function App() {
   // loads again (the data revision) and the app's own message says where it went.
   const [adding, setAdding] = useState<AddOrigin>()
   const { revision, bump } = useRevisionCounter()
+  // A new account's Add opens on Aspiration (#117).
+  const newAccount = useStartStep(revision)?.kind === 'aspiration'
   const [confirmation, setConfirmation] = useState<string>()
   const shownConfirmation = useFleetingMessage(confirmation)
   // Signed out with nothing stored, the sign-in page takes the app's place. A
@@ -57,7 +60,7 @@ function App() {
   // Cleared on open, so the same line after the next save shows again.
   function openAdd(opening: Partial<AddOrigin> = {}) {
     setConfirmation(undefined)
-    setAdding({ ...addOriginFor(current), ...opening })
+    setAdding({ ...addOriginFor(current, today, newAccount), ...opening })
   }
 
   // A new account's start card: Add on the Aspiration tab, or the Goal tab for its aspiration.

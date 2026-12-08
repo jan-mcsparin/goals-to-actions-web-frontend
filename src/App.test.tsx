@@ -536,15 +536,22 @@ describe('the Add sheet', () => {
       ?.closest('label')?.textContent
   }
 
+  function tabShown() {
+    const tabs = screen.getByRole('group', { name: 'What to add' })
+    return within(tabs).getAllByRole('button').find((tab) => tab.getAttribute('aria-pressed') === 'true')?.textContent
+  }
+
+  // What the page implies (#117).
   it.each([
-    [{ screen: 'today' }, 'Today · Wednesday'],
-    [{ screen: 'week' }, 'This week'],
-    [{ screen: 'day', date: '2026-11-12' }, 'Thursday · Nov 12'],
-    [{ screen: 'aspirations' }, 'Aspirations'],
-    [{ screen: 'aspiration', aspirationId: 'asp-fit' }, 'Be fit'],
-    [{ screen: 'upkeep' }, 'Keep life running'],
-    [{ screen: 'goal', goalId: 'goal-strong', from: { screen: 'aspirations' } }, 'Be strong'],
-  ])('opens from the + over %j, which stays the current screen', async (opened, heading) => {
+    [{ screen: 'today' }, 'Today · Wednesday', 'Task', 'On today'],
+    [{ screen: 'week' }, 'This week', 'Task', 'In the bank'],
+    [{ screen: 'day', date: '2026-11-10' }, 'Tuesday · Nov 10', 'Task', 'On today'],
+    [{ screen: 'day', date: '2026-11-12' }, 'Thursday · Nov 12', 'Task', 'On a day'],
+    [{ screen: 'aspirations' }, 'Aspirations', 'Task', 'In the bank'],
+    [{ screen: 'aspiration', aspirationId: 'asp-fit' }, 'Be fit', 'Goal', undefined],
+    [{ screen: 'upkeep' }, 'Keep life running', 'Task', 'In the bank'],
+    [{ screen: 'goal', goalId: 'goal-strong', from: { screen: 'aspirations' } }, 'Be strong', 'Task', 'In the bank'],
+  ])('opens from the + over %j, which stays the current screen', async (opened, heading, tab, placement) => {
     localStorage.setItem('gta.screen', JSON.stringify(opened))
     const user = userEvent.setup()
     render(<App />)
@@ -556,7 +563,42 @@ describe('the Add sheet', () => {
     expect(screen.getByRole('dialog', { name: 'Add' })).toBeDefined()
     expect(screen.getByRole('button', { name: 'Add' }).getAttribute('aria-current')).toBeNull()
     expect(currentTab()).toBe(tabBefore)
-    expect(placementShown()).toBe(opened.screen === 'today' ? 'On today' : 'In the bank')
+    expect(tabShown()).toBe(tab)
+    if (placement) expect(placementShown()).toBe(placement)
+  })
+
+  it("opens on a future day's date, and on a goal's page with that goal", async () => {
+    localStorage.setItem('gta.screen', JSON.stringify({ screen: 'day', date: '2026-11-12' }))
+    const user = userEvent.setup()
+    const { unmount } = render(<App />)
+    await screen.findByRole('heading', { level: 1, name: 'Thursday · Nov 12' })
+    await user.click(screen.getByRole('button', { name: 'Add' }))
+    expect(screen.getByLabelText('Day')).toHaveProperty('value', '2026-11-12')
+    unmount()
+
+    localStorage.setItem('gta.screen', JSON.stringify({ screen: 'goal', goalId: 'goal-strong', from: { screen: 'aspirations' } }))
+    render(<App />)
+    await screen.findByRole('heading', { level: 1, name: 'Be strong' })
+    await user.click(screen.getByRole('button', { name: 'Add' }))
+    expect(await screen.findByRole('radio', { name: 'Be strong' })).toHaveProperty('checked', true)
+  })
+
+  it('opens on Aspiration from the + on a new account, and on Task once it has one', async () => {
+    store.aspirations.length = 0
+    store.goals.length = 0
+    const user = userEvent.setup()
+    render(<App />)
+    await screen.findByRole('button', { name: 'Name your first aspiration' })
+
+    await user.click(screen.getByRole('button', { name: 'Add' }))
+    expect(tabShown()).toBe('Aspiration')
+    await user.type(screen.getByRole('textbox', { name: 'Name' }), 'Be generous')
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    await user.click(await screen.findByRole('button', { name: 'Done' }))
+
+    await screen.findByRole('button', { name: 'Add a goal' })
+    await user.click(screen.getByRole('button', { name: 'Add' }))
+    expect(tabShown()).toBe('Task')
   })
 
   it("adds a task onto Today from Today, and says so", async () => {
@@ -565,7 +607,7 @@ describe('the Add sheet', () => {
     await screen.findByRole('heading', { level: 1, name: 'Today · Wednesday' })
 
     await user.click(screen.getByRole('button', { name: 'Add' }))
-    await user.type(screen.getByRole('textbox', { name: 'Title' }), 'Call the vet')
+    await user.type(screen.getByRole('textbox', { name: 'What' }), 'Call the vet')
     await user.click(screen.getByRole('button', { name: 'Save' }))
 
     expect(screen.queryByRole('dialog')).toBeNull()
@@ -580,7 +622,7 @@ describe('the Add sheet', () => {
     await screen.findByRole('heading', { level: 1, name: 'This week' })
 
     await user.click(screen.getByRole('button', { name: 'Add' }))
-    await user.type(screen.getByRole('textbox', { name: 'Title' }), 'Fill out my ballot')
+    await user.type(screen.getByRole('textbox', { name: 'What' }), 'Fill out my ballot')
     await user.click(screen.getByRole('button', { name: 'Save' }))
 
     const bank = screen.getByRole('region', { name: /^Bank/ })
@@ -595,7 +637,7 @@ describe('the Add sheet', () => {
     await screen.findByRole('heading', { level: 1, name: 'This week' })
     async function addTask(title: string) {
       await user.click(screen.getByRole('button', { name: 'Add' }))
-      await user.type(screen.getByRole('textbox', { name: 'Title' }), title)
+      await user.type(screen.getByRole('textbox', { name: 'What' }), title)
       await user.click(screen.getByRole('button', { name: 'Save' }))
     }
 

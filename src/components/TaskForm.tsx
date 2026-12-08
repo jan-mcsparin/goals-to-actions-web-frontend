@@ -1,9 +1,10 @@
 import { useId } from 'react'
-import type { Choice, Placement, TaskDraft } from '../domain/add.ts'
-import { LATER_LINE } from '../domain/steps.ts'
+import { WHEN_LINES, type Choice, type Placement, type TaskDraft } from '../domain/add.ts'
 import './AddSheet.css'
+import { ChoiceChips } from './ChoiceChips.tsx'
 import './editForm.css'
 import './segments.css'
+import { TimeField } from './TimeField.tsx'
 
 const PLACEMENTS: { value: Placement; label: string }[] = [
   { value: 'onToday', label: 'On today' },
@@ -26,18 +27,15 @@ type TaskFormProps = {
   forStep?: boolean
 }
 
-// The Add sheet's Task tab: the title, When, the day or due date it shows, and the goal. Only the
-// title is required, and on a day, the day.
+// The Add sheet's Task tab (#117): what, When, one more field for the choice (the day and the
+// time, the time, or the due date), a line saying what happens, and the goal as chips. Only
+// the title is required, and on a day, the day.
 export function TaskForm({ draft, goals, goalsMessage, today, canSave, message, onChange, onSave, forStep = false }: TaskFormProps) {
   const titleId = useId()
-  const goalId = useId()
-  const goalsNoteId = useId()
   const dueId = useId()
-  const timeKindId = useId()
   const placementName = useId()
   const dayId = useId()
-  const atTimeId = useId()
-  const dayNoteId = useId()
+  const timeField = <TimeField time={draft.timeOfDay} onChange={(timeOfDay) => onChange({ timeOfDay })} />
 
   return (
     <form
@@ -47,11 +45,12 @@ export function TaskForm({ draft, goals, goalsMessage, today, canSave, message, 
         if (canSave) onSave()
       }}
     >
-      <label htmlFor={titleId}>{forStep ? 'What' : 'Title'}</label>
+      <label htmlFor={titleId}>What</label>
       <input
         id={titleId}
         data-autofocus
         value={draft.title}
+        placeholder="Dentist cleaning"
         autoComplete="off"
         required
         onChange={(event) => onChange({ title: event.target.value })}
@@ -76,83 +75,32 @@ export function TaskForm({ draft, goals, goalsMessage, today, canSave, message, 
         </div>
       </fieldset>
 
-      {draft.placement === 'later' ? (
-        <p className="edit-form-note">{LATER_LINE}</p>
-      ) : draft.placement === 'onADay' ? (
-        <>
-          <div className="add-form-row task-form-day">
-            <div>
-              <label htmlFor={dayId}>Day</label>
-              <input
-                id={dayId}
-                type="date"
-                min={today}
-                required
-                value={draft.day}
-                aria-describedby={dayNoteId}
-                onChange={(event) => onChange({ day: event.target.value })}
-              />
-            </div>
-            <div>
-              <label htmlFor={atTimeId}>Time (optional)</label>
-              <input id={atTimeId} type="time" value={draft.atTime} onChange={(event) => onChange({ atTime: event.target.value })} />
-            </div>
+      {draft.placement === 'onADay' && (
+        <div className="add-form-row task-form-day">
+          <div>
+            <label htmlFor={dayId}>Day</label>
+            <input id={dayId} type="date" min={today} required value={draft.day} onChange={(event) => onChange({ day: event.target.value })} />
           </div>
-          <p id={dayNoteId} className="edit-form-note">
-            It stays on that day, and the rest of the day is planned around it.
-          </p>
-        </>
-      ) : (
-        <>
-        <label htmlFor={dueId}>Due date (optional)</label>
-        <input id={dueId} type="date" value={draft.dueDate} onChange={(event) => onChange({ dueDate: event.target.value })} />
-
-        <label htmlFor={timeKindId}>Time of day (optional)</label>
-        <div className="add-form-row">
-          <select
-            id={timeKindId}
-            value={draft.timeKind}
-            onChange={(event) => onChange({ timeKind: event.target.value as TaskDraft['timeKind'] })}
-          >
-            <option value="">Any time</option>
-            <option value="by">By</option>
-            <option value="at">At</option>
-          </select>
-          {draft.timeKind && (
-            <input
-              type="time"
-              aria-label="Time"
-              value={draft.time}
-              onChange={(event) => onChange({ time: event.target.value })}
-            />
-          )}
+          {timeField}
         </div>
-
+      )}
+      {draft.placement === 'onToday' && timeField}
+      {draft.placement === 'inBank' && (
+        <>
+          <label htmlFor={dueId}>Due by (optional)</label>
+          <input id={dueId} type="date" min={today} value={draft.dueDate} onChange={(event) => onChange({ dueDate: event.target.value })} />
         </>
       )}
+      <p className="edit-form-note task-form-line">{WHEN_LINES[draft.placement]}</p>
 
       {!forStep && (
-        <>
-          <label htmlFor={goalId}>Goal</label>
-          <select
-            id={goalId}
-            value={draft.goalId}
-            aria-describedby={goalsMessage ? goalsNoteId : undefined}
-            onChange={(event) => onChange({ goalId: event.target.value })}
-          >
-            <option value="">None</option>
-            {goals.map((goal) => (
-              <option key={goal.id} value={goal.id}>
-                {goal.label}
-              </option>
-            ))}
-          </select>
-          {goalsMessage && (
-            <p id={goalsNoteId} className="edit-form-note">
-              {goalsMessage}
-            </p>
-          )}
-        </>
+        <ChoiceChips
+          legend="For a goal (optional)"
+          choices={[{ id: '', label: 'None' }, ...goals]}
+          value={draft.goalId}
+          note={goalsMessage}
+          onChange={(goalId) => onChange({ goalId })}
+        />
       )}
 
       {message && (

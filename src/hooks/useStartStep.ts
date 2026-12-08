@@ -5,7 +5,8 @@ import { getAspirations } from '../api/client.ts'
 import { startStep, type StartStep } from '../domain/startStep.ts'
 import { useLoaded } from './useLoaded.ts'
 
-export function useStartStep(): StartStep | undefined {
-  const { data } = useLoaded('aspirations', getAspirations, '')
+// App passes its revision (it provides it, so can't read it).
+export function useStartStep(revision?: number): StartStep | undefined {
+  const { data } = useLoaded('aspirations', getAspirations, '', revision)
   return data && startStep(data)
 }

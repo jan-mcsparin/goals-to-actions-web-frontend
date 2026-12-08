@@ -1,5 +1,5 @@
 import { useId, useState } from 'react'
-import type { Task, TimeOfDay } from '../api/types.ts'
+import type { Task } from '../api/types.ts'
 import { draftOf, type Draft, type SheetOffer } from '../domain/taskSheet.ts'
 import { LATER_LINE, orderLine } from '../domain/steps.ts'
 import { isDone } from '../domain/tasks.ts'
@@ -10,6 +10,7 @@ import './TaskSheet.css'
 import { useBackdropClose } from './useBackdropClose.ts'
 import { useModalDialog } from './useModalDialog.ts'
 import { OrderRow } from './OrderRow.tsx'
+import { TimeField } from './TimeField.tsx'
 
 type TaskSheetProps = {
   open: boolean
@@ -58,7 +59,7 @@ type TaskFormProps = Omit<TaskSheetProps, 'open' | 'task' | 'offer' | 'onClose'>
 function TaskForm({ task, offer, onTick, onSave, onSwap, onDrop, onDelete, onOpenGoal, onReorder, orderMessage }: TaskFormProps) {
   const [draft, setDraft] = useState(() => draftOf(task))
   const [swapping, setSwapping] = useState(false)
-  const ids = { title: useId(), day: useId(), time: useId(), kind: useId(), due: useId(), when: useId() }
+  const ids = { title: useId(), day: useId(), due: useId(), when: useId() }
   const changed = JSON.stringify(draft) !== JSON.stringify(draftOf(task)) && draft.title.trim() !== ''
   const update = (fields: Partial<Draft>) => setDraft((before) => ({ ...before, ...fields }))
   const done = isDone(task)
@@ -147,7 +148,7 @@ function TaskForm({ task, offer, onTick, onSave, onSwap, onDrop, onDelete, onOpe
                   onChange={(event) => update({ day: event.target.value || null })}
                 />
               </div>
-              <TimeField ids={ids} time={draft.timeOfDay} onChange={(timeOfDay) => update({ timeOfDay })} />
+              <TimeField time={draft.timeOfDay} onChange={(timeOfDay) => update({ timeOfDay })} />
             </div>
           ) : draft.when === 'later' ? (
             <p className="edit-form-note">{LATER_LINE}</p>
@@ -199,39 +200,6 @@ function TaskForm({ task, offer, onTick, onSave, onSwap, onDrop, onDelete, onOpe
         </button>
       )}
     </form>
-  )
-}
-
-type TimeFieldProps = {
-  ids: { time: string; kind: string }
-  time: TimeOfDay | null
-  onChange: (time: TimeOfDay | null) => void
-}
-
-// A time, by or at it (plan, decision 1). Cleared, there's none; a new one is "at".
-function TimeField({ ids, time, onChange }: TimeFieldProps) {
-  return (
-    <div>
-      <label htmlFor={ids.time}>Time (optional)</label>
-      <div className="task-sheet-time">
-        <select
-          id={ids.kind}
-          aria-label="By or at"
-          value={time?.kind ?? 'at'}
-          disabled={!time}
-          onChange={(event) => time && onChange({ ...time, kind: event.target.value as TimeOfDay['kind'] })}
-        >
-          <option value="at">at</option>
-          <option value="by">by</option>
-        </select>
-        <input
-          id={ids.time}
-          type="time"
-          value={time?.time ?? ''}
-          onChange={(event) => onChange(event.target.value ? { kind: time?.kind ?? 'at', time: event.target.value } : null)}
-        />
-      </div>
-    </div>
   )
 }
 

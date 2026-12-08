@@ -69,21 +69,6 @@
   min-width: 0;
 }
 
-.task-sheet-time {
-  display: flex;
-  gap: 0.25rem;
-}
-
-.task-sheet-time select {
-  flex: none;
-  padding-right: 0.25rem;
-  padding-left: 0.5rem;
-}
-
-.task-sheet-time input {
-  flex: 1;
-}
-
 .task-sheet-note {
   margin: 0 0 0.75rem;
   padding: 0.75rem;

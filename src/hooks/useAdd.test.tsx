@@ -45,19 +45,24 @@ function renderAdd(placement: 'inBank' | 'onToday' = 'inBank', opening: Partial<
 }
 
 describe('addOriginFor', () => {
-  it('puts a task on today only from the Today screen', () => {
-    expect(addOriginFor({ screen: 'today' })).toEqual({ placement: 'onToday' })
-  })
+  const from = { screen: 'aspirations' } as const
 
   it.each([
-    { screen: 'week' } as const,
-    { screen: 'day', date: TODAY } as const,
-    { screen: 'aspirations' } as const,
-    { screen: 'upkeep' } as const,
-    { screen: 'aspiration', aspirationId: 'asp-fit' } as const,
-    { screen: 'goal', goalId: 'goal-strong', from: { screen: 'aspirations' } } as const,
-  ])('puts a task in the bank from $screen', (screen) => {
-    expect(addOriginFor(screen)).toEqual({ placement: 'inBank' })
+    [{ screen: 'today' } as const, { placement: 'onToday' }],
+    [{ screen: 'day', date: TODAY } as const, { placement: 'onToday' }],
+    [{ screen: 'day', date: '2026-11-09' } as const, { placement: 'onToday' }],
+    [{ screen: 'day', date: '2026-11-13' } as const, { placement: 'onADay', day: '2026-11-13' }],
+    [{ screen: 'goal', goalId: 'goal-strong', from } as const, { placement: 'inBank', goalId: 'goal-strong' }],
+    [{ screen: 'aspiration', aspirationId: 'asp-fit' } as const, { placement: 'inBank', tab: 'goal', aspirationId: 'asp-fit' }],
+    [{ screen: 'week' } as const, { placement: 'inBank' }],
+    [{ screen: 'aspirations' } as const, { placement: 'inBank' }],
+    [{ screen: 'upkeep' } as const, { placement: 'inBank' }],
+  ])('opens from %o on %o', (screen, origin) => {
+    expect(addOriginFor(screen, TODAY, false)).toEqual(origin)
+  })
+
+  it('opens on Aspiration for a new account, wherever it was opened', () => {
+    expect(addOriginFor({ screen: 'today' }, TODAY, true)).toEqual({ placement: 'inBank', tab: 'aspiration' })
   })
 })
 
@@ -68,6 +73,27 @@ describe('useAdd', () => {
     expect(result.current.tab).toBe('task')
     expect(result.current.task).toMatchObject({ title: '', placement: 'onToday' })
     expect(result.current.canSave).toBe(false)
+  })
+
+  it('starts on the day and goal it was opened for', () => {
+    const { result } = renderAdd('inBank', { placement: 'onADay', day: '2026-11-13', goalId: 'goal-strong' })
+
+    expect(result.current.task).toMatchObject({ placement: 'onADay', day: '2026-11-13', goalId: 'goal-strong' })
+  })
+
+  it("drops a goal the picker doesn't offer, a paused one, once the choices load", async () => {
+    const { result } = renderAdd('inBank', { goalId: 'goal-cook' })
+
+    await waitFor(() => expect(result.current.goals.length).toBeGreaterThan(0))
+    expect(result.current.task.goalId).toBe('')
+  })
+
+  it("drops the page's goal when the choices can't load, so none is kept unseen", async () => {
+    vi.mocked(getChoices).mockRejectedValueOnce(new Error('offline'))
+    const { result } = renderAdd('inBank', { goalId: 'goal-strong' })
+
+    await waitFor(() => expect(result.current.goalsMessage).toBeDefined())
+    expect(result.current.task.goalId).toBe('')
   })
 
   it("reads its choices once, and not the whole Aspirations tab", async () => {

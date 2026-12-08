@@ -29,6 +29,8 @@ import {
   taskInput,
   taskReady,
   WEEKDAY_OPTIONS,
+  WHEN_LINES,
+  withOfferedGoal,
   type GoalDraft,
   type RepeatOption,
   stepChanges,
@@ -102,48 +104,35 @@ describe('taskReady', () => {
 
 describe('emptyTaskDraft', () => {
   it('starts blank, in the given place', () => {
-    expect(emptyTaskDraft('onToday')).toEqual({
-      title: '',
-      goalId: '',
-      dueDate: '',
-      timeKind: '',
-      time: '',
-      placement: 'onToday',
-      day: '',
-      atTime: '',
-    })
+    expect(emptyTaskDraft('onToday')).toEqual({ title: '', goalId: '', dueDate: '', timeOfDay: null, placement: 'onToday', day: '' })
   })
 })
 
 describe('taskInput', () => {
   const draft = emptyTaskDraft('inBank')
+  const BY_SIX = { kind: 'by', time: '18:00' } as const
 
   it('sends only the title when nothing else is set', () => {
     expect(taskInput({ ...draft, title: 'Fill out my ballot' }, WEDNESDAY)).toEqual({ title: 'Fill out my ballot' })
   })
 
-  it('sends the goal, due date and time of day when set', () => {
-    const input = taskInput({ ...draft, title: 'Lift', goalId: 'goal-strong', dueDate: '2026-11-13', timeKind: 'by', time: '18:00' }, WEDNESDAY)
+  it('sends the goal and, in the bank, the due date but no time', () => {
+    const input = taskInput({ ...draft, title: 'Lift', goalId: 'goal-strong', dueDate: '2026-11-13', timeOfDay: BY_SIX }, WEDNESDAY)
 
-    expect(input).toEqual({
-      title: 'Lift',
-      goalId: 'goal-strong',
-      dueDate: '2026-11-13',
-      timeOfDay: { kind: 'by', time: '18:00' },
-    })
-  })
-
-  it('leaves out a time of day without a time', () => {
-    expect(taskInput({ ...draft, title: 'Lift', timeKind: 'at' }, WEDNESDAY).timeOfDay).toBeUndefined()
-  })
-
-  it('leaves out a time without "by" or "at"', () => {
-    expect(taskInput({ ...draft, title: 'Lift', time: '18:00' }, WEDNESDAY).timeOfDay).toBeUndefined()
+    expect(input).toEqual({ title: 'Lift', goalId: 'goal-strong', dueDate: '2026-11-13' })
   })
 
   // NewTask is the API's now: "On today" sends today as the day, and the server places it.
-  it('sends today as its day when "On today" is chosen', () => {
-    expect(taskInput({ ...draft, title: 'Call the vet', placement: 'onToday' }, WEDNESDAY).day).toBe(WEDNESDAY)
+  it('sends today and the time on today, but no due date', () => {
+    const input = taskInput({ ...draft, title: 'Call the vet', placement: 'onToday', dueDate: '2026-11-13', timeOfDay: BY_SIX }, WEDNESDAY)
+
+    expect(input).toEqual({ title: 'Call the vet', day: WEDNESDAY, timeOfDay: BY_SIX })
+  })
+
+  it('sends neither a time nor a due date for Later', () => {
+    expect(taskInput({ ...draft, title: 'Book the condo', placement: 'later', dueDate: '2026-11-13', timeOfDay: BY_SIX }, WEDNESDAY)).toEqual({
+      title: 'Book the condo',
+    })
   })
 
   describe('on a day', () => {
@@ -157,41 +146,68 @@ describe('taskInput', () => {
       })
     })
 
-    it('sends its time as "at"', () => {
-      expect(taskInput({ ...onADay, atTime: '15:00' }, WEDNESDAY).timeOfDay).toEqual({ kind: 'at', time: '15:00' })
+    it('sends its time, by or at', () => {
+      expect(taskInput({ ...onADay, timeOfDay: BY_SIX }, WEDNESDAY).timeOfDay).toEqual(BY_SIX)
     })
 
-    it('leaves out a due date and time of day typed for the other choices', () => {
-      const input = taskInput({ ...onADay, dueDate: '2026-12-01', timeKind: 'by', time: '18:00' }, WEDNESDAY)
-
-      expect(input).toEqual({ title: 'Dentist cleaning', day: '2026-12-12' })
+    it('leaves out a due date typed for the bank', () => {
+      expect(taskInput({ ...onADay, dueDate: '2026-12-01' }, WEDNESDAY)).toEqual({ title: 'Dentist cleaning', day: '2026-12-12' })
     })
   })
 
   it("leaves out a day typed for On a day when it's somewhere else", () => {
-    expect(taskInput({ ...draft, title: 'Call the vet', day: '2026-12-12', atTime: '15:00' }, WEDNESDAY)).toEqual({
-      title: 'Call the vet',
+    expect(taskInput({ ...draft, title: 'Call the vet', day: '2026-12-12' }, WEDNESDAY)).toEqual({ title: 'Call the vet' })
+  })
+})
+
+describe('WHEN_LINES', () => {
+  it('says what each choice does', () => {
+    expect(WHEN_LINES).toEqual({
+      onToday: "It goes on today's list.",
+      inBank: "It waits in this week's bank until you put it on a day.",
+      onADay: 'It stays on that day, and the rest of the day is planned around it.',
+      later: 'It waits on the goal until you put it in a week or on a day.',
     })
   })
 })
 
 describe('goalChoices', () => {
+  const goal = (id: string, label: string, status: Goal['status'] = 'active', measurableLine = '-'): Goal => ({
+    ...GOAL_DEFAULTS,
+    id,
+    label,
+    measurableLine,
+    type: 'building',
+    status,
+    startDate: '2026-10-01',
+  })
+
   it('offers the active goals only, by label', () => {
-    const goal = (id: string, label: string, status: Goal['status']): Goal => ({
-      ...GOAL_DEFAULTS,
-      id,
-      label,
-      measurableLine: '-',
-      type: 'building',
-      status,
-      startDate: '2026-10-01',
-    })
-    const goals = [goal('g1', 'Be strong', 'active'), goal('g2', 'Quit sugar', 'paused'), goal('g3', 'Clear the garage', 'active'), goal('g4', 'Run a 10k', 'reached')]
+    const goals = [goal('g1', 'Be strong'), goal('g2', 'Quit sugar', 'paused'), goal('g3', 'Clear the garage'), goal('g4', 'Run a 10k', 'reached')]
 
     expect(goalChoices(goals)).toEqual([
       { id: 'g1', label: 'Be strong' },
       { id: 'g3', label: 'Clear the garage' },
     ])
+  })
+
+  it('adds the line to goals that share a label, and only those', () => {
+    const goals = [goal('g1', 'Verification', 'active', 'Check A'), goal('g2', 'Verification', 'active', 'Check B'), goal('g3', 'Be strong'), goal('g4', 'Be strong', 'paused')]
+
+    expect(goalChoices(goals)).toEqual([
+      { id: 'g3', label: 'Be strong' },
+      { id: 'g1', label: 'Verification', detail: 'Check A' },
+      { id: 'g2', label: 'Verification', detail: 'Check B' },
+    ])
+  })
+})
+
+describe('withOfferedGoal', () => {
+  const draft = { ...emptyTaskDraft('inBank'), goalId: 'g1' }
+
+  it('keeps an offered goal and clears one not offered', () => {
+    expect(withOfferedGoal(draft, [{ id: 'g1', label: 'Be strong' }])).toBe(draft)
+    expect(withOfferedGoal(draft, [{ id: 'g2', label: 'Quit sugar' }]).goalId).toBe('')
   })
 })
 

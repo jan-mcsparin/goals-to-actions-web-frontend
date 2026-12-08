@@ -65,12 +65,12 @@ async function openSheet(placement: AddOrigin['placement'] = 'inBank', opening: 
 }
 
 describe('AddSheet', () => {
-  it('opens titled Add on the Task tab, with the title field focused and Save disabled', async () => {
+  it('opens titled Add on the Task tab, with What focused and Save disabled', async () => {
     await openSheet()
 
     expect(screen.getByRole('dialog', { name: 'Add' })).toBeDefined()
     expect(screen.getByRole('button', { name: 'Task' }).getAttribute('aria-pressed')).toBe('true')
-    expect(document.activeElement).toBe(screen.getByRole('textbox', { name: 'Title' }))
+    expect(document.activeElement).toBe(screen.getByRole('textbox', { name: 'What' }))
     expect(screen.getByRole('button', { name: 'Save' })).toHaveProperty('disabled', true)
   })
 
@@ -84,7 +84,15 @@ describe('AddSheet', () => {
     expect(screen.getByRole('radio', { name: 'On today' })).toHaveProperty('checked', true)
   })
 
-  it('offers When as one group of three, in order, with Goal after it', async () => {
+  it('starts on the day and goal the page implies', async () => {
+    await openSheet('onADay', { day: '2026-11-13', goalId: 'goal-strong' })
+
+    expect(screen.getByRole('radio', { name: 'On a day' })).toHaveProperty('checked', true)
+    expect(screen.getByLabelText('Day')).toHaveProperty('value', '2026-11-13')
+    expect(await screen.findByRole('radio', { name: 'Be strong' })).toHaveProperty('checked', true)
+  })
+
+  it('offers When as one group of three, in order, with the goal chips after it', async () => {
     await openSheet()
 
     const when = screen.getByRole('group', { name: 'When' })
@@ -93,28 +101,33 @@ describe('AddSheet', () => {
       'In the bank',
       'On a day',
     ])
-    const goal = screen.getByRole('combobox', { name: 'Goal' })
-    expect(when.compareDocumentPosition(goal) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    const goals = screen.getByRole('group', { name: 'For a goal (optional)' })
+    expect(when.compareDocumentPosition(goals) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(within(goals).getByRole('radio', { name: 'None' })).toHaveProperty('checked', true)
   })
 
-  it('shows Day and Time only on a day, in place of the due date and time of day', async () => {
+  it('shows one field for each choice, and a line saying what happens', async () => {
     const { user } = await openSheet()
+    expect(screen.getByLabelText('Due by (optional)')).toBeDefined()
+    expect(screen.queryByLabelText('Time (optional)')).toBeNull()
+    expect(screen.getByText("It waits in this week's bank until you put it on a day.")).toBeDefined()
+
+    await user.click(screen.getByRole('radio', { name: 'On today' }))
+    expect(screen.getByLabelText('Time (optional)')).toBeDefined()
+    expect(screen.queryByLabelText('Due by (optional)')).toBeNull()
     expect(screen.queryByLabelText('Day')).toBeNull()
-    expect(screen.getByLabelText('Due date (optional)')).toBeDefined()
+    expect(screen.getByText("It goes on today's list.")).toBeDefined()
 
     await user.click(screen.getByRole('radio', { name: 'On a day' }))
-
     expect(screen.getByLabelText('Day')).toHaveProperty('min', TODAY)
-    expect(screen.getByLabelText('Day')).toHaveProperty('value', '')
     expect(screen.getByLabelText('Time (optional)')).toBeDefined()
+    expect(screen.queryByLabelText('Due by (optional)')).toBeNull()
     expect(screen.getByText('It stays on that day, and the rest of the day is planned around it.')).toBeDefined()
-    expect(screen.queryByLabelText('Due date (optional)')).toBeNull()
-    expect(screen.queryByRole('combobox', { name: 'Time of day (optional)' })).toBeNull()
   })
 
   it('keeps Save off on a day until there is a day', async () => {
     const { user } = await openSheet()
-    await user.type(screen.getByRole('textbox', { name: 'Title' }), 'Dentist cleaning')
+    await user.type(screen.getByRole('textbox', { name: 'What' }), 'Dentist cleaning')
     await user.click(screen.getByRole('radio', { name: 'On a day' }))
 
     expect(screen.getByRole('button', { name: 'Save' })).toHaveProperty('disabled', true)
@@ -124,35 +137,39 @@ describe('AddSheet', () => {
 
   it('keeps what was typed in each when switching back and forth', async () => {
     const { user } = await openSheet()
-    await user.type(screen.getByLabelText('Due date (optional)'), '2026-11-20')
+    await user.type(screen.getByLabelText('Due by (optional)'), '2026-11-20')
     await user.click(screen.getByRole('radio', { name: 'On a day' }))
     await user.type(screen.getByLabelText('Day'), '2026-12-12')
+    await user.type(screen.getByLabelText('Time (optional)'), '15:00')
 
     await user.click(screen.getByRole('radio', { name: 'In the bank' }))
-    expect(screen.getByLabelText('Due date (optional)')).toHaveProperty('value', '2026-11-20')
+    expect(screen.getByLabelText('Due by (optional)')).toHaveProperty('value', '2026-11-20')
+    await user.click(screen.getByRole('radio', { name: 'On today' }))
+    expect(screen.getByLabelText('Time (optional)')).toHaveProperty('value', '15:00')
     await user.click(screen.getByRole('radio', { name: 'On a day' }))
     expect(screen.getByLabelText('Day')).toHaveProperty('value', '2026-12-12')
   })
 
-  it('saves a task on a day at a time, and says which day', async () => {
+  it('saves a task on a day by a time, and says which day', async () => {
     const { user, onSaved } = await openSheet()
-    await user.type(screen.getByRole('textbox', { name: 'Title' }), 'Dentist cleaning')
-    await user.type(screen.getByLabelText('Due date (optional)'), '2026-11-20')
+    await user.type(screen.getByRole('textbox', { name: 'What' }), 'Dentist cleaning')
+    await user.type(screen.getByLabelText('Due by (optional)'), '2026-11-20')
     await user.click(screen.getByRole('radio', { name: 'On a day' }))
     await user.type(screen.getByLabelText('Day'), '2026-12-12')
     await user.type(screen.getByLabelText('Time (optional)'), '15:00')
+    await user.selectOptions(screen.getByRole('combobox', { name: 'By or at' }), 'by')
     await user.click(screen.getByRole('button', { name: 'Save' }))
 
     await waitFor(() => expect(onSaved).toHaveBeenCalledWith('Set for Sat, Dec 12.'))
     expect(vi.mocked(addTask)).toHaveBeenLastCalledWith(
-      { title: 'Dentist cleaning', day: '2026-12-12', timeOfDay: { kind: 'at', time: '15:00' } },
+      { title: 'Dentist cleaning', day: '2026-12-12', timeOfDay: { kind: 'by', time: '15:00' } },
       expect.any(String),
     )
   })
 
   it('says "Added to today." for a task on a day that is today', async () => {
     const { user, onSaved } = await openSheet()
-    await user.type(screen.getByRole('textbox', { name: 'Title' }), 'Call the vet')
+    await user.type(screen.getByRole('textbox', { name: 'What' }), 'Call the vet')
     await user.click(screen.getByRole('radio', { name: 'On a day' }))
     await user.type(screen.getByLabelText('Day'), TODAY)
     await user.click(screen.getByRole('button', { name: 'Save' }))
@@ -163,7 +180,7 @@ describe('AddSheet', () => {
   it("saves a title alone to this week's bank and closes", async () => {
     const { user, onSaved } = await openSheet()
 
-    await user.type(screen.getByRole('textbox', { name: 'Title' }), 'Fill out my ballot')
+    await user.type(screen.getByRole('textbox', { name: 'What' }), 'Fill out my ballot')
     await user.click(screen.getByRole('button', { name: 'Save' }))
 
     expect(onSaved).toHaveBeenCalledWith("Added to this week's bank.")
@@ -171,58 +188,50 @@ describe('AddSheet', () => {
     expect(screen.queryByRole('dialog')).toBeNull()
   })
 
-  it('saves the goal, due date, time of day and "On today"', async () => {
+  it('saves the goal and a time on today, and no due date typed for the bank', async () => {
     const { user, onSaved } = await openSheet()
-    await user.type(screen.getByRole('textbox', { name: 'Title' }), 'Book a gym class')
-    await waitFor(() => expect(screen.getByRole('option', { name: 'Be strong' })).toBeDefined())
-
-    await user.selectOptions(screen.getByRole('combobox', { name: 'Goal' }), 'Be strong')
-    await user.type(screen.getByLabelText('Due date (optional)'), '2026-11-13')
-    await user.selectOptions(screen.getByRole('combobox', { name: 'Time of day (optional)' }), 'By')
-    await user.type(screen.getByLabelText('Time'), '18:00')
+    await user.type(screen.getByRole('textbox', { name: 'What' }), 'Book a gym class')
+    await user.type(screen.getByLabelText('Due by (optional)'), '2026-11-13')
+    await user.click(await screen.findByRole('radio', { name: 'Be strong' }))
     await user.click(screen.getByRole('radio', { name: 'On today' }))
+    await user.type(screen.getByLabelText('Time (optional)'), '18:00')
     await user.click(screen.getByRole('button', { name: 'Save' }))
 
     expect(onSaved).toHaveBeenCalledWith('Added to today.')
     const added = (await readDay(TODAY)).tasks.find((task) => task.title === 'Book a gym class')
-    expect(added).toMatchObject({
-      goalId: 'goal-strong',
-      dueDate: '2026-11-13',
-      timeOfDay: { kind: 'by', time: '18:00' },
-      placedByHand: true,
-    })
+    expect(added).toMatchObject({ goalId: 'goal-strong', dueDate: null, timeOfDay: { kind: 'at', time: '18:00' }, placedByHand: true })
   })
 
-  it('asks for a time only once "By" or "At" is chosen', async () => {
-    const { user } = await openSheet()
+  it('tells apart goals that share a label by their line', async () => {
+    const strong = store.goals.find((goal) => goal.id === 'goal-strong')!
+    store.goals.push({ ...strong, id: 'goal-strong-2', measurableLine: 'Bench 200' })
+    await openSheet()
 
-    expect(screen.queryByLabelText('Time')).toBeNull()
-    await user.selectOptions(screen.getByRole('combobox', { name: 'Time of day (optional)' }), 'At')
-
-    expect(screen.getByLabelText('Time')).toBeDefined()
+    const chips = await screen.findAllByRole('radio', { name: /^Be strong/ })
+    expect(chips.map((chip) => chip.closest('label')?.textContent)).toEqual([`Be strong${strong.measurableLine}`, 'Be strongBench 200'])
   })
 
   it('keeps what was typed when switching tabs, and starts over after closing', async () => {
     const { user } = await openSheet()
-    await user.type(screen.getByRole('textbox', { name: 'Title' }), 'Fill out my ballot')
+    await user.type(screen.getByRole('textbox', { name: 'What' }), 'Fill out my ballot')
 
     await user.click(screen.getByRole('button', { name: 'Goal' }))
-    expect(screen.queryByRole('textbox', { name: 'Title' })).toBeNull()
+    expect(screen.queryByRole('textbox', { name: 'What' })).toBeNull()
     await user.click(screen.getByRole('button', { name: 'Task' }))
-    expect(screen.getByRole('textbox', { name: 'Title' })).toHaveProperty('value', 'Fill out my ballot')
+    expect(screen.getByRole('textbox', { name: 'What' })).toHaveProperty('value', 'Fill out my ballot')
 
     await user.click(screen.getByRole('button', { name: 'Close' }))
     await user.click(screen.getByRole('button', { name: 'Open' }))
 
-    expect(screen.getByRole('textbox', { name: 'Title' })).toHaveProperty('value', '')
+    expect(screen.getByRole('textbox', { name: 'What' })).toHaveProperty('value', '')
   })
 
-  it("says so under the goal picker when the goals can't load", async () => {
+  it("says so under the goal chips when the goals can't load", async () => {
     vi.mocked(getChoices).mockRejectedValueOnce(new Error('offline'))
     await openSheet()
 
     expect(await screen.findByText("Couldn't load your goals. Try again in a moment.")).toBeDefined()
-    expect(screen.getByRole('combobox', { name: 'Goal' }).getAttribute('aria-describedby')).toBe(
+    expect(screen.getByRole('group', { name: 'For a goal (optional)' }).getAttribute('aria-describedby')).toBe(
       screen.getByText("Couldn't load your goals. Try again in a moment.").id,
     )
   })
@@ -230,7 +239,7 @@ describe('AddSheet', () => {
   it("saves a task even when it can't be sent, and says where it goes", async () => {
     vi.mocked(addTask).mockRejectedValue(new Error('offline'))
     const { user, onSaved } = await openSheet()
-    await user.type(screen.getByRole('textbox', { name: 'Title' }), 'Fill out my ballot')
+    await user.type(screen.getByRole('textbox', { name: 'What' }), 'Fill out my ballot')
 
     await user.click(screen.getByRole('button', { name: 'Save' }))
 
