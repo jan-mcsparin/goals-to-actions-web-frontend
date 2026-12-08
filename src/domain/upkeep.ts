@@ -33,7 +33,7 @@ export function upkeepView(upkeep: Upkeep, today: string, thisWeek = mondayOfDay
       name,
       repeat: active ? repeatText(schedule) : 'Paused',
     })),
-    todo: inPlanOrder(upkeep.tasks).map((task) => ({
+    todo: inPlanOrder(upkeep.tasks.filter((task) => task.state === 'open')).map((task) => ({
       taskId: task.id,
       title: task.title,
       where: whereLabel(task, today, thisWeek),

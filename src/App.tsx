@@ -167,6 +167,7 @@ function App() {
               today={today}
               onBack={() => goTo({ screen: 'aspirations' })}
               onAddRecurring={() => openAdd({ tab: 'recurring' })}
+              onOpenDay={openDay}
             />
           )}
           {current.screen === 'aspiration' && (

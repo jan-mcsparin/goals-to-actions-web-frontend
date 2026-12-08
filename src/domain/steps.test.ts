@@ -156,6 +156,14 @@ describe('replaySteps', () => {
     ])
   })
 
+  it('with no goal, adds the new tasks under no goal: the loose ones Keep life running lists (M9)', () => {
+    const added = (taskId: string, task: NewTask): Change => ({ kind: 'addTask', id: `c-${taskId}`, taskId, task, goalLabel: null, place: null })
+
+    const tasks = replaySteps([], [added('vet', { title: 'Call the vet' }), added('lift', { title: 'Lift', goalId: 'goal-strong' })], null)
+
+    expect(tasks.map((task) => task.id)).toEqual(['vet'])
+  })
+
   it('takes a new step where it is expected to go: a bank, or a day', () => {
     const steps = replaySteps(
       [],

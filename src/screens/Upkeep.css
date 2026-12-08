@@ -22,8 +22,7 @@
   list-style: none;
 }
 
-/* The title wraps; where it sits keeps its width. A recurring row is a button that opens it. */
-.upkeep-list li:not(:has(button)),
+/* The title wraps; where it sits keeps its width. Each row is a button that opens it. */
 .upkeep-row {
   display: flex;
   align-items: baseline;
