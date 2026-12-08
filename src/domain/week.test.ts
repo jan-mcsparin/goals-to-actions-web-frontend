@@ -56,6 +56,13 @@ describe('pacingLine', () => {
 })
 
 describe('weekProgress', () => {
+  // Wrapped up on its own Monday, a closed week still holds today: no days are left in it.
+  it('leaves no days in a closed week, even one that holds today', () => {
+    const plan = { ...week([], [weekGoal('goal-strong', 'Be strong', fit, 0)]), status: 'closed' as const, isCurrent: false }
+
+    expect(weekProgress(plan, MONDAY)[0].pacing).toBe('0 days left · 3 more to plan')
+  })
+
   // Done and the target are the API's (the week's goals); only the pacing is worked out here.
   it("takes the goal's progress from the week and paces against the rest of the week", () => {
     const plan = week(
@@ -323,6 +330,7 @@ describe('pickableDays', () => {
 })
 
 describe('wrapUpLines (spec 118, d5)', () => {
+  // What carries over is the API's (atClose): tasks you added and fixed-day items alike.
   it('says how the week went, what moves to next week and what lapses', () => {
     const plan = week([
       task('mow', undefined, { atClose: 'carriesOver' }),
@@ -334,13 +342,13 @@ describe('wrapUpLines (spec 118, d5)', () => {
 
     expect(wrapUpLines(plan)).toEqual([
       '1 of 5 done this week.',
-      "2 things you added move to next week's bank. 2 sessions and recurring tasks just lapse; next week has its own.",
+      "2 unfinished things move to next week's bank. 2 sessions and recurring tasks just lapse; next week has its own.",
     ])
   })
 
   it('words one of each in the singular, and leaves out what has none', () => {
     expect(wrapUpLines(week([task('mow', undefined, { atClose: 'carriesOver' })]))[1]).toBe(
-      "1 thing you added moves to next week's bank.",
+      "1 unfinished thing moves to next week's bank.",
     )
     expect(wrapUpLines(week([task('lift', '2026-11-12', { atClose: 'ends' })]))[1]).toBe(
       '1 session or recurring task just lapses; next week has its own.',

@@ -73,7 +73,7 @@ export function daysLeftLabel(count: number): string {
 
 // Done and the target are the API's; this only words the pacing from the tasks still ahead.
 export function weekProgress(plan: Week, today: string): ProgressRow[] {
-  const left = daysLeftIn(plan, today)
+  const left = plan.status === 'closed' ? 0 : daysLeftIn(plan, today)
   return byPriority(plan.goals).map((goal) => {
     const goalTasks = plan.tasks.filter((task) => task.goalId === goal.id)
     const plannedAhead = goalTasks.filter((task) => isPlannedOnOrAfter(task, today)).length
@@ -316,7 +316,7 @@ export function wrapUpLines(plan: Week): string[] {
   const done = kept.filter(isDone).length
   const what = [
     carries > 0 &&
-      (carries === 1 ? "1 thing you added moves to next week's bank." : `${carries} things you added move to next week's bank.`),
+      (carries === 1 ? "1 unfinished thing moves to next week's bank." : `${carries} unfinished things move to next week's bank.`),
     lapses > 0 &&
       (lapses === 1
         ? '1 session or recurring task just lapses; next week has its own.'

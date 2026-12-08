@@ -651,7 +651,7 @@ describe('Week, wrapping up', () => {
     const sheet = await openSheet()
 
     expect(within(sheet).getByText(/^\d+ of \d+ done this week\.$/)).toBeDefined()
-    expect(within(sheet).getByText(/things? you added moves? to next week's bank/)).toBeDefined()
+    expect(within(sheet).getByText(/unfinished things? moves? to next week's bank/)).toBeDefined()
     expect(within(sheet).getByText(/can.t be undone/)).toBeDefined()
   })
 

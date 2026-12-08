@@ -9,7 +9,7 @@ function renderSheet(props: Partial<React.ComponentProps<typeof WrapUpSheet>> = 
   render(
     <WrapUpSheet
       open
-      lines={['11 of 17 done this week.', "2 things you added move to next week's bank."]}
+      lines={['11 of 17 done this week.', "2 unfinished things move to next week's bank."]}
       onConfirm={onConfirm}
       onClose={onClose}
       {...props}
@@ -25,7 +25,7 @@ describe('WrapUpSheet', () => {
     const texts = Array.from(screen.getByRole('dialog').querySelectorAll('p')).map((line) => line.textContent)
     expect(texts).toEqual([
       '11 of 17 done this week.',
-      "2 things you added move to next week's bank.",
+      "2 unfinished things move to next week's bank.",
       'Next week becomes this week. This can’t be undone.',
     ])
   })
