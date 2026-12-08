@@ -1,7 +1,7 @@
-import { act, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { deleteRecurringItem, getUpkeep, updateRecurringItem } from '../api/client.ts'
+import { deleteRecurringItem, dropTask, getUpkeep, updateRecurringItem } from '../api/client.ts'
 import { resetStore } from '../api/mockStore.ts'
 import { Upkeep } from './Upkeep.tsx'
 
@@ -11,6 +11,7 @@ vi.mock('../api/client.ts', async (importOriginal) => {
     ...actual,
     deleteRecurringItem: vi.fn(actual.deleteRecurringItem),
     getUpkeep: vi.fn(actual.getUpkeep),
+    dropTask: vi.fn(actual.dropTask),
     updateRecurringItem: vi.fn(actual.updateRecurringItem),
   }
 })
@@ -42,7 +43,7 @@ function fakeTimeouts() {
 
 describe('Keep life running', () => {
   it('pins the way back, the heading and its one line at the top', async () => {
-    render(<Upkeep today={WEDNESDAY_DAY} onBack={() => {}} />)
+    render(<Upkeep today={WEDNESDAY_DAY} onBack={() => {}} onAddRecurring={() => {}} />)
 
     const heading = await screen.findByRole('heading', { level: 1, name: 'Keep life running' })
     const top = heading.closest('.screen-top') as HTMLElement
@@ -50,14 +51,23 @@ describe('Keep life running', () => {
     expect(within(top).getByText('The things that have to happen, under no goal.')).toBeDefined()
   })
 
+  it('offers + Add recurring under the recurring items (M9)', async () => {
+    const user = userEvent.setup()
+    const onAddRecurring = vi.fn()
+    render(<Upkeep today={WEDNESDAY_DAY} onBack={() => {}} onAddRecurring={onAddRecurring} />)
+
+    await user.click(await screen.findByRole('button', { name: '+ Add recurring' }))
+    expect(onAddRecurring).toHaveBeenCalledOnce()
+  })
+
   it('lists the recurring items with no aspiration and their repeat rule', async () => {
-    render(<Upkeep today={WEDNESDAY_DAY} onBack={() => {}} />)
+    render(<Upkeep today={WEDNESDAY_DAY} onBack={() => {}} onAddRecurring={() => {}} />)
 
     expect(rows(await screen.findByRole('region', { name: 'Recurring' }))).toEqual([['Pay rent', 'Monthly on the 1st']])
   })
 
   it('lists the loose tasks still to do, with where each sits and its due date', async () => {
-    render(<Upkeep today={WEDNESDAY_DAY} onBack={() => {}} />)
+    render(<Upkeep today={WEDNESDAY_DAY} onBack={() => {}} onAddRecurring={() => {}} />)
 
     const todo = rows(await screen.findByRole('region', { name: 'To do' }))
     expect(todo).toHaveLength(15)
@@ -75,17 +85,18 @@ describe('Keep life running', () => {
     expect(todo.map(([title]) => title)).not.toContain('Lift: bench day')
   })
 
-  it('opens only recurring items: the tasks just show, besides the way back', async () => {
+  it('opens recurring items and + Add recurring, and each task opens its sheet, besides the way back', async () => {
     const user = userEvent.setup()
     const onBack = vi.fn()
-    render(<Upkeep today={WEDNESDAY_DAY} onBack={onBack} />)
-    await screen.findByRole('region', { name: 'To do' })
+    render(<Upkeep today={WEDNESDAY_DAY} onBack={onBack} onAddRecurring={() => {}} />)
+    const todo = await screen.findByRole('region', { name: 'To do' })
 
-    expect(screen.getAllByRole('button').map((button) => button.getAttribute('aria-label') ?? button.textContent)).toEqual([
-      'Back to Aspirations',
-      'Pay rentMonthly on the 1st',
-    ])
-    expect(within(screen.getByRole('region', { name: 'To do' })).queryByRole('button')).toBeNull()
+    expect(
+      within(screen.getByRole('region', { name: 'Recurring' }))
+        .getAllByRole('button')
+        .map((button) => button.textContent),
+    ).toEqual(['Pay rentMonthly on the 1st', '+ Add recurring'])
+    expect(within(todo).getAllByRole('button')).toHaveLength(rows(todo).length)
     expect(screen.queryByRole('checkbox')).toBeNull()
     expect(screen.queryByRole('link')).toBeNull()
 
@@ -95,7 +106,7 @@ describe('Keep life running', () => {
 
   it('says so when there is nothing on either side', async () => {
     vi.mocked(getUpkeep).mockResolvedValueOnce({ recurringItems: [], tasks: [] })
-    render(<Upkeep today={WEDNESDAY_DAY} onBack={() => {}} />)
+    render(<Upkeep today={WEDNESDAY_DAY} onBack={() => {}} onAddRecurring={() => {}} />)
 
     expect(await screen.findByText('No recurring items.')).toBeDefined()
     expect(screen.getByText('Nothing waiting.')).toBeDefined()
@@ -103,7 +114,7 @@ describe('Keep life running', () => {
 
   it('says so calmly when loading fails, and still offers the way back', async () => {
     vi.mocked(getUpkeep).mockRejectedValueOnce(new Error('offline'))
-    render(<Upkeep today={WEDNESDAY_DAY} onBack={() => {}} />)
+    render(<Upkeep today={WEDNESDAY_DAY} onBack={() => {}} onAddRecurring={() => {}} />)
 
     const message = await screen.findByRole('status')
     expect(message.className).toBe('screen-message')
@@ -115,7 +126,7 @@ describe('Keep life running', () => {
     fakeTimeouts()
     vi.mocked(getUpkeep).mockRejectedValueOnce(new Error('offline'))
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
-    render(<Upkeep today={WEDNESDAY_DAY} onBack={() => {}} />)
+    render(<Upkeep today={WEDNESDAY_DAY} onBack={() => {}} onAddRecurring={() => {}} />)
 
     const message = await screen.findByRole('button', { name: "Couldn't load this page. Try again in a moment." })
     act(() => vi.advanceTimersByTime(60_000))
@@ -126,10 +137,68 @@ describe('Keep life running', () => {
   })
 })
 
+describe('Keep life running, a task (M9)', () => {
+  async function openDentist(user: ReturnType<typeof userEvent.setup>, onOpenDay = vi.fn()) {
+    render(<Upkeep today={WEDNESDAY_DAY} onBack={() => {}} onAddRecurring={() => {}} onOpenDay={onOpenDay} />)
+    const todo = await screen.findByRole('region', { name: 'To do' })
+    await user.click(within(todo).getByRole('button', { name: /^Call the dentist/ }))
+    return { todo, sheet: screen.getByRole('dialog', { name: 'Added by you' }) }
+  }
+
+  function whereOf(todo: HTMLElement, title: string) {
+    return rows(todo).find(([shown]) => shown === title)?.[1]
+  }
+
+  it('opens the task sheet from its name', async () => {
+    const user = userEvent.setup()
+    const { sheet } = await openDentist(user)
+
+    expect(within(sheet).getByRole('checkbox', { name: 'Call the dentist' })).toBeDefined()
+    expect(within(sheet).getByRole('button', { name: 'Delete (made by mistake)' })).toBeDefined()
+  })
+
+  it('puts it on a day at once, and the line saying so opens that day', async () => {
+    const user = userEvent.setup()
+    const onOpenDay = vi.fn()
+    const { todo, sheet } = await openDentist(user, onOpenDay)
+
+    await user.click(within(sheet).getByRole('radio', { name: 'On a day' }))
+    fireEvent.change(within(sheet).getByLabelText('Day'), { target: { value: '2026-11-13' } })
+    await user.click(within(sheet).getByRole('button', { name: 'Save' }))
+
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(whereOf(todo, 'Call the dentist')).toBe('Friday')
+    await user.click(screen.getByRole('button', { name: 'Moved to Fri, Nov 13.' }))
+    expect(onOpenDay).toHaveBeenCalledWith('2026-11-13')
+  })
+
+  it('ticked off in its sheet, it leaves To do', async () => {
+    const user = userEvent.setup()
+    const { todo, sheet } = await openDentist(user)
+
+    await user.click(within(sheet).getByRole('checkbox', { name: 'Call the dentist' }))
+
+    expect(screen.queryByRole('dialog')).toBeNull()
+    await waitFor(() => expect(whereOf(todo, 'Call the dentist')).toBeUndefined())
+  })
+
+  it('Not doing it, once asked, takes it off the list', async () => {
+    const user = userEvent.setup()
+    const { todo, sheet } = await openDentist(user)
+
+    await user.click(within(sheet).getByRole('button', { name: 'Not doing it' }))
+    const asking = screen.getByRole('dialog', { name: /^Not doing “Call the dentist”\?/ })
+    await user.click(within(asking).getByRole('button', { name: 'Not doing it' }))
+
+    await waitFor(() => expect(whereOf(todo, 'Call the dentist')).toBeUndefined())
+    expect(dropTask).toHaveBeenCalledWith(expect.any(String))
+  })
+})
+
 describe('Keep life running, a recurring item', () => {
   async function openRent() {
     const user = userEvent.setup()
-    render(<Upkeep today={WEDNESDAY_DAY} onBack={() => {}} />)
+    render(<Upkeep today={WEDNESDAY_DAY} onBack={() => {}} onAddRecurring={() => {}} />)
     const recurring = await screen.findByRole('region', { name: 'Recurring' })
     await user.click(within(recurring).getByRole('button', { name: /Pay rent/ }))
     return { user, recurring, sheet: screen.getByRole('dialog', { name: 'Edit recurring item' }) }

@@ -116,18 +116,18 @@ function milestoneRows(page: CurrentPage | ReachedPage | EndedPage): MilestoneRo
 
 describe('weekLabel', () => {
   it('counts the week the goal starts in as Wk 1', () => {
-    expect(weekLabel('2026-10-05', '2026-10-05')).toBe('Wk 1 · Oct 5')
-    expect(weekLabel('2026-10-05', '2026-10-11')).toBe('Wk 1 · Oct 11')
-    expect(weekLabel('2026-10-05', '2026-11-30')).toBe('Wk 9 · Nov 30')
-    expect(weekLabel('2026-10-05', '2026-12-07')).toBe('Wk 10 · Dec 7')
+    expect(weekLabel('2026-10-05', '2026-10-05', TODAY)).toBe('Wk 1 · Oct 5')
+    expect(weekLabel('2026-10-05', '2026-10-11', TODAY)).toBe('Wk 1 · Oct 11')
+    expect(weekLabel('2026-10-05', '2026-11-30', TODAY)).toBe('Wk 9 · Nov 30')
+    expect(weekLabel('2026-10-05', '2026-12-07', TODAY)).toBe('Wk 10 · Dec 7')
   })
 
   it('counts by Monday-start weeks when the goal starts mid-week', () => {
-    expect(weekLabel('2026-10-08', '2026-10-12')).toBe('Wk 2 · Oct 12')
+    expect(weekLabel('2026-10-08', '2026-10-12', TODAY)).toBe('Wk 2 · Oct 12')
   })
 
   it('says No date without one', () => {
-    expect(weekLabel('2026-10-05', undefined)).toBe('No date')
+    expect(weekLabel('2026-10-05', undefined, TODAY)).toBe('No date')
   })
 })
 
@@ -208,7 +208,7 @@ describe('goalPage timeline', () => {
     expect(rows.map((row) => row.statusLine)).toEqual(['Hit · Bench 150', 'Hit', 'Not yet · Next', undefined])
     expect(rows.map((row) => row.tagsNext)).toEqual([false, false, false, false])
     expect(ended[2].statusLine).toBe('Not yet · Bench 152')
-    expect(reached.timeline!.rows.at(-1)).toMatchObject({ detail: 'Goal · Wk 22 · Mar 1', statusLine: 'Reached' })
+    expect(reached.timeline!.rows.at(-1)).toMatchObject({ detail: 'Goal · Wk 22 · Mar 1, 2027', statusLine: 'Reached' })
   })
 
   it('gives each milestone its line, when, status and result', () => {
@@ -247,7 +247,7 @@ describe('goalPage timeline', () => {
   it('gives the Goal row its deadline', () => {
     const timeline = current(detail({ goal: goal({ deadline: '2027-03-01' }) })).timeline!
 
-    expect(timeline.rows.at(-1)).toMatchObject({ detail: 'Goal · Wk 22 · Mar 1' })
+    expect(timeline.rows.at(-1)).toMatchObject({ detail: 'Goal · Wk 22 · Mar 1, 2027' })
     expect(current(detail({ goal: goal({ deadline: '2027-03-01' }) })).dateRange).toEqual({ min: '2026-10-05', max: '2027-03-01' })
     expect(current(detail()).dateRange).toEqual({ min: '2026-10-05' })
   })
@@ -411,14 +411,14 @@ describe('goalPage next check-in', () => {
   it('points at the goal once every milestone is hit', () => {
     expect(current(detail({ milestones: [], goal: goal({ deadline: '2027-03-01' }) })).nextCheckIn).toEqual({
       measurableLine: 'Bench 175, squat 350, deadlift 400',
-      when: 'Mar 1',
+      when: 'Mar 1, 2027',
     })
     expect(current(detail({ milestones: [] })).nextCheckIn!.when).toBe('Whenever you choose')
   })
 })
 
 describe('goalPage not-yet card', () => {
-  it('leads with the baseline, then the result, for the first not-yet milestone', () => {
+  it('leads with the baseline, then the result, quoted as typed, for the first not-yet milestone', () => {
     const page = current(
       detail({ milestones: [milestone('m1', 'notYet', { result: 'Bench 150, squat 295, deadlift 340', targetDate: '2026-11-08' })] }),
     )
@@ -427,7 +427,7 @@ describe('goalPage not-yet card', () => {
       milestoneId: 'm1',
       measurableLine: 'Line m1',
       targetDate: '2026-11-08',
-      progress: 'You started at bench 145, squat 275, deadlift 315. Now: bench 150, squat 295, deadlift 340.',
+      progress: 'You started at “Bench 145, squat 275, deadlift 315”. Now: “Bench 150, squat 295, deadlift 340”.',
     })
   })
 
@@ -436,8 +436,8 @@ describe('goalPage not-yet card', () => {
     const noBaseline = current(detail({ goal: goal({ baseline: null }), milestones: [milestone('m1', 'notYet', { result: 'Bench 150' })] }))
     const neither = current(detail({ goal: goal({ baseline: null }), milestones: [milestone('m1', 'notYet')] }))
 
-    expect(noResult.notYet?.progress).toBe('You started at bench 145, squat 275, deadlift 315.')
-    expect(noBaseline.notYet?.progress).toBe('Now: bench 150.')
+    expect(noResult.notYet?.progress).toBe('You started at “Bench 145, squat 275, deadlift 315”.')
+    expect(noBaseline.notYet?.progress).toBe('Now: “Bench 150”.')
     expect(neither.notYet?.progress).toBeUndefined()
     expect(current(detail()).notYet).toBeUndefined()
   })

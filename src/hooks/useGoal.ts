@@ -46,9 +46,10 @@ import {
 } from '../domain/goalDetail.ts'
 import { goalEdit } from '../domain/goalEdit.ts'
 import { withQueuedQuitDays } from '../domain/quitting.ts'
+import { pausedLine } from '../domain/pausing.ts'
 import { savedTargetLine } from '../domain/targets.ts'
-import type { Change } from '../domain/replay.ts'
-import { replaySteps } from '../domain/steps.ts'
+import { replay, type Change } from '../domain/replay.ts'
+import { replayTasks } from '../domain/steps.ts'
 import { readTimelineExpanded, saveTimelineExpanded } from '../storage/timelinePreference.ts'
 import type { GoalOrigin } from './useNavigation.ts'
 import { useDelete, type UseDelete } from './useDelete.ts'
@@ -57,6 +58,7 @@ import { useCurrentWeek } from './useCurrentWeek.ts'
 import { useLoaded } from './useLoaded.ts'
 import { useQueue } from './useQueue.ts'
 import { useMilestoneSheet, type UseMilestoneSheet } from './useMilestoneSheet.ts'
+import { useMessageDay } from './useMessageDay.ts'
 import { useSteps, type UseSteps } from './useSteps.ts'
 import { SAVE_FAILED, useSavesOnTheirWay } from './useSavesOnTheirWay.ts'
 
@@ -82,6 +84,8 @@ export type UseGoal = {
   // "Milestone hit: …" after a hit, until the next change.
   justHit?: string
   message?: string
+  // The day the message names, if any, for tapping it open (L6).
+  messageDay?: string
   // Lets the message go once it has gone from the screen, so the same text set
   // again shows again.
   clearMessage: () => void
@@ -98,7 +102,9 @@ export type UseGoal = {
   deletingGoal: UseDelete<string>
   deleted: boolean
   // These change the goal's status and its tasks, so they wait for the save; each says whether it saved.
+  // Pause then says what left this week with the goal (H7); while that line shows, undoPause resumes it.
   pause: () => Promise<boolean>
+  undoPause?: () => void
   // From paused, from ended (Go again), or from reached (Reopen).
   resume: () => Promise<boolean>
   end: (outcome: 'reached' | 'ended') => Promise<boolean>
@@ -126,6 +132,8 @@ export function useGoal(goalId: string, from: GoalOrigin, today: string): UseGoa
   )
   const [expanded, setExpanded] = useState(() => readTimelineExpanded(goalId))
   const [justHit, setJustHit] = useState<string>()
+  // The pause line that a tap can undo, while it's the message on show.
+  const [undoable, setUndoable] = useState<string>()
   const track = useSavesOnTheirWay(reload, setMessage)
   const deletingMilestone = useDelete<string>({ send: deleteMilestone, done: reload, failed: setMessage })
   const [deleted, setDeleted] = useState(false)
@@ -272,6 +280,18 @@ export function useGoal(goalId: string, from: GoalOrigin, today: string): UseGoa
     )
   }
 
+  // Counted from the stored week, with the queue's changes over it, before the pause is sent,
+  // since pausing sets those tasks aside.
+  async function pause(): Promise<boolean> {
+    const paused = detail && pausedLine(detail.goal, weeks.current && replay(weeks.current, queue.changes))
+    const saved = await saveThenReload(() => pauseGoal(goalId))
+    if (saved && paused) {
+      setMessage(paused.line)
+      setUndoable(paused.undoable ? paused.line : undefined)
+    }
+    return saved
+  }
+
   // Each way back is its own route: resume from paused, reopen from reached,
   // go again from ended.
   function comeBack(): Promise<Goal> {
@@ -282,7 +302,8 @@ export function useGoal(goalId: string, from: GoalOrigin, today: string): UseGoa
 
   const editing = useGoalEdit({ goalId, detail, saveThenReload })
   const milestoneSheet = useMilestoneSheet({ goalId, detail, saveThenReload, reload })
-  const steps = useSteps({ goalId, detail, saved: loaded, today, weeks, reload, setDetail, setMessage })
+  const { messageDay, nameDay } = useMessageDay(message)
+  const steps = useSteps({ goalId, detail, saved: loaded, today, weeks, reload, setDetail, setMessage, nameDay })
   const page = detail && goalPage(detail, today, weeks.thisWeek)
   return {
     page,
@@ -293,6 +314,7 @@ export function useGoal(goalId: string, from: GoalOrigin, today: string): UseGoa
     reopenDraftFor: (milestoneId) => (detail ? reopenDraft(detail, milestoneId) : { measurableLine: '', targetDate: '' }),
     justHit,
     message,
+    ...(messageDay && { messageDay }),
     clearMessage: () => setMessage(undefined),
     notFound,
     expand: () => showAll(true),
@@ -303,7 +325,8 @@ export function useGoal(goalId: string, from: GoalOrigin, today: string): UseGoa
     deletingMilestone,
     deletingGoal,
     deleted,
-    pause: () => saveThenReload(() => pauseGoal(goalId)),
+    pause,
+    ...(undoable !== undefined && undoable === message && { undoPause: () => void saveThenReload(() => resumeGoal(goalId)) }),
     resume: () => saveThenReload(comeBack),
     end: (outcome) => saveThenReload(() => (outcome === 'reached' ? markGoalReached(goalId) : endGoal(goalId))),
     pushBack: (deadline) => saveThenReload(() => (detail ? updateGoal(goalId, { ...goalEdit(detail.goal), deadline }) : Promise.resolve())),
@@ -319,7 +342,7 @@ export function useGoal(goalId: string, from: GoalOrigin, today: string): UseGoa
 // The queue's changes over the goal's last read: a quitting goal's days, a one-off goal's steps.
 // A page kept from before steps were sent has none until the fresh read lands.
 function withQueued(loaded: GoalDetail, goalId: string, changes: Change[], current: Week | undefined): GoalDetail {
-  const detail = { ...loaded, steps: replaySteps(loaded.steps ?? [], changes, goalId, current) }
+  const detail = { ...loaded, steps: replayTasks(loaded.steps ?? [], changes, goalId, current) }
   return loaded.quitRecord ? { ...detail, quitRecord: withQueuedQuitDays(loaded.quitRecord, goalId, changes) } : detail
 }
 

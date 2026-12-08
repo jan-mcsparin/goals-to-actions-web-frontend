@@ -173,6 +173,7 @@ describe('changesFor', () => {
         { kind: 'place', taskId: 'lift', week: WEEK, day: '2026-11-13' },
       ],
       message: 'Moved to Fri, Nov 13.',
+      day: '2026-11-13',
     })
   })
 
@@ -226,6 +227,7 @@ describe('swapFor', () => {
     expect(swapFor(session, bike, TODAY)).toEqual({
       change: { kind: 'swap', taskId: 'lift', week: WEEK, bankTaskId: 'bike', day: TODAY },
       message: 'Swapped: Fix the bike tire is on Wed, Nov 11.',
+      day: TODAY,
     })
   })
 
@@ -314,6 +316,7 @@ describe("a one-off goal's step, on its goal's page (spec 113)", () => {
     expect(changesFor(waiting, { ...draftOf(waiting), when: 'day', day: '2026-11-19' }, TODAY)).toEqual({
       changes: [{ kind: 'place', taskId: 'passes', week: WEEK, day: '2026-11-19', task: waiting }],
       message: 'Set for Thu, Nov 19.',
+      day: '2026-11-19',
     })
   })
 

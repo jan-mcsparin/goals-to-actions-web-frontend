@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import type { UrgeLevel } from '../api/types.ts'
 import { URGE_CHOICES, type QuitAnswer } from '../domain/quitting.ts'
 import './QuitDayRow.css'
@@ -20,6 +20,7 @@ type QuitDayRowProps = {
 // it waits quietly, and an answer can be changed or cleared with a tap on it.
 export function QuitDayRow({ label, answer, answerLabel, urge, onAnswer, onClear, onRate, inSheet = false }: QuitDayRowProps) {
   const [changing, setChanging] = useState(false)
+  const urgeLabel = useId()
   const answered = answer !== 'unanswered'
   const choosing = !answered || changing || inSheet
 
@@ -51,7 +52,10 @@ export function QuitDayRow({ label, answer, answerLabel, urge, onAnswer, onClear
         </button>
       )}
       {answered && (
-        <div className="quit-day-urge" role="group" aria-label="Urge">
+        <div className="quit-day-urge" role="group" aria-labelledby={urgeLabel}>
+          <span id={urgeLabel} className="quit-day-urge-label">
+            Urge (optional)
+          </span>
           {URGE_CHOICES.map((choice) => (
             <button
               key={choice.level}

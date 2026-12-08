@@ -623,7 +623,7 @@ describe("Day, a quitting goal's answer", () => {
     render(<Day date={WEDNESDAY_DAY} today={WEDNESDAY_DAY} />)
     const quit = await row()
 
-    expect(within(quit).queryByRole('group', { name: 'Urge' })).toBeNull()
+    expect(within(quit).queryByRole('group', { name: 'Urge (optional)' })).toBeNull()
     await user.click(within(quit).getByRole('button', { name: 'Held' }))
 
     expect(within(quit).getByRole('button', { name: 'Change: Held' })).toBeDefined()
@@ -638,8 +638,9 @@ describe("Day, a quitting goal's answer", () => {
     render(<Day date={WEDNESDAY_DAY} today={WEDNESDAY_DAY} />)
     const quit = await row()
     await user.click(within(quit).getByRole('button', { name: 'Slipped' }))
-    const urge = within(quit).getByRole('group', { name: 'Urge' })
+    const urge = within(quit).getByRole('group', { name: 'Urge (optional)' })
 
+    expect(within(quit).getByText('Urge (optional)')).toBeDefined()
     expect(within(urge).getAllByRole('button').map((button) => button.textContent)).toEqual(['Low', 'Some', 'Strong'])
     await user.click(within(urge).getByRole('button', { name: 'Some' }))
     expect(within(urge).getByRole('button', { name: 'Some' }).getAttribute('aria-pressed')).toBe('true')
@@ -668,7 +669,7 @@ describe("Day, a quitting goal's answer", () => {
     expect(clearQuitDay).toHaveBeenCalledWith(goalId, WEDNESDAY_DAY)
     expect(clearUrgeRating).toHaveBeenCalledWith(goalId, WEDNESDAY_DAY)
     expect(within(quit).getByRole('button', { name: 'Held' })).toBeDefined()
-    expect(within(quit).queryByRole('group', { name: 'Urge' })).toBeNull()
+    expect(within(quit).queryByRole('group', { name: 'Urge (optional)' })).toBeNull()
   })
 
   it('answers an opened past day for that day', async () => {
@@ -817,7 +818,8 @@ describe('Day in next week', () => {
   it("swaps a task for one you added to this week's bank", async () => {
     await placeTask('task-next-lift', '2026-11-16', TUESDAY_AFTER)
     const user = userEvent.setup()
-    render(<Day date={TUESDAY_AFTER} today="2026-11-15" />)
+    const onOpenDay = vi.fn()
+    render(<Day date={TUESDAY_AFTER} today="2026-11-15" onOpenDay={onOpenDay} />)
 
     const sheet = await openSheet(user, 'Lift: squat day')
     await user.click(within(sheet).getByRole('button', { name: 'Swap' }))
@@ -826,6 +828,9 @@ describe('Day in next week', () => {
     expect(await screen.findByRole('checkbox', { name: 'Call the dentist' })).toBeDefined()
     expect(screen.queryByRole('checkbox', { name: 'Lift: squat day' })).toBeNull()
     expect(screen.getByText('Swapped: Call the dentist is on Tue, Nov 17.')).toBeDefined()
+    // It names the day on show, so a tap only lets it go (L6).
+    await user.click(screen.getByRole('button', { name: 'Swapped: Call the dentist is on Tue, Nov 17.' }))
+    expect(onOpenDay).not.toHaveBeenCalled()
     await waitFor(() =>
       expect(swapTasks).toHaveBeenCalledWith('task-next-lift', {
         week: '2026-11-16',

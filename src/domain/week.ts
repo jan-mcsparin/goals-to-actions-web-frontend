@@ -1,6 +1,7 @@
 // What the Week screen shows, worked out from the week read: progress and pacing
 // per goal, a line per day, and which days a bank task can go on.
 import { addDays, fromLocalDay, toLocalDay, weekAfter } from '../api/dates.ts'
+import { dateLabel, dateRange } from './dateLabel.ts'
 import type { DayCounts, Task, Week, WeekCounts, WeekGoal } from '../api/types.ts'
 import { progressLine } from './targets.ts'
 import { inDayOrder, timeLabel } from './today.ts'
@@ -133,12 +134,12 @@ export function knownDaySummaries(plan: Week, today: string): DaySummary[] {
   })
 }
 
-// "This week", "Last week", "Next week", else "Week of Dec 7".
-export function weekTitle(week: string, current: string): string {
+// "This week", "Last week", "Next week", else "Week of Dec 7" ("Week of Jan 4, 2027" in another year).
+export function weekTitle(week: string, current: string, today: string): string {
   if (week === current) return 'This week'
   if (week === weekAfter(current)) return 'Next week'
   if (weekAfter(week) === current) return 'Last week'
-  return `Week of ${fromLocalDay(week).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}`
+  return `Week of ${dateLabel(week, today)}`
 }
 
 // Planning next week (spec 118): offered on this week's header, on Week only, never prompted.
@@ -154,7 +155,7 @@ export type WeekNote = { text: string; canPlan: boolean }
 const ADDED_JOINS_BANK = "Anything you added that's still undone this week joins the bank when the week turns."
 
 // The note at the top of next week or a later one; none for this week or a past one.
-export function weekNote(plan: Pick<Week, 'week' | 'status' | 'plannedOn'>, current: string): WeekNote | undefined {
+export function weekNote(plan: Pick<Week, 'week' | 'status' | 'plannedOn'>, current: string, today: string): WeekNote | undefined {
   const isNext = plan.week === weekAfter(current)
   if (plan.status === 'notOpen') {
     return isNext
@@ -168,7 +169,7 @@ export function weekNote(plan: Pick<Week, 'week' | 'status' | 'plannedOn'>, curr
         }
   }
   if (!isNext) return undefined
-  const planned = plan.plannedOn ? `Planned ${plannedDay(plan.plannedOn)}. ` : ''
+  const planned = plan.plannedOn ? `Planned ${dateLabel(plan.plannedOn, today, 'long')}. ` : ''
   return { text: `${planned}Move anything you like. ${ADDED_JOINS_BANK}`, canPlan: false }
 }
 
@@ -181,11 +182,6 @@ export function dayNote(plan: Pick<Week, 'week' | 'status'>, current: string): s
       : "Only what's set so far. Recurring work is placed when that week is planned, or when it starts."
   }
   return isNext ? 'Next week is planned. Move anything you like.' : undefined
-}
-
-// "Saturday, Nov 21".
-function plannedDay(day: string): string {
-  return fromLocalDay(day).toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' })
 }
 
 // How far the arrows go: back to the first week with rows, forward as far as Coming up.
@@ -236,17 +232,11 @@ function total({ goalSessions, upkeep, added }: DayCounts): number {
   return goalSessions + upkeep + added
 }
 
-// "Nov 9–15", or "Nov 30–Dec 6" when the week crosses into a new month.
-// From Monday, or from the first of its leftover days after a mid-week wrap-up (spec 118).
-export function weekRange(weekOf: string, firstDay = weekOf): string {
-  const first = fromLocalDay(firstDay)
-  const sunday = addDays(fromLocalDay(weekOf), 6)
-  const start = first.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
-  const sameMonth = first.getMonth() === sunday.getMonth()
-  const end = sameMonth
-    ? String(sunday.getDate())
-    : sunday.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
-  return `${start}–${end}`
+// "Nov 9–15", or "Nov 30–Dec 6" when the week crosses into a new month, with the year as
+// dateRange gives it. From Monday, or from the first of its leftover days after a mid-week
+// wrap-up (spec 118).
+export function weekRange(weekOf: string, today: string, firstDay = weekOf): string {
+  return dateRange(firstDay, toLocalDay(addDays(fromLocalDay(weekOf), 6)), today)
 }
 
 // Today, then the rest of the week, leftover days included. Past days aren't offered. A leftover
@@ -259,7 +249,9 @@ export function pickableDays(weekOf: string, today: string, firstDay = weekOf): 
       label:
         date === today
           ? 'Today'
-          : fromLocalDay(date).toLocaleDateString('en-US', date < weekOf ? { weekday: 'long', month: 'short', day: 'numeric' } : { weekday: 'long' }),
+          : date < weekOf
+            ? dateLabel(date, today, 'long')
+            : fromLocalDay(date).toLocaleDateString('en-US', { weekday: 'long' }),
     }))
 }
 

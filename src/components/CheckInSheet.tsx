@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import './editForm.css'
 import './sheet.css'
 import { useBackdropClose } from './useBackdropClose.ts'
@@ -9,21 +9,25 @@ type CheckInSheetProps = {
   // The milestone's (or the goal's) measurable line, as the title.
   title?: string
   onCheckIn: (outcome: 'hit' | 'notYet', result: string) => void
+  // After Not yet, what comes next (keep the date, move it, adjust) takes the form's place (M5).
+  followUp?: ReactNode
   onClose: () => void
 }
 
 // The result field lives inside only while the sheet is open, so each
 // check-in starts empty. The result is optional, so focus goes to the title
 // rather than the field: on iOS the keyboard waits for a tap on it.
-export function CheckInSheet({ open, title, onCheckIn, onClose }: CheckInSheetProps) {
+export function CheckInSheet({ open, title, onCheckIn, followUp, onClose }: CheckInSheetProps) {
   const dialog = useModalDialog(open)
   const backdropClose = useBackdropClose(onClose)
   const titleId = useId()
   const heading = useRef<HTMLHeadingElement>(null)
 
+  // On opening, and again when Not yet's choices take the form's place (the button tapped is gone).
+  const followingUp = followUp !== undefined
   useEffect(() => {
     if (open) heading.current?.focus()
-  }, [open])
+  }, [open, followingUp])
 
   return (
     <dialog ref={dialog} className="sheet" aria-labelledby={titleId} onClose={onClose} {...backdropClose}>
@@ -32,7 +36,7 @@ export function CheckInSheet({ open, title, onCheckIn, onClose }: CheckInSheetPr
           {title}
         </h2>
       </header>
-      {open && <CheckInForm onCheckIn={onCheckIn} onCancel={onClose} />}
+      {open && (followUp ?? <CheckInForm onCheckIn={onCheckIn} onCancel={onClose} />)}
     </dialog>
   )
 }

@@ -262,6 +262,7 @@ describe('useDay save: to the bank', () => {
     await waitFor(() => expect(moveTaskToBank).toHaveBeenCalled())
     expect(statusOf(result.current, 'task-laundry')).toBeUndefined()
     expect(result.current.message).toBe("In this week's bank.")
+    expect(result.current.messageDay).toBeUndefined()
   })
 })
 
@@ -274,6 +275,7 @@ describe('useDay save: to another day', () => {
 
     expect(statusOf(result.current, 'task-move-car')).toBeUndefined()
     expect(result.current.message).toBe('Moved to Sat, Nov 14.')
+    expect(result.current.messageDay).toBe('2026-11-14')
     await waitFor(() => expect(placeTask).toHaveBeenCalledWith('task-move-car', '2026-11-09', '2026-11-14'))
   })
 

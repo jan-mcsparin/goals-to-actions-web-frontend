@@ -2,7 +2,7 @@
 // a card per active aspiration in priority order, then goals with no
 // aspiration, the Keep life running count and the retired aspirations.
 // Nothing here paces or warns.
-import { fromLocalDay } from '../api/dates.ts'
+import { dateLabel } from './dateLabel.ts'
 import type { Aspiration, AspirationsOverview, Goal, GoalType, ListedGoal, WeekGoal } from '../api/types.ts'
 import { sessionsWorth } from './targets.ts'
 
@@ -44,20 +44,20 @@ export type AspirationsView = {
   retired: RetiredAspiration[]
 }
 
-export function aspirationsView(overview: AspirationsOverview): AspirationsView {
+export function aspirationsView(overview: AspirationsOverview, today: string): AspirationsView {
   return {
-    cards: aspirationCards(overview),
-    otherGoals: otherGoals(overview),
+    cards: aspirationCards(overview, today),
+    otherGoals: otherGoals(overview, today),
     upkeepLine: upkeepLine(overview),
     retired: retiredAspirations(overview),
   }
 }
 
-export function aspirationCards(overview: AspirationsOverview): AspirationCard[] {
+export function aspirationCards(overview: AspirationsOverview, today: string): AspirationCard[] {
   return overview.aspirations
     .filter((aspiration) => aspiration.status === 'active')
     .sort((a, b) => (a.position ?? Infinity) - (b.position ?? Infinity))
-    .map((aspiration) => cardFor(aspiration, overview))
+    .map((aspiration) => cardFor(aspiration, overview, today))
 }
 
 // total counts the goal itself as the final milestone, so it is never 0.
@@ -67,12 +67,12 @@ export function progressLabel(type: GoalType, hit: number, total: number): strin
 
 // "Milestone 1 of 6", "Step 3 of 6 · by Dec 15", or "Paused", "Reached" or "Ended".
 // The count is the API's (progress).
-export function goalProgress(goal: ListedGoal): string {
+export function goalProgress(goal: ListedGoal, today: string): string {
   if (goal.status === 'paused') return 'Paused'
   if (goal.status === 'reached') return 'Reached'
   if (goal.status === 'ended') return 'Ended'
   const label = progressLabel(goal.type, goal.progress.hit, goal.progress.of)
-  return goal.type === 'oneOff' && goal.deadline ? `${label} · by ${shortDate(goal.deadline)}` : label
+  return goal.type === 'oneOff' && goal.deadline ? `${label} · by ${dateLabel(goal.deadline, today)}` : label
 }
 
 // "2 of 5 this week" across the aspiration's goals, in sessions: done and the target as the
@@ -99,7 +99,7 @@ function sessionsCounted({ progress, weeklyTarget }: WeekGoal): { done: number; 
 // Goals with no aspiration; their reached and ended goals are kept apart.
 // An active goal whose aspiration is retired (resumed on its own) shows here
 // too, until the aspiration is brought back.
-export function otherGoals(overview: AspirationsOverview): OtherGoals | undefined {
+export function otherGoals(overview: AspirationsOverview, today: string): OtherGoals | undefined {
   const retiredIds = new Set(
     overview.aspirations.filter((aspiration) => aspiration.status === 'retired').map((aspiration) => aspiration.id),
   )
@@ -109,8 +109,8 @@ export function otherGoals(overview: AspirationsOverview): OtherGoals | undefine
   )
   if (loose.length === 0) return undefined
   return {
-    goals: loose.filter(isCurrent).map((goal) => rowFor(goal)),
-    past: loose.filter((goal) => !isCurrent(goal)).map((goal) => rowFor(goal)),
+    goals: loose.filter(isCurrent).map((goal) => rowFor(goal, today)),
+    past: loose.filter((goal) => !isCurrent(goal)).map((goal) => rowFor(goal, today)),
   }
 }
 
@@ -131,7 +131,7 @@ export function retiredAspirations(overview: Pick<AspirationsOverview, 'aspirati
     .map(({ id, name }) => ({ aspirationId: id, name }))
 }
 
-function cardFor(aspiration: Aspiration, overview: AspirationsOverview): AspirationCard {
+function cardFor(aspiration: Aspiration, overview: AspirationsOverview, today: string): AspirationCard {
   const week = weekCount(aspiration.id, overview)
   return {
     aspirationId: aspiration.id,
@@ -140,13 +140,13 @@ function cardFor(aspiration: Aspiration, overview: AspirationsOverview): Aspirat
     ...(week && { week }),
     goals: overview.goals
       .filter((goal) => goal.aspirationId === aspiration.id && isCurrent(goal))
-      .map((goal) => rowFor(goal)),
+      .map((goal) => rowFor(goal, today)),
     recurringLine: recurringLine(aspiration.id, overview),
   }
 }
 
-function rowFor(goal: ListedGoal): GoalRow {
-  return { goalId: goal.id, label: goal.label, progress: goalProgress(goal) }
+function rowFor(goal: ListedGoal, today: string): GoalRow {
+  return { goalId: goal.id, label: goal.label, progress: goalProgress(goal, today) }
 }
 
 function recurringLine(aspirationId: string, overview: AspirationsOverview): string {
@@ -160,9 +160,6 @@ function isCurrent(goal: Goal): boolean {
   return goal.status === 'active' || goal.status === 'paused'
 }
 
-function shortDate(day: string): string {
-  return fromLocalDay(day).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
-}
 
 function sum(values: number[]): number {
   return values.reduce((total, value) => total + value, 0)

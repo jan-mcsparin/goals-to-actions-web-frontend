@@ -1,6 +1,7 @@
 // What the Today screen shows, drawn from the week read (ADR-010). Components render these
 // sections as they come; all grouping, ordering and wording lives here.
 import { fromLocalDay } from '../api/dates.ts'
+import { dateLabel } from './dateLabel.ts'
 import type { Task, TimeOfDay, Week } from '../api/types.ts'
 import { canTickLate, isDone, isInBank, isOnDay } from './tasks'
 import { formatNumber } from './targets.ts'
@@ -76,7 +77,7 @@ export function dayHeading(day: string, today: string): string {
   const calendarDay = fromLocalDay(day)
   const weekday = calendarDay.toLocaleDateString('en-US', { weekday: 'long' })
   if (day === today) return `Today · ${weekday}`
-  return `${weekday} · ${calendarDay.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}`
+  return `${weekday} · ${dateLabel(day, today)}`
 }
 
 // Today's one quiet line while changes wait after a failed send (ADR-010).

@@ -160,7 +160,7 @@ describe('AddSheet', () => {
     await user.selectOptions(screen.getByRole('combobox', { name: 'By or at' }), 'by')
     await user.click(screen.getByRole('button', { name: 'Save' }))
 
-    await waitFor(() => expect(onSaved).toHaveBeenCalledWith('Set for Sat, Dec 12.'))
+    await waitFor(() => expect(onSaved).toHaveBeenCalledWith('Set for Sat, Dec 12.', undefined, '2026-12-12'))
     expect(vi.mocked(addTask)).toHaveBeenLastCalledWith(
       { title: 'Dentist cleaning', day: '2026-12-12', timeOfDay: { kind: 'by', time: '15:00' } },
       expect.any(String),
@@ -174,7 +174,7 @@ describe('AddSheet', () => {
     await user.type(screen.getByLabelText('Day'), TODAY)
     await user.click(screen.getByRole('button', { name: 'Save' }))
 
-    expect(onSaved).toHaveBeenCalledWith('Added to today.')
+    expect(onSaved).toHaveBeenCalledWith('Added to today.', undefined, TODAY)
   })
 
   it("saves a title alone to this week's bank and closes", async () => {
@@ -197,7 +197,7 @@ describe('AddSheet', () => {
     await user.type(screen.getByLabelText('Time (optional)'), '18:00')
     await user.click(screen.getByRole('button', { name: 'Save' }))
 
-    expect(onSaved).toHaveBeenCalledWith('Added to today.')
+    expect(onSaved).toHaveBeenCalledWith('Added to today.', undefined, TODAY)
     const added = (await readDay(TODAY)).tasks.find((task) => task.title === 'Book a gym class')
     expect(added).toMatchObject({ goalId: 'goal-strong', dueDate: null, timeOfDay: { kind: 'at', time: '18:00' }, placedByHand: true })
   })

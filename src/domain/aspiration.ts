@@ -3,10 +3,10 @@
 // place in priority; a retired one only what it has seen and what it paused.
 // Nothing here paces or warns.
 import { fromLocalDay, mondayOfDay } from '../api/dates.ts'
+import { dateLabel } from './dateLabel.ts'
 import type { Aspiration, AspirationDetail, Goal, ListedGoal, RecurringItem, Week } from '../api/types.ts'
 import { goalProgress, weekCount } from './aspirations.ts'
 import { progressLine } from './targets.ts'
-import { dayLabel } from './goalDetail.ts'
 import { daysLeftIn, daysLeftLabel } from './week.ts'
 import { repeatText } from './recurring.ts'
 
@@ -82,9 +82,9 @@ export function aspirationPage(
     return {
       kind: 'retired',
       ...heading,
-      retiredLine: `Retired ${dayLabel(aspiration.retiredOn, today)}`,
-      activeGoals: detail.goals.filter((goal) => goal.status === 'active').map((goal) => goalCard(goal, detail)),
-      pausedGoals: paused.map((goal) => goalCard(goal, detail)),
+      retiredLine: `Retired ${dateLabel(aspiration.retiredOn, today)}`,
+      activeGoals: detail.goals.filter((goal) => goal.status === 'active').map((goal) => goalCard(goal, detail, today)),
+      pausedGoals: paused.map((goal) => goalCard(goal, detail, today)),
       recurring: detail.recurringItems.filter((item) => !item.active).map((item) => recurringRow(item, true)),
       pastGoals,
     }
@@ -106,7 +106,7 @@ export function aspirationPage(
       },
     }),
     activeGoalsLine: `${active.length} active`,
-    goals: [...active, ...paused].map((goal) => goalCard(goal, detail)),
+    goals: [...active, ...paused].map((goal) => goalCard(goal, detail, today)),
     recurring: detail.recurringItems.map((item) => recurringRow(item, !item.active)),
     pastGoals,
     priority: {
@@ -156,13 +156,13 @@ export function historyLine(detail: AspirationDetail, today: string): string {
   return parts.length ? `Since ${since}: ${parts.join(', ')}.` : `Since ${since}.`
 }
 
-function goalCard(goal: ListedGoal, detail: AspirationDetail): GoalCard {
+function goalCard(goal: ListedGoal, detail: AspirationDetail, today: string): GoalCard {
   const weekLine = weekLineFor(goal, detail)
   return {
     goalId: goal.id,
     label: goal.label,
     measurableLine: goal.measurableLine,
-    progress: goalProgress(goal),
+    progress: goalProgress(goal, today),
     reached: goal.progress.hit,
     total: goal.progress.of,
     ...(weekLine && { weekLine }),

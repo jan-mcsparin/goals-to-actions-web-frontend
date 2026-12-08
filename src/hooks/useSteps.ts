@@ -50,9 +50,11 @@ type StepsDeps = {
   reload: () => Promise<void>
   setDetail: (detail: GoalDetail) => void
   setMessage: (message: string | undefined) => void
+  // The day a message names, for tapping it open (L6).
+  nameDay: (message: string, day: string) => void
 }
 
-export function useSteps({ goalId, detail, saved, today, weeks, reload, setDetail, setMessage }: StepsDeps): UseSteps {
+export function useSteps({ goalId, detail, saved, today, weeks, reload, setDetail, setMessage, nameDay }: StepsDeps): UseSteps {
   const [orderMessage, setOrderMessage] = useState<string>()
   const droppingStep = useDelete<Task>({ send: (step) => dropTask(step.id), done: reload, failed: setMessage, failure: REMOVE_FAILED })
   const deletingStep = useDelete<string>({ send: deleteTask, done: reload, failed: setMessage })
@@ -95,9 +97,10 @@ export function useSteps({ goalId, detail, saved, today, weeks, reload, setDetai
   }
 
   function save(step: Task, draft: Draft) {
-    const { changes, message } = changesFor(step, draft, today, weeks.thisWeek)
+    const { changes, message, day } = changesFor(step, draft, today, weeks.thisWeek)
     for (const change of changes) send(change)
     setMessage(message)
+    if (message && day) nameDay(message, day)
   }
 
   async function reorder(stepId: string, direction: 'up' | 'down') {

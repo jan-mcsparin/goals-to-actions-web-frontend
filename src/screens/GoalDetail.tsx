@@ -51,6 +51,8 @@ type GoalDetailProps = {
   onNotFound: () => void
   // A reached goal's practice kept going: the Add sheet's Recurring form, filled in.
   onKeepGoing: (keepGoing: KeepGoing) => void
+  // A message naming a day opens it when tapped (L6).
+  onOpenDay?: (date: string) => void
 }
 
 // One sheet at a time, and only from a tap.
@@ -59,13 +61,15 @@ type OpenSheet = 'target' | 'milestone' | 'checkIn' | 'move' | 'adjust' | 'end' 
 // What a check-in is for: a milestone, or the goal itself (no milestoneId).
 type CheckInTarget = { milestoneId?: string; measurableLine: string }
 
-export function GoalDetail({ goalId, from, today, onBack, onOpenAspiration, onNotFound, onKeepGoing }: GoalDetailProps) {
+export function GoalDetail({ goalId, from, today, onBack, onOpenAspiration, onNotFound, onKeepGoing, onOpenDay }: GoalDetailProps) {
   const goal = useGoal(goalId, from, today)
-  const { page, backTo, timeline, message, clearMessage, notFound, expand, collapse } = goal
+  const { page, backTo, timeline, message, messageDay, clearMessage, notFound, expand, collapse } = goal
   // With nothing loaded, the message is all there is, so it stays.
   const shownMessage = useFleetingMessage(message, { sticky: !page, onGone: clearMessage })
   const [sheet, setSheet] = useState<OpenSheet>()
   const [checkingIn, setCheckingIn] = useState<CheckInTarget>()
+  // After Not yet on a milestone, its sheet stays open with what comes next (M5).
+  const [followingUp, setFollowingUp] = useState(false)
   // The record's day being answered: shown from the page, so a change shows at once.
   const [answeringDay, setAnsweringDay] = useState<string>()
   const answering = page?.record?.days.find((day) => day.day === answeringDay)
@@ -77,6 +81,7 @@ export function GoalDetail({ goalId, from, today, onBack, onOpenAspiration, onNo
 
   function openCheckIn(target: CheckInTarget) {
     setCheckingIn(target)
+    setFollowingUp(false)
     setSheet('checkIn')
   }
 
@@ -116,6 +121,12 @@ export function GoalDetail({ goalId, from, today, onBack, onOpenAspiration, onNo
 
   function closeSheet() {
     setSheet(undefined)
+  }
+
+  // Its dialog's close event comes after Move the date or Adjust has opened the next sheet, so it
+  // closes only itself.
+  function closeCheckInSheet() {
+    setSheet((open) => (open === 'checkIn' ? undefined : open))
   }
 
   // Its dialog's close event comes after Check in has opened the next sheet, so it closes only itself.
@@ -292,9 +303,23 @@ export function GoalDetail({ goalId, from, today, onBack, onOpenAspiration, onNo
         title={checkingIn?.measurableLine}
         onCheckIn={(outcome, result) => {
           goal.checkIn(checkingIn?.milestoneId, outcome, result)
-          closeSheet()
+          if (outcome === 'notYet' && checkingIn?.milestoneId) setFollowingUp(true)
+          else closeSheet()
         }}
-        onClose={closeSheet}
+        followUp={
+          followingUp && notYet && notYet.milestoneId === checkingIn?.milestoneId ? (
+            <NotYetChoices
+              card={notYet}
+              onKeepDate={(milestoneId) => {
+                goal.reopen(milestoneId, {})
+                closeSheet()
+              }}
+              onMoveDate={() => setSheet('move')}
+              onAdjust={() => setSheet('adjust')}
+            />
+          ) : undefined
+        }
+        onClose={closeCheckInSheet}
       />
       {goal.editGoal && (
         <EditGoalSheet
@@ -350,7 +375,11 @@ export function GoalDetail({ goalId, from, today, onBack, onOpenAspiration, onNo
         onClose={() => setAnsweringDay(undefined)}
       />
 
-      <ScreenMessage message={shownMessage.shown} onDismiss={shownMessage.dismiss} />
+      <ScreenMessage
+        message={shownMessage.shown}
+        onTap={goal.undoPause ?? (messageDay && onOpenDay ? () => onOpenDay(messageDay) : undefined)}
+        onDismiss={shownMessage.dismiss}
+      />
     </main>
   )
 }
@@ -680,6 +709,16 @@ function NotYetSection({ card, onKeepDate, onMoveDate, onAdjust }: NotYetSection
     <section className="goal-card" aria-labelledby="goal-not-yet">
       <h2 id="goal-not-yet">Not yet</h2>
       <p className="goal-value">{card.measurableLine}</p>
+      <NotYetChoices card={card} onKeepDate={onKeepDate} onMoveDate={onMoveDate} onAdjust={onAdjust} />
+    </section>
+  )
+}
+
+// Progress since the baseline, then the three ways forward: on the card, and in the check-in
+// sheet right after Not yet.
+function NotYetChoices({ card, onKeepDate, onMoveDate, onAdjust }: NotYetSectionProps) {
+  return (
+    <>
       {card.progress && <p className="goal-card-line">{card.progress}</p>}
       <div className="goal-card-choices">
         <button type="button" className="goal-action" onClick={() => onKeepDate(card.milestoneId)}>
@@ -692,6 +731,6 @@ function NotYetSection({ card, onKeepDate, onMoveDate, onAdjust }: NotYetSection
           Adjust the milestone
         </button>
       </div>
-    </section>
+    </>
   )
 }

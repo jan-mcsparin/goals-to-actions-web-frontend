@@ -2,7 +2,7 @@
 // renders this; the hooks queue what it returns. No React.
 import { addDays, fromLocalDay, mondayOfDay, toLocalDay, weekAfter, weekForDay } from '../api/dates.ts'
 import type { Task, TimeOfDay, Week } from '../api/types.ts'
-import { weekdayAndDate } from './add.ts'
+import { dateLabel } from './dateLabel.ts'
 import type { Change } from './replay.ts'
 import { stepHeading, type StepPlace } from './steps.ts'
 import { isDone } from './tasks.ts'
@@ -133,7 +133,7 @@ export function changesFor(
   draft: Draft,
   today: string,
   thisWeek = mondayOfDay(today),
-): { changes: SheetChange[]; message?: string } {
+): { changes: SheetChange[]; message?: string; day?: string } {
   const changes: SheetChange[] = []
   const title = draft.title.trim() || task.title
   // Sending a step Later clears its due date: a dated step would join its due week on its own
@@ -149,12 +149,20 @@ export function changesFor(
   const edited = { ...task, title, dueDate, timeOfDay: draft.timeOfDay }
   const move = moveFor(edited, draft, today, thisWeek)
   if (move) changes.push(move.change)
-  return { changes, message: move?.message ?? (changes.length > 0 ? 'Saved.' : undefined) }
+  return {
+    changes,
+    message: move?.message ?? (changes.length > 0 ? 'Saved.' : undefined),
+    ...(move?.day && { day: move.day }),
+  }
 }
+
+// What a save sends, the line saying where the task went, and the day that line names, if any:
+// tapping the line opens it (L6).
+type Move = { change: SheetChange; message: string; day?: string }
 
 // Picking a bank task swaps at once. One from another week's bank names it, and is carried so
 // the day's week shows it before the server answers.
-export function swapFor(task: Task, bankTask: Task, today: string): { change: SheetChange; message: string } {
+export function swapFor(task: Task, bankTask: Task, today: string): Move & { day: string } {
   const week = task.week!
   const day = task.plannedDay!
   const across = bankTask.week !== week
@@ -167,7 +175,8 @@ export function swapFor(task: Task, bankTask: Task, today: string): { change: Sh
       day,
       ...(across && { bankWeek: bankTask.week!, bankTask }),
     },
-    message: `Swapped: ${bankTask.title} is on ${weekdayAndDate(day, today)}.`,
+    message: `Swapped: ${bankTask.title} is on ${dateLabel(day, today, 'short')}.`,
+    day,
   }
 }
 
@@ -176,7 +185,7 @@ function moveFor(
   draft: Draft,
   today: string,
   thisWeek: string,
-): { change: SheetChange; message: string } | undefined {
+): Move | undefined {
   const week = task.week
   if (draft.when === 'later') {
     return week === null ? undefined : { change: { kind: 'later', taskId: task.id }, message: 'Saved for later.' }
@@ -191,7 +200,8 @@ function moveFor(
   const otherWeek = weekForDay(draft.day, thisWeek) !== week
   return {
     change: { kind: 'place', taskId: task.id, week, day: draft.day, ...(otherWeek && { task }) },
-    message: `Moved to ${weekdayAndDate(draft.day, today)}.`,
+    message: `Moved to ${dateLabel(draft.day, today, 'short')}.`,
+    day: draft.day,
   }
 }
 
@@ -202,14 +212,15 @@ function waitingMoveFor(
   draft: Draft,
   today: string,
   thisWeek: string,
-): { change: SheetChange; message: string } | undefined {
+): Move | undefined {
   if (draft.when === 'bank') {
     return { change: { kind: 'toBank', taskId: task.id, week: thisWeek, task }, message: "In this week's bank." }
   }
   if (draft.day === null) return undefined
   return {
     change: { kind: 'place', taskId: task.id, week: thisWeek, day: draft.day, task },
-    message: `Set for ${weekdayAndDate(draft.day, today)}.`,
+    message: `Set for ${dateLabel(draft.day, today, 'short')}.`,
+    day: draft.day,
   }
 }
 

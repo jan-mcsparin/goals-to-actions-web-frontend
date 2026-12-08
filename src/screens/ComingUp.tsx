@@ -9,6 +9,7 @@ import '../components/BackLink.css'
 import './ComingUp.css'
 
 type ComingUpProps = {
+  today: string
   // Where back goes: the week it was opened from, or Today.
   backTo: 'Week' | 'Today'
   onBack: () => void
@@ -18,8 +19,8 @@ type ComingUpProps = {
 }
 
 // The next 12 weeks at a glance (spec 083). Read online only; a tap opens a day, a goal or a week.
-export function ComingUp({ backTo, onBack, onOpenDay, onOpenGoal, onShowWeek }: ComingUpProps) {
-  const { weeks, failed, toggle } = useComingUp()
+export function ComingUp({ today, backTo, onBack, onOpenDay, onOpenGoal, onShowWeek }: ComingUpProps) {
+  const { weeks, failed, toggle } = useComingUp(today)
 
   function open(row: ComingUpRow) {
     if ('day' in row.opens) onOpenDay(row.opens.day)

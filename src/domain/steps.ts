@@ -1,7 +1,8 @@
 // A one-off goal's steps: its tasks, as the goal's page lists them (spec 031). Each row says where
 // the step is; the count is worked out here from the steps as shown, so it agrees with the list
 // before the queue sends (a display count, not a planning rule: ADR-008).
-import { fromLocalDay, mondayOfDay, weekAfter, weekDoneIn, weekForDay } from '../api/dates.ts'
+import { mondayOfDay, weekAfter, weekDoneIn, weekForDay } from '../api/dates.ts'
+import { dateLabel } from './dateLabel.ts'
 import type { Task, Week } from '../api/types.ts'
 import { edited, newTask, type Change } from './replay.ts'
 import { checkedOff, inTheBank, isDone, placedOnDay, uncheckedOff } from './tasks.ts'
@@ -25,7 +26,7 @@ export function stepRows(steps: Task[], today: string, thisWeek = mondayOfDay(to
   return steps.map((step) => ({
     stepId: step.id,
     title: step.title,
-    line: isDone(step) ? 'Done' : whereLine(step, thisWeek),
+    line: isDone(step) ? 'Done' : whereLine(step, today, thisWeek),
     done: isDone(step),
     waiting: step.week === null,
     tickable: step.week === null || step.week <= thisWeek,
@@ -68,8 +69,9 @@ export function reordered(steps: Pick<Task, 'id'>[], stepId: string, direction: 
 // after a mid-week wrap-up (spec 118).
 export type CurrentWeek = { week: string; days: Pick<Week['days'][number], 'day'>[] }
 
-// The queue's changes to this goal's steps, over the goal's last read (ADR-010).
-export function replaySteps(steps: Task[], changes: Change[], goalId: string, current?: CurrentWeek): Task[] {
+// The queue's changes to a goal's tasks (its steps), over the goal's last read (ADR-010). With
+// no goal, the same for the tasks under none (Keep life running's To do).
+export function replayTasks(tasks: Task[], changes: Change[], goalId: string | null, current?: CurrentWeek): Task[] {
   return changes.reduce((shown, change) => {
     switch (change.kind) {
       case 'checkOff':
@@ -89,12 +91,12 @@ export function replaySteps(steps: Task[], changes: Change[], goalId: string, cu
       case 'edit':
         return withStep(shown, change.taskId, (step) => edited(step, change.edit))
       case 'addTask':
-        if (change.task.goalId !== goalId || shown.some((step) => step.id === change.taskId)) return shown
+        if ((change.task.goalId ?? null) !== goalId || shown.some((step) => step.id === change.taskId)) return shown
         return [...shown, newTask(change.taskId, change.task, change.goalLabel, change.place)]
       default:
         return shown
     }
-  }, steps)
+  }, tasks)
 }
 
 function withStep(steps: Task[], stepId: string, change: (step: Task) => Task): Task[] {
@@ -108,14 +110,10 @@ function onTickedDay(step: Task, day: string, current: CurrentWeek | undefined):
   return { ...step, week, plannedDay: day }
 }
 
-function whereLine(step: Task, thisWeek: string): string {
-  if (step.plannedDay) return step.timeOfDay ? `${shortDay(step.plannedDay)} ${timeLabel(step.timeOfDay)}` : shortDay(step.plannedDay)
-  if (step.week === null) return step.dueDate ? `Not in a week yet · due ${shortDay(step.dueDate)}` : 'Not in a week yet'
+function whereLine(step: Task, today: string, thisWeek: string): string {
+  if (step.plannedDay) return step.timeOfDay ? `${dateLabel(step.plannedDay, today, 'short')} ${timeLabel(step.timeOfDay)}` : dateLabel(step.plannedDay, today, 'short')
+  if (step.week === null) return step.dueDate ? `Not in a week yet · due ${dateLabel(step.dueDate, today, 'short')}` : 'Not in a week yet'
   if (step.week <= thisWeek) return "In this week's bank"
-  return step.week === weekAfter(thisWeek) ? "In next week's bank" : `In the bank, week of ${shortDay(step.week)}`
+  return step.week === weekAfter(thisWeek) ? "In next week's bank" : `In the bank, week of ${dateLabel(step.week, today, 'short')}`
 }
 
-// "Wed, Dec 2"
-function shortDay(day: string): string {
-  return fromLocalDay(day).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })
-}

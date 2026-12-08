@@ -490,12 +490,12 @@ describe('Aspiration, deleting it', () => {
     await waitFor(() => expect(onBack).toHaveBeenCalled())
     cleanup()
 
-    render(<Aspirations onOpenAspiration={vi.fn()} onOpenGoal={vi.fn()} onOpenUpkeep={vi.fn()} onOpenSettings={vi.fn()} onStart={vi.fn()} />)
+    render(<Aspirations today="2026-11-11" onOpenAspiration={vi.fn()} onOpenGoal={vi.fn()} onOpenUpkeep={vi.fn()} onOpenSettings={vi.fn()} onStart={vi.fn()} />)
     const other = await screen.findByRole('region', { name: 'Other goals' })
     expect(within(other).getByText('Be strong')).toBeDefined()
     expect(screen.queryByRole('region', { name: 'Be fit' })).toBeNull()
 
-    render(<Upkeep today={TODAY} onBack={vi.fn()} />)
+    render(<Upkeep today={TODAY} onBack={vi.fn()} onAddRecurring={() => {}} />)
     expect(await screen.findByText('Stretch')).toBeDefined()
   })
 

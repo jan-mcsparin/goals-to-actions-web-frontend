@@ -24,7 +24,7 @@ afterEach(() => {
 
 describe('useComingUp', () => {
   it('reads the 12 weeks once, with the first two open', async () => {
-    const { result } = renderHook(() => useComingUp())
+    const { result } = renderHook(() => useComingUp('2026-11-11'))
 
     await waitFor(() => expect(result.current.weeks).toHaveLength(12))
     expect(getComingUp).toHaveBeenCalledTimes(1)
@@ -33,13 +33,13 @@ describe('useComingUp', () => {
   })
 
   it('is never stored: a second visit shows nothing until it has read again', async () => {
-    const first = renderHook(() => useComingUp())
+    const first = renderHook(() => useComingUp('2026-11-11'))
     await waitFor(() => expect(first.result.current.weeks).toBeDefined())
     first.unmount()
 
     let answer: (value: Awaited<ReturnType<typeof getComingUp>>) => void = () => {}
     vi.mocked(getComingUp).mockImplementationOnce(() => new Promise((resolve) => (answer = resolve)))
-    const second = renderHook(() => useComingUp())
+    const second = renderHook(() => useComingUp('2026-11-11'))
 
     expect(second.result.current.weeks).toBeUndefined()
     expect(second.result.current.failed).toBeUndefined()
@@ -48,7 +48,7 @@ describe('useComingUp', () => {
   })
 
   it('opens and closes a week', async () => {
-    const { result } = renderHook(() => useComingUp())
+    const { result } = renderHook(() => useComingUp('2026-11-11'))
     await waitFor(() => expect(result.current.weeks).toBeDefined())
 
     act(() => result.current.toggle('2026-11-30'))
@@ -59,7 +59,7 @@ describe('useComingUp', () => {
 
   it('reads again after something is added, keeping what it shows meanwhile', async () => {
     let revision = 0
-    const { result, rerender } = renderHook(() => useComingUp(), {
+    const { result, rerender } = renderHook(() => useComingUp('2026-11-11'), {
       wrapper: ({ children }: { children: ReactNode }) => <DataRevision value={revision}>{children}</DataRevision>,
     })
     await waitFor(() => expect(result.current.weeks).toHaveLength(12))
@@ -77,7 +77,7 @@ describe('useComingUp', () => {
 
   it('keeps what it shows when a later read fails', async () => {
     let revision = 0
-    const { result, rerender } = renderHook(() => useComingUp(), {
+    const { result, rerender } = renderHook(() => useComingUp('2026-11-11'), {
       wrapper: ({ children }: { children: ReactNode }) => <DataRevision value={revision}>{children}</DataRevision>,
     })
     await waitFor(() => expect(result.current.weeks).toHaveLength(12))
@@ -94,7 +94,7 @@ describe('useComingUp', () => {
   it('says it needs a connection when the read fails', async () => {
     vi.mocked(getComingUp).mockRejectedValueOnce(new TypeError('Failed to fetch'))
 
-    const { result } = renderHook(() => useComingUp())
+    const { result } = renderHook(() => useComingUp('2026-11-11'))
 
     await waitFor(() =>
       expect(result.current.failed).toBe("Coming up needs a connection. It'll show once you're back online."),

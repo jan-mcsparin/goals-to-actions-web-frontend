@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { NewTask } from '../api/types.ts'
 import { aTask } from '../test/tasks.ts'
 import type { Change } from './replay.ts'
-import { orderLine, reordered, replaySteps, stepCount, stepHeading, stepPlace, stepRows } from './steps.ts'
+import { orderLine, reordered, replayTasks, stepCount, stepHeading, stepPlace, stepRows } from './steps.ts'
 
 const GOAL = 'goal-garage'
 const CHECK_OFF = { completedAt: '2026-11-11T16:00:00.000Z', completedOn: '2026-11-11', valueLogged: null }
@@ -100,47 +100,47 @@ describe("a step's place in the hand order", () => {
   })
 })
 
-describe('replaySteps after a Thursday wrap-up (spec 118)', () => {
+describe('replayTasks after a Thursday wrap-up (spec 118)', () => {
   const current = { week: '2026-11-16', days: [{ day: '2026-11-12' }] }
 
   it('puts a step placed on a leftover day in the new week', () => {
     const change: Change = { kind: 'place', id: 'c1', taskId: 'step', week: '2026-11-16', day: '2026-11-14' }
 
-    expect(replaySteps([aStep('step')], [change], GOAL, current)[0]).toMatchObject({ week: '2026-11-16', plannedDay: '2026-11-14' })
+    expect(replayTasks([aStep('step')], [change], GOAL, current)[0]).toMatchObject({ week: '2026-11-16', plannedDay: '2026-11-14' })
   })
 
   it("puts a waiting step done today in the new week, and one done before the wrap-up in that day's week", () => {
     const today = { ...CHECK_OFF, completedOn: '2026-11-12' }
     const before = { ...CHECK_OFF, completedOn: '2026-11-10' }
 
-    expect(replaySteps([aStep('a')], [{ kind: 'checkOff', id: 'c1', taskId: 'a', checkOff: today }], GOAL, current)[0].week).toBe('2026-11-16')
-    expect(replaySteps([aStep('b')], [{ kind: 'checkOff', id: 'c2', taskId: 'b', checkOff: before }], GOAL, current)[0].week).toBe('2026-11-09')
+    expect(replayTasks([aStep('a')], [{ kind: 'checkOff', id: 'c1', taskId: 'a', checkOff: today }], GOAL, current)[0].week).toBe('2026-11-16')
+    expect(replayTasks([aStep('b')], [{ kind: 'checkOff', id: 'c2', taskId: 'b', checkOff: before }], GOAL, current)[0].week).toBe('2026-11-09')
   })
 })
 
-describe('replaySteps', () => {
+describe('replayTasks', () => {
   const waiting = aStep('waiting')
   const banked = aStep('banked', { week: '2026-11-09' })
 
   it('ticks and unticks a step, a waiting one landing on the day it was ticked', () => {
-    const ticked = replaySteps([waiting, banked], [{ kind: 'checkOff', id: 'c1', taskId: 'waiting', checkOff: CHECK_OFF }], GOAL)
+    const ticked = replayTasks([waiting, banked], [{ kind: 'checkOff', id: 'c1', taskId: 'waiting', checkOff: CHECK_OFF }], GOAL)
 
     expect(ticked[0]).toMatchObject({ state: 'done', week: '2026-11-09', plannedDay: '2026-11-11' })
     expect(ticked[1]).toBe(banked)
-    const unticked = replaySteps(ticked, [{ kind: 'uncheck', id: 'c2', taskId: 'waiting' }], GOAL)
+    const unticked = replayTasks(ticked, [{ kind: 'uncheck', id: 'c2', taskId: 'waiting' }], GOAL)
     expect(unticked[0]).toMatchObject({ state: 'open', completedOn: null })
   })
 
   it("puts a step on a day, in that day's week", () => {
     const change: Change = { kind: 'place', id: 'c1', taskId: 'waiting', week: '2026-11-09', day: '2026-11-18', task: waiting }
 
-    expect(replaySteps([waiting], [change], GOAL)[0]).toMatchObject({ week: '2026-11-16', plannedDay: '2026-11-18', placedByHand: true })
+    expect(replayTasks([waiting], [change], GOAL)[0]).toMatchObject({ week: '2026-11-16', plannedDay: '2026-11-18', placedByHand: true })
   })
 
   it("adds a new step for this goal last, and leaves another goal's task out", () => {
     const added = (taskId: string, task: NewTask): Change => ({ kind: 'addTask', id: `c-${taskId}`, taskId, task, goalLabel: null, place: null })
 
-    const steps = replaySteps(
+    const steps = replayTasks(
       [waiting],
       [
         added('new', { title: 'Book the movers', goalId: GOAL, dueDate: '2026-12-04' }),
@@ -156,8 +156,16 @@ describe('replaySteps', () => {
     ])
   })
 
+  it('with no goal, adds the new tasks under no goal: the loose ones Keep life running lists (M9)', () => {
+    const added = (taskId: string, task: NewTask): Change => ({ kind: 'addTask', id: `c-${taskId}`, taskId, task, goalLabel: null, place: null })
+
+    const tasks = replayTasks([], [added('vet', { title: 'Call the vet' }), added('lift', { title: 'Lift', goalId: 'goal-strong' })], null)
+
+    expect(tasks.map((task) => task.id)).toEqual(['vet'])
+  })
+
   it('takes a new step where it is expected to go: a bank, or a day', () => {
-    const steps = replaySteps(
+    const steps = replayTasks(
       [],
       [{ kind: 'addTask', id: 'c1', taskId: 'new', task: { title: 'Pack', goalId: GOAL }, goalLabel: null, place: { week: '2026-11-09', day: null } }],
       GOAL,
@@ -175,7 +183,7 @@ describe('replaySteps', () => {
       { kind: 'edit', id: 'c4', taskId: 'day', edit: { title: 'Book the condo', dueDate: null, timeOfDay: null } },
     ]
 
-    const shown = replaySteps(steps, changes, GOAL)
+    const shown = replayTasks(steps, changes, GOAL)
 
     expect(shown.map((step) => [step.id, step.title, step.week, step.plannedDay])).toEqual([
       ['day', 'Book the condo', '2026-11-30', null],

@@ -26,7 +26,7 @@ export type UseComingUp = {
   toggle: (week: string) => void
 }
 
-export function useComingUp(): UseComingUp {
+export function useComingUp(today: string): UseComingUp {
   const [read, setRead] = useState<ComingUpRead>()
   const [failed, setFailed] = useState<string>()
   // The weeks tapped open or closed, against how they start.
@@ -52,13 +52,13 @@ export function useComingUp(): UseComingUp {
     () =>
       read?.weeks.map((week, index) => ({
         week: week.week,
-        range: weekRange(week.week),
+        range: weekRange(week.week, today),
         marker: markerLine(week),
         counts: week.counts,
         isOpen: initiallyOpen(index) !== toggled.has(week.week),
         days: comingUpDays(week, read.oneOffGoalIds),
       })),
-    [read, toggled],
+    [read, toggled, today],
   )
 
   function toggle(week: string) {

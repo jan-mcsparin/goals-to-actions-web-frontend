@@ -1,9 +1,9 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { answerQuitDay, checkOffTask, createGoal, deleteGoal, deleteMilestone, getGoal, getWeek, NotFoundError, pauseGoal, planNextWeek, setWeeklyTarget, updateGoal, updateMilestone, wrapUpWeek } from '../api/client.ts'
+import { answerQuitDay, checkOffTask, createGoal, deleteGoal, deleteMilestone, getGoal, getWeek, NotFoundError, pauseGoal, planNextWeek, resumeGoal, setWeeklyTarget, updateGoal, updateMilestone, wrapUpWeek } from '../api/client.ts'
 import { resetStore, store } from '../api/mockStore.ts'
-import { queued, resetQueue } from '../api/queue.ts'
+import { enqueue, queued, resetQueue } from '../api/queue.ts'
 import { deadlineMin } from '../domain/goalEdit.ts'
 import { planStore } from '../storage/planStore.ts'
 import type { GoalOrigin } from '../hooks/useNavigation.ts'
@@ -20,6 +20,8 @@ vi.mock('../api/client.ts', async (importOriginal) => {
     deleteGoal: vi.fn(actual.deleteGoal),
     updateGoal: vi.fn(actual.updateGoal),
     pauseGoal: vi.fn(actual.pauseGoal),
+    checkOffTask: vi.fn(actual.checkOffTask),
+    resumeGoal: vi.fn(actual.resumeGoal),
     updateMilestone: vi.fn(actual.updateMilestone),
   }
 })
@@ -50,6 +52,7 @@ function renderGoal(goalId = 'goal-strong', from: GoalOrigin = { screen: 'aspira
   const onOpenAspiration = vi.fn()
   const onNotFound = vi.fn()
   const onKeepGoing = vi.fn()
+  const onOpenDay = vi.fn()
   const view = render(
     <GoalDetail
       goalId={goalId}
@@ -59,9 +62,10 @@ function renderGoal(goalId = 'goal-strong', from: GoalOrigin = { screen: 'aspira
       onOpenAspiration={onOpenAspiration}
       onNotFound={onNotFound}
       onKeepGoing={onKeepGoing}
+      onOpenDay={onOpenDay}
     />,
   )
-  return { ...view, onBack, onOpenAspiration, onNotFound, onKeepGoing }
+  return { ...view, onBack, onOpenAspiration, onNotFound, onKeepGoing, onOpenDay }
 }
 
 // Every milestone on the timeline, not the condensed view.
@@ -510,7 +514,7 @@ describe('GoalDetail, the not-yet card', () => {
     expect(within(card).getByText('Bench 155, squat 300, deadlift 345')).toBeDefined()
     expect(
       within(card).getByText(
-        'You started at bench 145, squat 275, deadlift 315. Now: bench 152, squat 300, deadlift 340.',
+        'You started at “Bench 145, squat 275, deadlift 315”. Now: “Bench 152, squat 300, deadlift 340”.',
       ),
     ).toBeDefined()
   })
@@ -593,7 +597,45 @@ describe('GoalDetail, checking in', () => {
     await user.click(within(sheet).getByRole('button', { name: 'Not yet' }))
 
     const card = screen.getByRole('region', { name: 'Not yet' })
-    expect(within(card).getByText('You started at 5k in 31 minutes. Now: 10k in 57 minutes.')).toBeDefined()
+    expect(within(card).getByText('You started at “5k in 31 minutes”. Now: “10k in 57 minutes”.')).toBeDefined()
+  })
+
+  it('after a not yet, the sheet stays open with what comes next (M5)', async () => {
+    const user = userEvent.setup()
+    renderGoal('goal-endurance')
+
+    await user.click(within(await screen.findByRole('region', { name: 'Next check-in' })).getByRole('button', { name: 'Check in' }))
+    const sheet = screen.getByRole('dialog', { name: 'Run 10k in under 55 minutes' })
+    await user.type(within(sheet).getByRole('textbox', { name: 'Result (optional)' }), '10k in 57 minutes')
+    await user.click(within(sheet).getByRole('button', { name: 'Not yet' }))
+
+    expect(screen.getByRole('dialog', { name: 'Run 10k in under 55 minutes' })).toBe(sheet)
+    // Focus goes to the heading, so a screen reader starts again from the top of the new content.
+    expect(document.activeElement).toBe(within(sheet).getByRole('heading', { name: 'Run 10k in under 55 minutes' }))
+    expect(within(sheet).queryByRole('textbox')).toBeNull()
+    expect(within(sheet).getByText('You started at “5k in 31 minutes”. Now: “10k in 57 minutes”.')).toBeDefined()
+    expect(within(sheet).getAllByRole('button').map((button) => button.textContent)).toEqual([
+      'Keep the date',
+      'Move the date',
+      'Adjust the milestone',
+    ])
+
+    await user.click(within(sheet).getByRole('button', { name: 'Move the date' }))
+    expect(screen.getByRole('dialog', { name: 'Move the date' })).toBeDefined()
+    expect(screen.queryByRole('dialog', { name: 'Run 10k in under 55 minutes' })).toBeNull()
+  })
+
+  it('keep the date from the sheet closes it, and the card goes (M5)', async () => {
+    const user = userEvent.setup()
+    renderGoal('goal-endurance')
+
+    await user.click(within(await screen.findByRole('region', { name: 'Next check-in' })).getByRole('button', { name: 'Check in' }))
+    const sheet = screen.getByRole('dialog', { name: 'Run 10k in under 55 minutes' })
+    await user.click(within(sheet).getByRole('button', { name: 'Not yet' }))
+    await user.click(within(sheet).getByRole('button', { name: 'Keep the date' }))
+
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(screen.queryByRole('region', { name: 'Not yet' })).toBeNull()
   })
 
   it('with every milestone hit, hitting the goal itself marks it reached', async () => {
@@ -749,6 +791,36 @@ describe('GoalDetail, pause and end', () => {
     await user.click(screen.getByRole('button', { name: 'Resume' }))
     expect(await screen.findByText('Building')).toBeDefined()
     expect(screen.getByRole('button', { name: 'Pause' })).toBeDefined()
+  })
+
+  it('says what left this week on Pause, and a tap on that undoes it (H7)', async () => {
+    const week = await getWeek()
+    await planStore().weeks.put(week.week, week)
+    const left = week.tasks.filter((task) => task.goalId === 'goal-strong' && task.state === 'open').length
+    const user = userEvent.setup()
+    renderGoal()
+
+    await user.click(await screen.findByRole('button', { name: 'Pause' }))
+    const line = `Paused. Its ${left} sessions left this week. Tap to undo.`
+    await user.click(await screen.findByRole('button', { name: line }))
+
+    expect(await screen.findByText('Building')).toBeDefined()
+    expect(screen.getByRole('button', { name: 'Pause' })).toBeDefined()
+    expect(resumeGoal).toHaveBeenCalledWith('goal-strong')
+  })
+
+  it("doesn't count a session ticked off while it waits to send", async () => {
+    const week = await getWeek()
+    await planStore().weeks.put(week.week, week)
+    const open = week.tasks.filter((task) => task.goalId === 'goal-strong' && task.state === 'open')
+    vi.mocked(checkOffTask).mockRejectedValueOnce(new Error('offline'))
+    await enqueue({ kind: 'checkOff', id: 'c1', taskId: open[0].id, checkOff: { completedOn: TODAY, completedAt: `${TODAY}T09:00:00` } })
+    const user = userEvent.setup()
+    renderGoal()
+
+    await user.click(await screen.findByRole('button', { name: 'Pause' }))
+    const left = open.length - 1
+    expect(await screen.findByText(`Paused. Its ${left === 1 ? 'session' : `${left} sessions`} left this week. Tap to undo.`)).toBeDefined()
   })
 
   it('ends as reached from a sheet that leads with what was achieved', async () => {
@@ -1072,7 +1144,8 @@ describe("GoalDetail, a one-off goal's steps (spec 031)", () => {
 
   it('puts a waiting step on a day from its sheet, shown at once', async () => {
     const user = userEvent.setup()
-    const section = await steps()
+    const { onOpenDay } = renderGoal('goal-garage', { screen: 'aspirations' })
+    const section = await screen.findByRole('region', { name: 'Steps' })
 
     const sheet = await openStep(section, 'Put up the shelves', 'Step 6 of 6')
     await user.click(within(sheet).getByRole('radio', { name: 'On a day' }))
@@ -1085,6 +1158,8 @@ describe("GoalDetail, a one-off goal's steps (spec 031)", () => {
     expect(queued()[0]).toMatchObject({ kind: 'place', taskId: 'task-shelves-up', day: '2026-11-13' })
     expect(await within(section).findAllByText('Fri, Nov 13')).toHaveLength(2)
     expect(screen.getByText('Set for Fri, Nov 13.')).toBeDefined()
+    await user.click(screen.getByRole('button', { name: 'Set for Fri, Nov 13.' }))
+    expect(onOpenDay).toHaveBeenCalledWith('2026-11-13')
   })
 
   it("puts a waiting step in this week's bank, and sends one on a day Later", async () => {
