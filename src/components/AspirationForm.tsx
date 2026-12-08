@@ -10,6 +10,9 @@ type AspirationFormProps = {
   onSave: () => void
 }
 
+// What an aspiration is, under the fields (#117).
+export const ASPIRATION_LINE = 'Who you want to be, or what you want your life to have. You’ll add goals under it next.'
+
 // The Add sheet's Aspiration tab. Only the name is required; it saves without
 // a why, and nothing asks for one later. Focus stays on the tab, so no
 // keyboard comes up until the person taps a field.
@@ -36,7 +39,14 @@ export function AspirationForm({ draft, canSave, message, onChange, onSave }: As
       />
 
       <label htmlFor={whyId}>What would this give you? (optional)</label>
-      <textarea id={whyId} rows={3} value={draft.why} onChange={(event) => onChange({ why: event.target.value })} />
+      <textarea
+        id={whyId}
+        rows={3}
+        value={draft.why}
+        placeholder="Keep up with my kids, and ski for decades"
+        onChange={(event) => onChange({ why: event.target.value })}
+      />
+      <p className="edit-form-note">{ASPIRATION_LINE}</p>
 
       {message && (
         <p className="edit-form-note" role="status">

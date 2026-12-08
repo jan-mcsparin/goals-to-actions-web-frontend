@@ -77,10 +77,10 @@ describe('editChoices', () => {
 })
 
 describe('editFields and typeLine', () => {
-  it('asks a one-off goal Done when, and not where it started', () => {
+  it('asks a one-off goal Done when, and not where it started; the others get their type’s example', () => {
     expect(editFields('oneOff')).toEqual({ lineLabel: 'Done when', baseline: false })
-    expect(editFields('building')).toEqual({ lineLabel: 'How you’ll know you’ve got there', baseline: true })
-    expect(editFields('quitting')).toEqual({ lineLabel: 'How you’ll know you’ve got there', baseline: true })
+    expect(editFields('building')).toEqual({ lineLabel: 'How you’ll know you’ve got there', baseline: true, baselineExample: '10k in 58 minutes' })
+    expect(editFields('quitting')).toEqual({ lineLabel: 'How you’ll know you’ve got there', baseline: true, baselineExample: 'Most nights' })
   })
 
   it('says the type can’t change', () => {

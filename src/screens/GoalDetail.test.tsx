@@ -265,9 +265,9 @@ describe('GoalDetail, weekly target sheet', () => {
     await user.click(within(target).getByRole('button', { name: 'Edit weekly target' }))
 
     const sheet = screen.getByRole('dialog', { name: 'Weekly target' })
-    const amount = within(sheet).getByRole('textbox', { name: 'How many' })
+    const amount = within(sheet).getByRole('textbox', { name: 'How many a week' })
     expect(amount).toHaveProperty('value', '3')
-    expect(within(sheet).getByRole('textbox', { name: 'Unit' })).toHaveProperty('value', 'lifting sessions')
+    expect(within(sheet).getByRole('textbox', { name: 'Of what' })).toHaveProperty('value', 'lifting sessions')
     await user.clear(amount)
     await user.type(amount, '4')
     await user.click(within(sheet).getByRole('button', { name: 'Save' }))
@@ -285,12 +285,12 @@ describe('GoalDetail, weekly target sheet', () => {
     const save = within(sheet).getByRole('button', { name: 'Save' })
     expect(save).toHaveProperty('disabled', true)
 
-    await user.type(within(sheet).getByRole('textbox', { name: 'How many' }), '2.5')
-    await user.type(within(sheet).getByRole('textbox', { name: 'Unit' }), 'clean meals')
+    await user.type(within(sheet).getByRole('textbox', { name: 'How many a week' }), '2.5')
+    await user.type(within(sheet).getByRole('textbox', { name: 'Of what' }), 'clean meals')
     expect(save).toHaveProperty('disabled', true)
 
-    await user.clear(within(sheet).getByRole('textbox', { name: 'How many' }))
-    await user.type(within(sheet).getByRole('textbox', { name: 'How many' }), '2')
+    await user.clear(within(sheet).getByRole('textbox', { name: 'How many a week' }))
+    await user.type(within(sheet).getByRole('textbox', { name: 'How many a week' }), '2')
     await user.click(save)
 
     expect(await screen.findByText('2 clean meals')).toBeDefined()
@@ -304,7 +304,7 @@ describe('GoalDetail, weekly target sheet', () => {
     const sheet = screen.getByRole('dialog', { name: 'Weekly target' })
     expect(within(sheet).getByRole('radio', { name: 'Count' })).toHaveProperty('checked', true)
     await user.click(within(sheet).getByRole('radio', { name: 'Amount' }))
-    expect(within(sheet).queryByRole('textbox', { name: 'How many' })).toBeNull()
+    expect(within(sheet).queryByRole('textbox', { name: 'How many a week' })).toBeNull()
     const save = within(sheet).getByRole('button', { name: 'Save' })
     expect(save).toHaveProperty('disabled', true)
 
@@ -330,10 +330,10 @@ describe('GoalDetail, weekly target sheet', () => {
     await user.click(within(target).getByRole('button', { name: 'Edit weekly target' }))
     const sheet = screen.getByRole('dialog', { name: 'Weekly target' })
     await user.click(within(sheet).getByRole('radio', { name: 'Count' }))
-    await user.clear(within(sheet).getByRole('textbox', { name: 'How many' }))
-    await user.type(within(sheet).getByRole('textbox', { name: 'How many' }), '3')
-    await user.clear(within(sheet).getByRole('textbox', { name: 'Unit' }))
-    await user.type(within(sheet).getByRole('textbox', { name: 'Unit' }), 'runs')
+    await user.clear(within(sheet).getByRole('textbox', { name: 'How many a week' }))
+    await user.type(within(sheet).getByRole('textbox', { name: 'How many a week' }), '3')
+    await user.clear(within(sheet).getByRole('textbox', { name: 'Of what' }))
+    await user.type(within(sheet).getByRole('textbox', { name: 'Of what' }), 'runs')
     await user.click(within(sheet).getByRole('button', { name: 'Save' }))
 
     expect(within(target).queryByText(/of 25 runs/)).toBeNull()
@@ -358,7 +358,7 @@ describe('GoalDetail, weekly target sheet', () => {
 
     await user.click(await screen.findByRole('button', { name: 'Edit weekly target' }))
     const sheet = screen.getByRole('dialog', { name: 'Weekly target' })
-    await user.type(within(sheet).getByRole('textbox', { name: 'How many' }), '0')
+    await user.type(within(sheet).getByRole('textbox', { name: 'How many a week' }), '0')
     await user.click(within(sheet).getByRole('button', { name: 'Cancel' }))
 
     expect(screen.queryByRole('dialog')).toBeNull()
@@ -835,8 +835,8 @@ describe('GoalDetail, a failed load or save', () => {
     const target = await screen.findByRole('region', { name: 'Weekly target' })
     await user.click(within(target).getByRole('button', { name: 'Edit weekly target' }))
     const sheet = screen.getByRole('dialog', { name: 'Weekly target' })
-    await user.clear(within(sheet).getByRole('textbox', { name: 'How many' }))
-    await user.type(within(sheet).getByRole('textbox', { name: 'How many' }), '4')
+    await user.clear(within(sheet).getByRole('textbox', { name: 'How many a week' }))
+    await user.type(within(sheet).getByRole('textbox', { name: 'How many a week' }), '4')
     await user.click(within(sheet).getByRole('button', { name: 'Save' }))
 
     const message = await screen.findByRole('status')

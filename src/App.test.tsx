@@ -472,8 +472,8 @@ it("changes Week's count when a goal's weekly target changes", async () => {
 
   await user.click(await screen.findByRole('button', { name: 'Edit weekly target' }))
   const sheet = screen.getByRole('dialog', { name: 'Weekly target' })
-  await user.clear(within(sheet).getByRole('textbox', { name: 'How many' }))
-  await user.type(within(sheet).getByRole('textbox', { name: 'How many' }), '4')
+  await user.clear(within(sheet).getByRole('textbox', { name: 'How many a week' }))
+  await user.type(within(sheet).getByRole('textbox', { name: 'How many a week' }), '4')
   await user.click(within(sheet).getByRole('button', { name: 'Save' }))
   await user.click(screen.getByRole('button', { name: 'Week' }))
 
@@ -664,11 +664,10 @@ describe('the Add sheet', () => {
     it("opens the goal's page, and back goes to its aspiration", async () => {
       const user = await addGoal(async (user) => {
         await user.click(screen.getByRole('button', { name: 'Building' }))
-        await user.type(screen.getByRole('textbox', { name: 'Goal' }), 'Be strong 2: bench 185')
-        await screen.findByRole('option', { name: 'Be fit' })
-        await user.selectOptions(screen.getByRole('combobox', { name: "What's this for?" }), 'Be fit')
-        await user.type(screen.getByRole('textbox', { name: 'How many' }), '3')
-        await user.type(screen.getByRole('textbox', { name: 'Unit' }), 'lifting sessions')
+        await user.type(screen.getByRole('textbox', { name: 'Goal' }), 'Be strong 2')
+        await user.type(screen.getByRole('textbox', { name: 'How you’ll know you’ve got there' }), 'bench 185')
+        await user.click(await screen.findByRole('radio', { name: 'Be fit' }))
+        await user.type(screen.getByRole('textbox', { name: 'Of what' }), 'lifting sessions')
       })
 
       expect(await screen.findByRole('heading', { level: 1, name: 'Be strong 2' })).toBeDefined()
@@ -681,7 +680,8 @@ describe('the Add sheet', () => {
     it('goes back to the Aspirations tab from a goal with no aspiration', async () => {
       const user = await addGoal(async (user) => {
         await user.click(screen.getByRole('button', { name: 'One-off' }))
-        await user.type(screen.getByRole('textbox', { name: 'Goal' }), 'Paint the fence: both sides')
+        await user.type(screen.getByRole('textbox', { name: 'Goal' }), 'Paint the fence')
+        await user.type(screen.getByRole('textbox', { name: 'Done when' }), 'both sides')
       })
 
       expect(await screen.findByRole('heading', { level: 1, name: 'Paint the fence' })).toBeDefined()
@@ -693,9 +693,9 @@ describe('the Add sheet', () => {
     it("shows a building goal's weekly target on its page, and its sessions, named after the unit, in Week's bank", async () => {
       const user = await addGoal(async (user) => {
         await user.click(screen.getByRole('button', { name: 'Building' }))
-        await user.type(screen.getByRole('textbox', { name: 'Goal' }), 'Be strong 2: bench 185')
-        await user.type(screen.getByRole('textbox', { name: 'How many' }), '3')
-        await user.type(screen.getByRole('textbox', { name: 'Unit' }), 'lifting sessions')
+        await user.type(screen.getByRole('textbox', { name: 'Goal' }), 'Be strong 2')
+        await user.type(screen.getByRole('textbox', { name: 'How you’ll know you’ve got there' }), 'bench 185')
+        await user.type(screen.getByRole('textbox', { name: 'Of what' }), 'lifting sessions')
       })
 
       const target = await screen.findByRole('region', { name: 'Weekly target' })
@@ -715,8 +715,7 @@ describe('the Add sheet', () => {
     await user.click(screen.getByRole('button', { name: 'Building' }))
 
     expect(screen.getByRole('button', { name: 'Goal' }).getAttribute('aria-pressed')).toBe('true')
-    await screen.findByRole('option', { name: 'Be fit' })
-    expect(screen.getByRole('combobox', { name: "What's this for?" })).toHaveProperty('value', 'asp-fit')
+    expect(await screen.findByRole('radio', { name: 'Be fit' })).toHaveProperty('checked', true)
   })
 
   it("adds a recurring item for Be fit from Be fit's page and shows it there", async () => {
@@ -792,7 +791,7 @@ describe('the Add sheet', () => {
     await user.click(screen.getByRole('button', { name: 'Building' }))
     expect(screen.getByRole('button', { name: 'Goal' }).getAttribute('aria-pressed')).toBe('true')
     const aspiration = store.aspirations.find((row) => row.name === 'Be generous')!
-    expect(screen.getByRole('combobox', { name: "What's this for?" })).toHaveProperty('value', aspiration.id)
+    expect(screen.getByRole('radio', { name: aspiration.name })).toHaveProperty('checked', true)
   })
 
   it('shows a new aspiration last on the Aspirations tab after Done', async () => {

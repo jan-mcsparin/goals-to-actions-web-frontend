@@ -7,6 +7,8 @@ import './TargetFields.css'
 type TargetFieldsProps = {
   draft: TargetDraft
   onChange: (changes: Partial<TargetDraft>) => void
+  // The goal type's example unit, in place of the general one.
+  unitExample?: string
 }
 
 const KINDS: { value: TargetKind; label: string }[] = [
@@ -14,9 +16,9 @@ const KINDS: { value: TargetKind; label: string }[] = [
   { value: 'amount', label: 'Amount' },
 ]
 
-// A weekly target's fields: Count asks how many and the unit; Amount asks for a total, its unit
+// A weekly target's fields: Count asks how many a week and of what, side by side (#117); Amount asks for a total, its unit
 // and how many sessions. Switching keeps what's typed. Shared by the Goal form and the target sheet.
-export function TargetFields({ draft, onChange }: TargetFieldsProps) {
+export function TargetFields({ draft, onChange, unitExample }: TargetFieldsProps) {
   const kindName = useId()
   const sessionsId = useId()
   const amountId = useId()
@@ -37,7 +39,7 @@ export function TargetFields({ draft, onChange }: TargetFieldsProps) {
     <input
       id={unitId}
       value={draft.unit}
-      placeholder={isAmount ? 'miles, minutes, pages…' : 'sessions, runs, pages…'}
+      placeholder={isAmount ? 'miles, minutes, pages…' : (unitExample ?? 'sessions, runs, pages…')}
       autoComplete="off"
       maxLength={MOST_UNIT_LENGTH}
       onChange={(event) => onChange({ unit: event.target.value })}
@@ -79,12 +81,16 @@ export function TargetFields({ draft, onChange }: TargetFieldsProps) {
           {sessions}
         </>
       ) : (
-        <>
-          <label htmlFor={sessionsId}>How many</label>
-          {sessions}
-          <label htmlFor={unitId}>Unit</label>
-          {unit}
-        </>
+        <div className="target-count">
+          <div>
+            <label htmlFor={sessionsId}>How many a week</label>
+            {sessions}
+          </div>
+          <div>
+            <label htmlFor={unitId}>Of what</label>
+            {unit}
+          </div>
+        </div>
       )}
     </>
   )

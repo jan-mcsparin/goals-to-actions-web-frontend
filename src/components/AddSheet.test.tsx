@@ -249,12 +249,6 @@ describe('AddSheet', () => {
   })
 })
 
-// Finds the one element that reads exactly this, however its text is split
-// across tags ("Label:" is bold, the label isn't).
-function readsAs(text: string) {
-  return (_: string, element: Element | null) => element?.textContent === text
-}
-
 describe('AddSheet on the Goal tab', () => {
   async function openGoalTab() {
     const opened = await openSheet()
@@ -262,43 +256,57 @@ describe('AddSheet on the Goal tab', () => {
     return opened
   }
 
-  it('shows only the three types until one is picked, leaving focus on the tab', async () => {
+  function aspirationChip(name: string) {
+    return within(screen.getByRole('group', { name: 'What’s this for?' })).getByRole('radio', { name })
+  }
+
+  it('asks what kind of goal first: three cards that say what each is, leaving focus on the tab', async () => {
     await openGoalTab()
 
-    const types = screen.getByRole('group', { name: 'Type' })
-    expect(Array.from(types.querySelectorAll('button')).map((button) => button.textContent)).toEqual(['Building', 'Quitting', 'One-off'])
+    const kinds = screen.getByRole('group', { name: 'What kind of goal?' })
+    const cards = within(kinds).getAllByRole('button')
+    expect(cards.map((card) => card.getAttribute('aria-label'))).toEqual(['Building', 'Quitting', 'One-off'])
+    expect(screen.getByRole('button', { name: 'Building' }).textContent).toContain('Get better at something, week by week: lift more, run faster, save more.')
+    expect(screen.getByRole('button', { name: 'Quitting' }).textContent).toContain('Stop a habit and keep it stopped.')
+    expect(screen.getByRole('button', { name: 'One-off' }).textContent).toContain('Finish something once: a trip, a project, a move.')
     expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Goal' }))
     expect(screen.queryByRole('textbox')).toBeNull()
     expect(screen.queryByRole('button', { name: 'Save' })).toBeNull()
   })
 
-  it("doesn't move focus into the sentence when a type is picked, so no keyboard comes up", async () => {
+  it('keeps the type at the top once picked, with focus on it, so no keyboard comes up', async () => {
     const { user } = await openGoalTab()
 
     await user.click(screen.getByRole('button', { name: 'Building' }))
 
-    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Building' }))
+    const kinds = screen.getByRole('group', { name: 'Kind of goal' })
+    expect(within(kinds).getByRole('button', { name: 'Building' }).getAttribute('aria-pressed')).toBe('true')
+    expect(document.activeElement).toBe(within(kinds).getByRole('button', { name: 'Building' }))
+    expect(screen.getByText('Get better at something, week by week: lift more, run faster, save more.')).toBeDefined()
   })
 
-  it('shows the label and line back as the sentence is typed', async () => {
+  it.each([
+    ['Building', 'Run 10k in under 50 minutes', 'How you’ll know you’ve got there', 'A 10k in under 50:00', 'Where are you now? (optional)', '10k in 58 minutes'],
+    ['Quitting', 'No phone in bed', 'How you’ll know you’ve got there', 'A month of nights without it', 'How often now? (optional)', 'Most nights'],
+    ['One-off', 'Family trip to Yellowstone', 'Done when', 'Home, with the photos', undefined, undefined],
+  ])("shows a %s goal's own fields and examples, with no label line", async (type, goal, lineLabel, line, nowLabel, now) => {
     const { user } = await openGoalTab()
-    await user.click(screen.getByRole('button', { name: 'Building' }))
+    await user.click(screen.getByRole('button', { name: type }))
 
-    await user.type(screen.getByRole('textbox', { name: 'Goal' }), 'Be strong 2: bench 185')
-
-    const parts = document.getElementById(screen.getByRole('textbox', { name: 'Goal' }).getAttribute('aria-describedby')!)!
-    expect(within(parts).getByText(readsAs('Label: Be strong 2'))).toBeDefined()
-    expect(within(parts).getByText(readsAs('Line: bench 185'))).toBeDefined()
-    expect(screen.queryByRole('textbox', { name: "How will you know you've got there?" })).toBeNull()
+    expect(screen.getByRole('textbox', { name: 'Goal' }).getAttribute('placeholder')).toBe(goal)
+    expect(screen.getByRole('textbox', { name: lineLabel }).getAttribute('placeholder')).toBe(line)
+    if (nowLabel) expect(screen.getByRole('textbox', { name: nowLabel }).getAttribute('placeholder')).toBe(now)
+    else expect(screen.queryByRole('textbox', { name: /now\?/ })).toBeNull()
+    expect(screen.queryByText('Label:')).toBeNull()
   })
 
-  it('asks for the line in a second field when there is no colon, and needs both', async () => {
+  it('needs the goal and how you’ll know', async () => {
     const { user } = await openGoalTab()
     await user.click(screen.getByRole('button', { name: 'Quitting' }))
 
     await user.type(screen.getByRole('textbox', { name: 'Goal' }), 'Quit sugar')
     expect(screen.getByRole('button', { name: 'Save' })).toHaveProperty('disabled', true)
-    await user.type(screen.getByRole('textbox', { name: "How will you know you've got there?" }), '30 days without')
+    await user.type(screen.getByRole('textbox', { name: 'How you’ll know you’ve got there' }), '30 days without')
 
     expect(screen.getByRole('button', { name: 'Save' })).toHaveProperty('disabled', false)
   })
@@ -308,6 +316,8 @@ describe('AddSheet on the Goal tab', () => {
 
     await user.click(screen.getByRole('button', { name: 'Building' }))
     expect(screen.getByRole('group', { name: 'Weekly target' })).toBeDefined()
+    expect(screen.getByRole('textbox', { name: 'How many a week' })).toHaveProperty('value', '3')
+    expect(screen.getByRole('textbox', { name: 'Of what' }).getAttribute('placeholder')).toBe('runs')
     expect(screen.queryByLabelText('Start date')).toBeNull()
 
     await user.click(screen.getByRole('button', { name: 'Quitting' }))
@@ -323,10 +333,12 @@ describe('AddSheet on the Goal tab', () => {
   it('saves a building goal with an amount target', async () => {
     const { user } = await openGoalTab()
     await user.click(screen.getByRole('button', { name: 'Building' }))
-    await user.type(screen.getByRole('textbox', { name: 'Goal' }), 'Run far: a half marathon')
+    await user.type(screen.getByRole('textbox', { name: 'Goal' }), 'Run far')
+    await user.type(screen.getByRole('textbox', { name: 'How you’ll know you’ve got there' }), 'a half marathon')
     await user.click(screen.getByRole('radio', { name: 'Amount' }))
     await user.type(screen.getByRole('textbox', { name: 'Total' }), '25')
     await user.type(screen.getByRole('textbox', { name: 'Unit' }), 'miles')
+    await user.clear(screen.getByRole('textbox', { name: 'Sessions' }))
     await user.type(screen.getByRole('textbox', { name: 'Sessions' }), '4')
     await user.click(screen.getByRole('button', { name: 'Save' }))
 
@@ -334,16 +346,15 @@ describe('AddSheet on the Goal tab', () => {
     expect(store.weeklyTargets.find((target) => target.goalId === goal.id)).toMatchObject({ kind: 'amount', amount: 25, sessions: 4, unit: 'miles' })
   })
 
-  it('saves a building goal with its aspiration, baseline, target and deadline, and opens it', async () => {
+  it('saves a building goal with its aspiration, where it is now, 3 a week and a deadline, and opens it', async () => {
     const { user, onSaved } = await openGoalTab()
     await user.click(screen.getByRole('button', { name: 'Building' }))
-    await user.type(screen.getByRole('textbox', { name: 'Goal' }), 'Be strong 2: bench 185')
-    await waitFor(() => expect(screen.getByRole('option', { name: 'Be fit' })).toBeDefined())
+    await user.type(screen.getByRole('textbox', { name: 'Goal' }), 'Be strong 2')
+    await user.type(screen.getByRole('textbox', { name: 'How you’ll know you’ve got there' }), 'bench 185')
 
-    await user.selectOptions(screen.getByRole('combobox', { name: "What's this for?" }), 'Be fit')
+    await user.click(await screen.findByRole('radio', { name: 'Be fit' }))
     await user.type(screen.getByRole('textbox', { name: 'Where are you now? (optional)' }), 'bench 165')
-    await user.type(screen.getByRole('textbox', { name: 'How many' }), '3')
-    await user.type(screen.getByRole('textbox', { name: 'Unit' }), 'lifting sessions')
+    await user.type(screen.getByRole('textbox', { name: 'Of what' }), 'lifting sessions')
     await user.type(screen.getByLabelText('Deadline (optional)'), '2027-06-01')
     await user.click(screen.getByRole('button', { name: 'Save' }))
 
@@ -358,12 +369,17 @@ describe('AddSheet on the Goal tab', () => {
     expect(screen.queryByRole('dialog')).toBeNull()
   })
 
-  it('creates a new aspiration with the goal', async () => {
+  it('offers the aspirations as chips, then None, then a new one, which it creates with the goal', async () => {
     const { user, onSaved } = await openGoalTab()
     await user.click(screen.getByRole('button', { name: 'One-off' }))
-    await user.type(screen.getByRole('textbox', { name: 'Goal' }), 'Host Thanksgiving: 12 people fed')
+    await user.type(screen.getByRole('textbox', { name: 'Goal' }), 'Host Thanksgiving')
+    await user.type(screen.getByRole('textbox', { name: 'Done when' }), '12 people fed')
+    await screen.findByRole('radio', { name: 'Be fit' })
 
-    await user.selectOptions(screen.getByRole('combobox', { name: "What's this for?" }), 'New aspiration')
+    const chips = within(screen.getByRole('group', { name: 'What’s this for?' })).getAllByRole('radio')
+    expect(chips.slice(-2).map((chip) => chip.closest('label')?.textContent)).toEqual(['None', '+ New aspiration'])
+    expect(aspirationChip('None')).toHaveProperty('checked', true)
+    await user.click(aspirationChip('+ New aspiration'))
     expect(screen.getByRole('button', { name: 'Save' })).toHaveProperty('disabled', true)
     await user.type(screen.getByRole('textbox', { name: 'Aspiration name' }), 'Be generous')
     await user.click(screen.getByRole('button', { name: 'Save' }))
@@ -376,13 +392,14 @@ describe('AddSheet on the Goal tab', () => {
   it('keeps the goal typed when switching tabs', async () => {
     const { user } = await openGoalTab()
     await user.click(screen.getByRole('button', { name: 'Building' }))
-    await user.type(screen.getByRole('textbox', { name: 'Goal' }), 'Be strong 2: bench 185')
+    await user.type(screen.getByRole('textbox', { name: 'Goal' }), 'Be strong 2')
 
     await user.click(screen.getByRole('button', { name: 'Task' }))
     await user.click(screen.getByRole('button', { name: 'Goal' }))
 
     expect(screen.getByRole('button', { name: 'Building' }).getAttribute('aria-pressed')).toBe('true')
-    expect(screen.getByRole('textbox', { name: 'Goal' })).toHaveProperty('value', 'Be strong 2: bench 185')
+    expect(screen.getByRole('textbox', { name: 'Goal' })).toHaveProperty('value', 'Be strong 2')
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Goal' }))
   })
 })
 
@@ -393,8 +410,7 @@ describe('AddSheet opened for an aspiration', () => {
     expect(screen.getByRole('button', { name: 'Goal' }).getAttribute('aria-pressed')).toBe('true')
     expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Building' }))
     await user.click(screen.getByRole('button', { name: 'Building' }))
-    await screen.findByRole('option', { name: 'Be fit' })
-    expect(screen.getByRole('combobox', { name: "What's this for?" })).toHaveProperty('value', 'asp-fit')
+    expect(await screen.findByRole('radio', { name: 'Be fit' })).toHaveProperty('checked', true)
   })
 })
 
@@ -410,6 +426,7 @@ describe('AddSheet on the Aspiration tab', () => {
 
     expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Aspiration' }))
     expect(screen.getByRole('textbox', { name: 'What would this give you? (optional)' })).toBeDefined()
+    expect(screen.getByText('Who you want to be, or what you want your life to have. You’ll add goals under it next.')).toBeDefined()
     expect(screen.getByRole('button', { name: 'Save' })).toHaveProperty('disabled', true)
     await user.type(screen.getByRole('textbox', { name: 'Name' }), 'Be generous')
     expect(screen.getByRole('button', { name: 'Save' })).toHaveProperty('disabled', false)
@@ -443,7 +460,7 @@ describe('AddSheet on the Aspiration tab', () => {
     const aspiration = store.aspirations.find((row) => row.name === 'Be generous')!
     expect(aspiration.why).toBe('So the people I love feel it')
     expect(screen.getByRole('button', { name: 'Goal' }).getAttribute('aria-pressed')).toBe('true')
-    expect(screen.getByRole('combobox', { name: "What's this for?" })).toHaveProperty('value', aspiration.id)
+    expect(screen.getByRole('radio', { name: 'Be generous' })).toHaveProperty('checked', true)
   })
 })
 

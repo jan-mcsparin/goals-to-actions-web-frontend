@@ -1,15 +1,10 @@
-import { useId } from 'react'
-import type { GoalType } from '../api/types.ts'
-import { deadlineNote, goalParts, needsLineField, NEW_ASPIRATION, type Choice, type GoalDraft } from '../domain/add.ts'
+import { useEffect, useId, useRef } from 'react'
+import { deadlineNote, NEW_ASPIRATION, type Choice, type GoalDraft } from '../domain/add.ts'
+import { GOAL_TYPES, goalTypeCopy } from '../domain/goalTypes.ts'
 import './AddSheet.css'
+import { ChoiceChips } from './ChoiceChips.tsx'
 import './editForm.css'
 import { TargetFields } from './TargetFields.tsx'
-
-const TYPES: { type: GoalType; label: string }[] = [
-  { type: 'building', label: 'Building' },
-  { type: 'quitting', label: 'Quitting' },
-  { type: 'oneOff', label: 'One-off' },
-]
 
 type GoalFormProps = {
   draft: GoalDraft
@@ -22,12 +17,49 @@ type GoalFormProps = {
   onSave: () => void
 }
 
-// The Add sheet's Goal tab. The type comes first and nothing else shows until
-// it's picked; the person picks it, it's never guessed from the sentence.
-// Focus stays where the person tapped, so no keyboard comes up until they tap
-// a field. Opened on this tab, the sheet focuses the first type (AddSheet).
+// The Add sheet's Goal tab (#117). The type comes first, as three cards that say what each is,
+// and nothing else shows until one is picked; the person picks it, it's never guessed. Then the
+// type stays at the top as segments, with the fields and examples of that type. Focus stays where
+// the person tapped, so no keyboard comes up until they tap a field. Opened on this tab, the
+// sheet focuses the first card (AddSheet).
 export function GoalForm({ draft, today, aspirations, aspirationsMessage, canSave, message, onChange, onSave }: GoalFormProps) {
-  const typed = draft.type !== undefined
+  const askId = useId()
+  // A card picked goes away; focus moves to its segment, not into a field, so no keyboard comes up.
+  const pickedCard = useRef(false)
+  const segments = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    if (!draft.type || !pickedCard.current) return
+    pickedCard.current = false
+    segments.current?.querySelector<HTMLElement>('[aria-pressed="true"]')?.focus()
+  }, [draft.type])
+
+  if (!draft.type) {
+    return (
+      <div className="edit-form" role="group" aria-labelledby={askId}>
+        <p id={askId} className="goal-form-ask">
+          What kind of goal?
+        </p>
+        {GOAL_TYPES.map(({ type, label, description }, index) => (
+          <button
+            key={type}
+            type="button"
+            className="goal-type-card"
+            aria-label={label}
+            aria-describedby={`${askId}-${type}`}
+            data-autofocus={index === 0 || undefined}
+            onClick={() => {
+              pickedCard.current = true
+              onChange({ type })
+            }}
+          >
+            <strong>{label}</strong>
+            <span id={`${askId}-${type}`}>{description}</span>
+          </button>
+        ))}
+      </div>
+    )
+  }
 
   return (
     <form
@@ -37,29 +69,16 @@ export function GoalForm({ draft, today, aspirations, aspirationsMessage, canSav
         if (canSave) onSave()
       }}
     >
-      <div className="add-choice" role="group" aria-label="Type">
-        {TYPES.map(({ type, label }, index) => (
-          <button
-            key={type}
-            data-autofocus={index === 0 || undefined}
-            type="button"
-            aria-pressed={draft.type === type}
-            onClick={() => onChange({ type })}
-          >
+      <div ref={segments} className="add-choice" role="group" aria-label="Kind of goal">
+        {GOAL_TYPES.map(({ type, label }) => (
+          <button key={type} type="button" aria-pressed={draft.type === type} onClick={() => onChange({ type })}>
             {label}
           </button>
         ))}
       </div>
+      <p className="edit-form-note goal-form-description">{goalTypeCopy(draft.type).description}</p>
 
-      {typed && (
-        <GoalFields
-          draft={draft}
-          today={today}
-          aspirations={aspirations}
-          aspirationsMessage={aspirationsMessage}
-          onChange={onChange}
-        />
-      )}
+      <GoalFields draft={draft} today={today} aspirations={aspirations} aspirationsMessage={aspirationsMessage} onChange={onChange} />
 
       {message && (
         <p className="edit-form-note" role="status">
@@ -67,13 +86,11 @@ export function GoalForm({ draft, today, aspirations, aspirationsMessage, canSav
         </p>
       )}
 
-      {typed && (
-        <div className="edit-form-actions">
-          <button type="submit" className="edit-form-save" disabled={!canSave}>
-            Save
-          </button>
-        </div>
-      )}
+      <div className="edit-form-actions">
+        <button type="submit" className="edit-form-save" disabled={!canSave}>
+          Save
+        </button>
+      </div>
     </form>
   )
 }
@@ -81,79 +98,46 @@ export function GoalForm({ draft, today, aspirations, aspirationsMessage, canSav
 type GoalFieldsProps = Pick<GoalFormProps, 'draft' | 'today' | 'aspirations' | 'aspirationsMessage' | 'onChange'>
 
 function GoalFields({ draft, today, aspirations, aspirationsMessage, onChange }: GoalFieldsProps) {
-  const sentenceId = useId()
-  const partsId = useId()
+  const labelId = useId()
   const lineId = useId()
-  const aspirationId = useId()
-  const aspirationsNoteId = useId()
   const newAspirationId = useId()
-  const baselineId = useId()
+  const nowId = useId()
   const startId = useId()
   const deadlineId = useId()
   const deadlineNoteId = useId()
+  const copy = goalTypeCopy(draft.type!)
   const deadlineProblem = deadlineNote(draft, today)
-  const { label, measurableLine } = goalParts(draft)
-  const askForLine = draft.sentence.trim() !== '' && needsLineField(draft.sentence)
   const startDate = draft.startDate || today
 
   return (
     <>
-      <label htmlFor={sentenceId}>Goal</label>
+      <label htmlFor={labelId}>Goal</label>
       <input
-        id={sentenceId}
-        value={draft.sentence}
-        placeholder="Be strong: bench 175, squat 350"
+        id={labelId}
+        value={draft.label}
+        placeholder={copy.examples.goal}
         autoComplete="off"
         required
-        aria-describedby={label ? partsId : undefined}
-        onChange={(event) => onChange({ sentence: event.target.value })}
+        onChange={(event) => onChange({ label: event.target.value })}
       />
-      {label && (
-        <div id={partsId} className="goal-form-parts">
-          <p>
-            <span>Label:</span> {label}
-          </p>
-          {!askForLine && measurableLine && (
-            <p>
-              <span>Line:</span> {measurableLine}
-            </p>
-          )}
-        </div>
-      )}
 
-      {askForLine && (
-        <>
-          <label htmlFor={lineId}>How will you know you've got there?</label>
-          <input
-            id={lineId}
-            value={draft.measurableLine}
-            autoComplete="off"
-            required
-            onChange={(event) => onChange({ measurableLine: event.target.value })}
-          />
-        </>
-      )}
+      <label htmlFor={lineId}>{copy.lineLabel}</label>
+      <input
+        id={lineId}
+        value={draft.measurableLine}
+        placeholder={copy.examples.line}
+        autoComplete="off"
+        required
+        onChange={(event) => onChange({ measurableLine: event.target.value })}
+      />
 
-      <label htmlFor={aspirationId}>What's this for?</label>
-      <select
-        id={aspirationId}
+      <ChoiceChips
+        legend="What’s this for?"
+        choices={[...aspirations, { id: '', label: 'None' }, { id: NEW_ASPIRATION, label: '+ New aspiration' }]}
         value={draft.aspirationId}
-        aria-describedby={aspirationsMessage ? aspirationsNoteId : undefined}
-        onChange={(event) => onChange({ aspirationId: event.target.value })}
-      >
-        <option value="">None</option>
-        {aspirations.map((aspiration) => (
-          <option key={aspiration.id} value={aspiration.id}>
-            {aspiration.label}
-          </option>
-        ))}
-        <option value={NEW_ASPIRATION}>New aspiration</option>
-      </select>
-      {aspirationsMessage && (
-        <p id={aspirationsNoteId} className="edit-form-note">
-          {aspirationsMessage}
-        </p>
-      )}
+        note={aspirationsMessage}
+        onChange={(aspirationId) => onChange({ aspirationId })}
+      />
       {draft.aspirationId === NEW_ASPIRATION && (
         <>
           <label htmlFor={newAspirationId}>Aspiration name</label>
@@ -168,30 +152,34 @@ function GoalFields({ draft, today, aspirations, aspirationsMessage, onChange }:
         </>
       )}
 
-      <label htmlFor={baselineId}>Where are you now? (optional)</label>
-      <input
-        id={baselineId}
-        value={draft.baseline}
-        autoComplete="off"
-        onChange={(event) => onChange({ baseline: event.target.value })}
-      />
+      {copy.nowLabel && (
+        <>
+          <label htmlFor={nowId}>{copy.nowLabel}</label>
+          <input
+            id={nowId}
+            value={draft.baseline}
+            placeholder={copy.examples.now}
+            autoComplete="off"
+            onChange={(event) => onChange({ baseline: event.target.value })}
+          />
+        </>
+      )}
 
       {draft.type === 'building' && (
         <fieldset className="task-form-placement target-fieldset">
           <legend>Weekly target</legend>
-          <TargetFields draft={draft.target} onChange={(changes) => onChange({ target: { ...draft.target, ...changes } })} />
+          <TargetFields
+            draft={draft.target}
+            unitExample={copy.examples.unit}
+            onChange={(changes) => onChange({ target: { ...draft.target, ...changes } })}
+          />
         </fieldset>
       )}
 
       {draft.type === 'quitting' && (
         <>
           <label htmlFor={startId}>Start date</label>
-          <input
-            id={startId}
-            type="date"
-            value={startDate}
-            onChange={(event) => onChange({ startDate: event.target.value })}
-          />
+          <input id={startId} type="date" value={startDate} onChange={(event) => onChange({ startDate: event.target.value })} />
         </>
       )}
 

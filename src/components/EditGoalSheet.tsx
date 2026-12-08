@@ -91,7 +91,13 @@ function EditGoalForm({ type, initial, aspirations, aspirationsMessage, deadline
       {fields.baseline && (
         <>
           <label htmlFor={ids.baseline}>Where you started</label>
-          <input id={ids.baseline} value={draft.baseline} autoComplete="off" onChange={(event) => change({ baseline: event.target.value })} />
+          <input
+            id={ids.baseline}
+            value={draft.baseline}
+            placeholder={fields.baselineExample}
+            autoComplete="off"
+            onChange={(event) => change({ baseline: event.target.value })}
+          />
         </>
       )}
 
