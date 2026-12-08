@@ -282,6 +282,10 @@ describe('countsLine', () => {
     expect(countsLine({ goalSessions: 2, goals: 1, upkeep: 0, added: 0 })[0].text).toBe('2 for 1 goal')
     expect(countsLine({ goalSessions: 0, goals: 0, upkeep: 0, added: 0 })[0].text).toBe('0 for goals')
   })
+
+  it('says "for goals" when the goal work is all recurring items under an aspiration', () => {
+    expect(countsLine({ goalSessions: 3, goals: 0, upkeep: 1, added: 0 })[0].text).toBe('3 for goals')
+  })
 })
 
 describe('barSegments', () => {

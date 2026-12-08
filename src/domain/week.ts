@@ -197,8 +197,9 @@ export type CountPart = { origin: Origin; text: string }
 export type Segment = { origin: Origin; share: number }
 
 // "8 for 3 goals · 5 upkeep · 2 added": the three parts always show, so the line keeps its shape.
+// Goal work from recurring items under an aspiration alone has no goals to name: "3 for goals".
 export function countsLine({ goalSessions, goals, upkeep, added }: WeekCounts): CountPart[] {
-  const goalPart = goalSessions === 0 ? '0 for goals' : `${goalSessions} for ${goals} ${goals === 1 ? 'goal' : 'goals'}`
+  const goalPart = goals === 0 ? `${goalSessions} for goals` : `${goalSessions} for ${goals} ${goals === 1 ? 'goal' : 'goals'}`
   return [
     { origin: 'goalSessions', text: goalPart },
     { origin: 'upkeep', text: `${upkeep} upkeep` },
