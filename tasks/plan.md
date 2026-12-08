@@ -16,7 +16,7 @@ Tests already find each of these by its name. What's left is the issue's title, 
 
 ## Architecture decisions
 
-- **No new dependency.** The guard is a small test helper over the DOM, not axe-core: for each `input`, `select` and `textarea` (not `type=hidden`), the name must come from visible text: a `<label>` (`element.labels`, so a radio needs its own) or an `aria-labelledby` element with text. A fieldset's legend names the group, not each choice.
+- **No new dependency.** The guard is a small test helper over the DOM, not axe-core: each `input`, `select` and `textarea` (not `type=hidden`) must be named by text on screen, a `<label>` (`element.labels`, so each radio needs its own) or an `aria-labelledby` element with text. A placeholder or an `aria-label` alone doesn't count.
 - **Named exceptions, listed in the helper's call, not silenced globally.** Two controls are named by `aria-label` on purpose, because the sheet already shows what they are:
   - `TaskSheet`'s name field: it is the sheet's title, written in place.
   - `TimeField`'s "By or at" select: it sits inside "Time (optional)", and its visible text is the choice itself.
