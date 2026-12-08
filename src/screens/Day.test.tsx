@@ -738,16 +738,19 @@ describe('Day, a past day (spec 081)', () => {
     )
   })
 
-  it('offers only ticking on today once its week is wrapped up early', async () => {
+  // The rest of the day belongs to the new week, whose bank holds what carried over (spec 118).
+  it('is a day of the new week once its week is wrapped up early on it', async () => {
     await planNextWeekOnSundayEvening()
     vi.setSystemTime(new Date(2026, 10, 15, 18, 0))
     await placeTask('task-dentist', '2026-11-09', '2026-11-15')
     await wrapUpWeek('2026-11-09')
+    const user = userEvent.setup()
 
     render(<Day date="2026-11-15" today="2026-11-15" />)
 
-    expect(await screen.findByText('Moved on to the next week · tap if you did it')).toBeDefined()
-    expect(screen.queryByRole('button', { name: 'Pull from bank' })).toBeNull()
+    await user.click(await screen.findByRole('button', { name: 'Pull from bank' }))
+    const sheet = await screen.findByRole('dialog', { name: 'Pull from bank' })
+    expect(within(sheet).getByRole('button', { name: 'Call the dentist' })).toBeDefined()
   })
 
   it("can't tick a task dropped since", async () => {
@@ -1070,6 +1073,72 @@ describe('Day, the task sheet: moving or dropping', () => {
 
     expect(screen.queryByRole('checkbox', { name: 'Take out the trash' })).toBeNull()
     await waitFor(() => expect(placeTask).toHaveBeenCalledWith('task-trash', '2026-11-09', '2026-11-12'))
+  })
+})
+
+describe('Day after a Thursday wrap-up (spec 118)', () => {
+  const THURSDAY = '2026-11-12'
+  const SATURDAY = '2026-11-14'
+  const NEW_WEEK = '2026-11-16'
+
+  beforeEach(async () => {
+    vi.setSystemTime(new Date(2026, 10, 12, 9, 0))
+    await planNextWeek(NEW_WEEK)
+    await wrapUpWeek('2026-11-09')
+  })
+
+  it("is a day of the new week: today pulls from its bank onto today", async () => {
+    const user = userEvent.setup()
+    render(<Day date={THURSDAY} today={THURSDAY} />)
+
+    await user.click(await screen.findByRole('button', { name: 'Pull from bank' }))
+    const sheet = await screen.findByRole('dialog', { name: 'Pull from bank' })
+    await user.click(within(sheet).getByRole('button', { name: 'Call the dentist' }))
+
+    expect(rowTitles(screen.getByRole('region', { name: 'Tasks' }))).toContain('Call the dentist')
+    await waitFor(() => expect(placeTask).toHaveBeenCalledWith('task-dentist', NEW_WEEK, THURSDAY))
+  })
+
+  it("keeps a pull on today when it can't be sent", async () => {
+    vi.mocked(placeTask).mockRejectedValue(new Error('offline'))
+    const user = userEvent.setup()
+    render(<Day date={THURSDAY} today={THURSDAY} />)
+
+    await user.click(await screen.findByRole('button', { name: 'Pull from bank' }))
+    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Call the dentist' }))
+    await waitFor(() => expect(placeTask).toHaveBeenCalled())
+    await act(async () => {})
+
+    expect(rowTitles(screen.getByRole('region', { name: 'Tasks' }))).toContain('Call the dentist')
+    vi.mocked(placeTask).mockReset()
+  })
+
+  it('opens today from the stored new week when offline', async () => {
+    const first = render(<Day date={THURSDAY} today={THURSDAY} />)
+    await screen.findByRole('button', { name: 'Pull from bank' })
+    await waitFor(() => expect(getWeek).toHaveBeenCalled())
+    first.unmount()
+    vi.mocked(getWeek).mockRejectedValueOnce(new Error('offline'))
+
+    render(<Day date={THURSDAY} today={THURSDAY} />)
+
+    expect(await screen.findByRole('button', { name: 'Pull from bank' })).toBeDefined()
+    expect(screen.queryByText(/Couldn't load/)).toBeNull()
+  })
+
+  it('takes tasks on a leftover day too, with no next-week note', async () => {
+    render(<Day date={SATURDAY} today={THURSDAY} onBack={() => {}} />)
+
+    expect(await screen.findByRole('button', { name: 'Pull from bank' })).toBeDefined()
+    expect(screen.queryByText(/^Next week is planned|^Only what's set/)).toBeNull()
+    expect(screen.getByRole('button', { name: 'Back to This week' })).toBeDefined()
+  })
+
+  it('still reads a day before the wrap-up from the week it closed', async () => {
+    render(<Day date={WEDNESDAY_DAY} today={THURSDAY} onBack={() => {}} />)
+
+    expect(await screen.findByText('This day has passed. You can still tick off what you did.')).toBeDefined()
+    expect(screen.getByRole('button', { name: 'Back to Last week' })).toBeDefined()
   })
 })
 

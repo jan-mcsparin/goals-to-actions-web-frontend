@@ -186,10 +186,11 @@ export function useAdd(origin: AddOrigin, today: string, { onSaved, onChanged }:
   // and the line says, where it's expected to go; the server's answer settles it.
   async function queueTask(): Promise<string> {
     const input = taskInput(task, today)
-    const place = predictedPlace(input, await currentWeek(), today)
+    const current = await currentWeek()
+    const place = predictedPlace(input, current, today)
     const goalLabel = goals.find((choice) => choice.id === input.goalId)?.label ?? null
     await enqueue({ kind: 'addTask', id: newDeviceId(), taskId: newDeviceId(), task: input, goalLabel, place })
-    return taskConfirmation({ state: 'open', week: place?.week ?? null, plannedDay: place?.day ?? null }, today)
+    return taskConfirmation({ state: 'open', week: place?.week ?? null, plannedDay: place?.day ?? null }, today, current?.week)
   }
 
   // A new aspiration is saved first. Once it is, it becomes the selection, so

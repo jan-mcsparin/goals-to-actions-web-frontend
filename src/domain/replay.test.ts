@@ -310,6 +310,45 @@ describe('replay, the counts', () => {
   })
 })
 
+describe('replay after a Thursday wrap-up (spec 118)', () => {
+  const THURSDAY = '2026-11-12'
+  const SATURDAY = '2026-11-14'
+  const leftover = ['2026-11-12', '2026-11-13', '2026-11-14', '2026-11-15', '2026-11-16', '2026-11-17', '2026-11-18', '2026-11-19', '2026-11-20', '2026-11-21', '2026-11-22']
+  const current = (tasks: Task[]) =>
+    aWeekRead({ week: NEXT, tasks, days: leftover.map((day) => ({ day, cap: 4, full: false, counts: null })) })
+
+  it('puts a bank task placed on a leftover day there, in the current week', () => {
+    const shown = replay(current([aTask('call', { week: NEXT })]), [
+      { kind: 'place', id: 'c1', taskId: 'call', week: NEXT, day: SATURDAY },
+    ])
+
+    expect(shown.tasks[0]).toMatchObject({ week: NEXT, plannedDay: SATURDAY, placedByHand: true })
+  })
+
+  it('shows a task added on today there', () => {
+    const shown = replay(current([]), [
+      {
+        kind: 'addTask',
+        id: 'c1',
+        taskId: 'bank',
+        task: { title: 'Call the bank', day: THURSDAY },
+        goalLabel: null,
+        place: predictedPlace({ title: 'Call the bank', day: THURSDAY }, current([]), THURSDAY),
+      },
+    ])
+
+    expect(shown.tasks[0]).toMatchObject({ id: 'bank', week: NEXT, plannedDay: THURSDAY })
+  })
+
+  it('shows a waiting step put on a leftover day', () => {
+    const step = aTask('step', { week: null, goalId: 'goal-garage', origin: 'byHand' })
+
+    const shown = replay(current([]), [{ kind: 'place', id: 'c1', taskId: 'step', week: NEXT, day: SATURDAY, task: step }])
+
+    expect(shown.tasks[0]).toMatchObject({ id: 'step', week: NEXT, plannedDay: SATURDAY })
+  })
+})
+
 describe("replay, a waiting step put on a day (spec 031)", () => {
   const step = aTask('step', { week: null, goalId: 'goal-garage', origin: 'byHand' })
 
@@ -347,9 +386,12 @@ describe('predictedPlace', () => {
     expect(predictedPlace({ ...task, day: '2026-11-10' }, current, TODAY)).toEqual({ week: WEEK, day: null })
   })
 
-  it("goes in the current week's bank for a day before it, after a wrap-up", () => {
+  // After a wrap-up the days from today to the new Monday belong to the current week (spec 118).
+  it('goes on today or a leftover day in the current week, after a wrap-up', () => {
     const wrappedUp = weekOf([], { week: NEXT })
-    expect(predictedPlace({ ...task, day: '2026-11-13' }, wrappedUp, TODAY)).toEqual({ week: NEXT, day: null })
+    expect(predictedPlace({ ...task, day: TODAY }, wrappedUp, TODAY)).toEqual({ week: NEXT, day: TODAY })
+    expect(predictedPlace({ ...task, day: '2026-11-13' }, wrappedUp, TODAY)).toEqual({ week: NEXT, day: '2026-11-13' })
+    expect(predictedPlace({ ...task, day: '2026-11-10' }, wrappedUp, TODAY)).toEqual({ week: NEXT, day: null })
   })
 
   it("goes in the bank of its due week, this week's when it's due now or overdue", () => {

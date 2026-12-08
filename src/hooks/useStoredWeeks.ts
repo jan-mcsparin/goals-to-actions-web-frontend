@@ -115,11 +115,11 @@ function isOpen(week: Week): boolean {
   return week.status === undefined || week.status === 'open'
 }
 
-// A copy for next time; if it can't be written, the screen still has it.
+// A copy for next time; if it can't be written, the screen still has it. A week read closed
+// (wrapped up, here or on another device) loses its copy, so it's never shown as current again.
 function store(weeks: Week[]) {
-  for (const week of weeks.filter(isOpen)) {
-    planStore()
-      .weeks.put(week.week, week)
-      .catch(() => {})
+  for (const week of weeks) {
+    const kept = isOpen(week) ? planStore().weeks.put(week.week, week) : week.status === 'closed' ? planStore().weeks.delete(week.week) : undefined
+    kept?.catch(() => {})
   }
 }

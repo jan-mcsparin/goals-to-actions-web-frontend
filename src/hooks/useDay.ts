@@ -30,8 +30,9 @@ import { changesFor, offers, swapFor } from '../domain/taskSheet.ts'
 import { notOpenDayOf, type NotOpenDay } from '../domain/notOpenDay.ts'
 import { quitRows, type QuitRow } from '../domain/quitting.ts'
 import type { Change } from '../domain/replay.ts'
-import { checkOffAt, isDone, weekOf } from '../domain/tasks'
+import { checkOffNow, isDone, weekOf } from '../domain/tasks'
 import { dayNote, pickableDays, weekTitle, type PickableDay } from '../domain/week.ts'
+import { storedCurrentAndNext } from '../storage/currentWeek.ts'
 import { planStore } from '../storage/planStore.ts'
 import { readNotNow, saveNotNow } from '../storage/stillMattersNotNow.ts'
 import { readTodayView, saveTodayView, type TodayViewMode } from '../storage/viewPreference.ts'
@@ -126,11 +127,40 @@ function weekRead(monday: string, also?: string): WeeksRead {
   }
 }
 
+// A day of the phone's week, or of the week before, may be one of the current week's leftover
+// days after a mid-week wrap-up (spec 118), so it reads the current week as well as its own.
+function mayBeLeftoverRead(monday: string): WeeksRead {
+  return {
+    stored: async () => {
+      const [current] = await storedCurrentAndNext()
+      if (!current || current.week === monday) return current ? [current] : []
+      const own = await planStore().weeks.get(monday)
+      return own ? [current, own] : [current]
+    },
+    fresh: async () => {
+      const current = await getWeek()
+      return current.week === monday ? [current] : [current, await getWeek(monday)]
+    },
+  }
+}
+
+function readFor(monday: string, phonesWeek: string): WeeksRead {
+  if (monday === weekAfter(phonesWeek)) return weekRead(monday, phonesWeek)
+  if (monday === phonesWeek || weekAfter(monday) === phonesWeek) return mayBeLeftoverRead(monday)
+  return weekRead(monday)
+}
+
+// The week a day is drawn from: the current one when the day is among its days, else its own.
+function weekHolding(weeks: Week[] | undefined, date: string, monday: string): Week | undefined {
+  const current = weeks?.find((week) => week.isCurrent && week.week !== monday && week.days.some((day) => day.day === date))
+  return current ?? weeks?.find((week) => week.week === monday)
+}
+
 export function useDay(date: string, today: string, { signedOut = false }: { signedOut?: boolean } = {}): UseDay {
   const monday = mondayOfDay(date)
   const phonesWeek = mondayOfDay(today)
   const isNextWeek = monday === weekAfter(phonesWeek)
-  const read = useMemo(() => weekRead(monday, isNextWeek ? phonesWeek : undefined), [monday, isNextWeek, phonesWeek])
+  const read = useMemo(() => readFor(monday, phonesWeek), [monday, phonesWeek])
   const isOtherWeek = monday < phonesWeek || monday > weekAfter(phonesWeek)
   const { weeks, message, setMessage, reload } = useStoredWeeks(read, isOtherWeek ? OTHER_WEEK_FAILED : LOAD_FAILED)
   const queue = useQueue()
@@ -138,8 +168,8 @@ export function useDay(date: string, today: string, { signedOut = false }: { sig
   const [notNow, setNotNow] = useState(() => readNotNow(today))
   // "Still matter?" answers on their way: their cards are hidden meanwhile.
   const [answering, setAnswering] = useState<string[]>([])
-  const week = weeks?.[0]
-  const thisWeek = isNextWeek ? weeks?.[1] : undefined
+  const week = weekHolding(weeks, date, monday)
+  const thisWeek = isNextWeek ? weeks?.find((each) => each.week === phonesWeek) : undefined
   const plan = week && dayOf(week, date)
   const bank = week && bankOf(week)
   const deleting = useDelete<Task>({
@@ -168,7 +198,7 @@ export function useDay(date: string, today: string, { signedOut = false }: { sig
     void enqueue(
       isDone(task)
         ? { kind: 'uncheck', id: newDeviceId(), taskId }
-        : { kind: 'checkOff', id: newDeviceId(), taskId, checkOff: checkOffAt(new Date(), date < today ? date : undefined) },
+        : { kind: 'checkOff', id: newDeviceId(), taskId, checkOff: checkOffNow(date, today) },
     )
   }
 
@@ -210,7 +240,7 @@ export function useDay(date: string, today: string, { signedOut = false }: { sig
   }
 
   function save(task: Task, draft: Draft) {
-    const { changes, message } = changesFor(task, draft, today, currentWeek(monday, week, today))
+    const { changes, message } = changesFor(task, draft, today, currentWeek(week, today))
     changes.forEach(queueChange)
     setMessage(message)
   }
@@ -276,8 +306,8 @@ export function useDay(date: string, today: string, { signedOut = false }: { sig
   const asked = (plan?.stillMatters ?? []).filter((task) => !notNow.includes(task.id) && !answering.includes(task.id))
   return {
     heading: dayHeading(date, today),
-    weekTitle: weekTitle(monday, currentWeek(monday, week, today)),
-    day: plan && week && viewOf(plan, week, view, today, currentWeek(monday, week, today)),
+    weekTitle: weekTitle(week?.week ?? monday, currentWeek(week, today)),
+    day: plan && week && viewOf(plan, week, view, today, currentWeek(week, today)),
     asking: date === today ? asked.map(askAbout) : [],
     // Signed out, the banner or sheet says how many wait.
     waiting: date === today && queue.stalled && !signedOut ? waitingLine(queue.waiting) : undefined,
@@ -303,10 +333,10 @@ export function useDay(date: string, today: string, { signedOut = false }: { sig
 
 // The current week, as Week counts it: the phone's, or the one after once the phone's week has
 // been wrapped up early (it reads closed).
-function currentWeek(monday: string, week: Week | undefined, today: string): string {
-  if (week?.isCurrent) return monday
+function currentWeek(week: Week | undefined, today: string): string {
+  if (week?.isCurrent) return week.week
   const phonesWeek = mondayOfDay(today)
-  return week?.status === 'closed' && monday === phonesWeek ? weekAfter(phonesWeek) : phonesWeek
+  return week?.status === 'closed' && week.week === phonesWeek ? weekAfter(phonesWeek) : phonesWeek
 }
 
 function viewOf(plan: Day, week: Week, view: TodayViewMode, today: string, thisWeek: string): DayView {

@@ -2,7 +2,7 @@
 // changes not yet confirmed replayed on top (ADR-010). One rule per kind of
 // change; a rule does nothing when its task isn't in the week. The stored week
 // is never changed: each rule returns a new one.
-import { mondayOfDay, weekAfter } from '../api/dates.ts'
+import { mondayOfDay, weekAfter, weekForDay } from '../api/dates.ts'
 import type { CheckOff, NewTask, QuitDay, Task, TaskEdit, UrgeLevel, Week, WeekCounts } from '../api/types.ts'
 import { checkedOff, inTheBank, placedOnDay, uncheckedOff } from './tasks.ts'
 
@@ -112,7 +112,7 @@ function withTask(week: Week, taskId: string, change: (task: Task) => Task): Wee
 // the week it was in, and shows in the day's week when that's stored (spec 082). A waiting step,
 // in no week yet, shows on its day from the task the change carries (spec 031).
 function placed(week: Week, change: Extract<Change, { kind: 'place' }>): Week {
-  const dayWeek = mondayOfDay(change.day)
+  const dayWeek = weekHoldingDay(week, change.day)
   if (dayWeek === week.week) {
     if (week.tasks.some((task) => task.id === change.taskId)) {
       return change.week === week.week ? withTask(week, change.taskId, (task) => placedOnDay(task, change.day)) : week
@@ -212,10 +212,17 @@ export function predictedPlace(task: NewTask, current: Week | undefined, today: 
 // A day from today on, in the current week or later, is pinned there, whether or not its week is
 // open or stored (API #50); a week the phone doesn't store isn't replayed, so then it only gives
 // the line. A day before that goes in the current week's bank.
+// After a mid-week wrap-up, a day from today on before the new Monday is the current week's
+// (spec 118).
 function dayPlace(day: string, current: Week | undefined, today: string): Place | null {
-  const week = mondayOfDay(day)
-  if (day >= today && (!current || week >= current.week)) return { week, day }
+  if (day >= today) return { week: current ? weekForDay(day, current.week) : mondayOfDay(day), day }
   return current ? { week: current.week, day: null } : null
+}
+
+// The week a day is in, seen from a stored week: this one for one of its leftover days (before
+// its Monday, after a mid-week wrap-up), else the day's own.
+function weekHoldingDay(week: Week, day: string): string {
+  return day < week.week && week.days.some((each) => each.day === day) ? week.week : mondayOfDay(day)
 }
 
 type Bucket = keyof Omit<WeekCounts, 'goals'>

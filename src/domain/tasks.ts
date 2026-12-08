@@ -63,6 +63,11 @@ export function checkOffAt(now: Date, day = toLocalDay(now)): CheckOff {
   return { completedAt: now.toISOString(), completedOn: day }
 }
 
+// A tap's check-off, read from the clock once: on a past day it counts for that day (spec 081).
+export function checkOffNow(date: string, today: string): CheckOff {
+  return checkOffAt(new Date(), date < today ? date : undefined)
+}
+
 // A task that ended with its week can still be ticked off from its day, unless it was dropped
 // since (the API refuses that).
 export function canTickLate(task: State): boolean {

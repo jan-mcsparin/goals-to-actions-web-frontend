@@ -30,6 +30,7 @@ import {
   type ProgressRow,
 } from '../domain/week.ts'
 import { storedCurrentAndNext } from '../storage/currentWeek.ts'
+import { planStore } from '../storage/planStore.ts'
 import { useDelete, type UseDelete } from './useDelete.ts'
 import { useStoredWeeks, type WeeksRead } from './useStoredWeeks.ts'
 import { isInBank } from '../domain/tasks'
@@ -144,8 +145,14 @@ export function useWeek(today: string, shown: string | undefined, onShowWeek: (w
   function confirmWrapUp() {
     if (!current) return
     stored.setMessage(undefined)
-    wrapUpWeek(current.week)
-      .then((wrapped) => stored.keep([wrapped]))
+    const closing = current.week
+    wrapUpWeek(closing)
+      .then((wrapped) => {
+        stored.keep([wrapped])
+        planStore()
+          .weeks.delete(closing)
+          .catch(() => {})
+      })
       .catch(() => stored.setMessage(WRAP_UP_FAILED))
   }
 
