@@ -98,4 +98,10 @@ describe('whereLabel', () => {
     expect(whereLabel(task('bank'), '2026-11-15')).toBe('In the bank')
     expect(whereLabel(task('next', { week: '2026-11-16' }), '2026-11-15')).toBe('Week of Nov 16')
   })
+
+  // After a Thursday wrap-up the week of Nov 16 is this week, and starts that Thursday (spec 118).
+  it("reads the new week as this week after a mid-week wrap-up", () => {
+    expect(whereLabel(task('bank', { week: '2026-11-16' }), '2026-11-12', '2026-11-16')).toBe('In the bank')
+    expect(whereLabel(onDay('today', '2026-11-12', { week: '2026-11-16' }), '2026-11-12', '2026-11-16')).toBe('Today')
+  })
 })

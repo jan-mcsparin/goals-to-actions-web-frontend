@@ -24,7 +24,8 @@ export type UpkeepView = {
   todo: TodoRow[]
 }
 
-export function upkeepView(upkeep: Upkeep, today: string): UpkeepView {
+// `thisWeek` is the current week: the phone's, or the one after once that's been wrapped up early.
+export function upkeepView(upkeep: Upkeep, today: string, thisWeek = mondayOfDay(today)): UpkeepView {
   return {
     recurring: upkeep.recurringItems.map(({ id, name, schedule, active }) => ({
       id,
@@ -34,7 +35,7 @@ export function upkeepView(upkeep: Upkeep, today: string): UpkeepView {
     todo: inPlanOrder(upkeep.tasks).map((task) => ({
       taskId: task.id,
       title: task.title,
-      where: whereLabel(task, today),
+      where: whereLabel(task, today, thisWeek),
       ...(task.dueDate && { due: `due ${shortDate(task.dueDate)}` }),
     })),
   }
@@ -42,10 +43,10 @@ export function upkeepView(upkeep: Upkeep, today: string): UpkeepView {
 
 // "Today", "Thursday", "In the bank", "Week of Nov 23" for a later week, or "Later" for one
 // waiting for its week to open (the upcoming list).
-export function whereLabel(task: Task, today: string): string {
+export function whereLabel(task: Task, today: string, thisWeek = mondayOfDay(today)): string {
   const week = weekOf(task)
   if (week === null) return 'Later'
-  if (week !== null && week > mondayOfDay(today)) return `Week of ${shortDate(week)}`
+  if (week > thisWeek) return `Week of ${shortDate(week)}`
   if (task.plannedDay === null) return 'In the bank'
   if (task.plannedDay === today) return 'Today'
   return fromLocalDay(task.plannedDay).toLocaleDateString('en-US', { weekday: 'long' })
