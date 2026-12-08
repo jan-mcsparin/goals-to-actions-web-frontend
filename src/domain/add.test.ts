@@ -22,7 +22,7 @@ import {
   recurringEditReady,
   recurringInput,
   recurringReady,
-  scheduleOf,
+  flexibleScheduleOf,
   taskConfirmation,
   taskInput,
   taskReady,
@@ -440,14 +440,14 @@ describe('repeat options', () => {
   })
 
   it('reads each flexible option back as the schedule it labels', () => {
-    const texts = (options: RepeatOption[]) => options.map((option) => repeatText(scheduleOf(option.value)))
+    const texts = (options: RepeatOption[]) => options.map((option) => repeatText(flexibleScheduleOf(option.value)))
     expect(texts(FLEXIBLE_OPTIONS)).toEqual(FLEXIBLE_OPTIONS.map((option) => option.label))
-    expect(scheduleOf(FLEXIBLE_OPTIONS[2].value)).toEqual({ kind: 'flexible', times: 3, period: 'week' })
-    expect(scheduleOf(FLEXIBLE_OPTIONS[6].value)).toEqual({ kind: 'flexible', times: 1, period: 'twoWeeks' })
+    expect(flexibleScheduleOf(FLEXIBLE_OPTIONS[2].value)).toEqual({ kind: 'flexible', times: 3, period: 'week' })
+    expect(flexibleScheduleOf(FLEXIBLE_OPTIONS[6].value)).toEqual({ kind: 'flexible', times: 1, period: 'twoWeeks' })
   })
 
   it('refuses a value that is not an option', () => {
-    expect(() => scheduleOf('flexible:9:week')).toThrow()
+    expect(() => flexibleScheduleOf('flexible:9:week')).toThrow()
   })
 })
 
@@ -478,7 +478,7 @@ describe('recurringInput', () => {
   it('starts every week on Monday, flexible once a week, under the aspiration it was opened for', () => {
     const draft = emptyRecurringDraft('asp-fit')
     expect(draft).toMatchObject({ name: '', fixedDay: true, every: 'week', weekdays: ['monday'], dayOfMonth: 1, aspirationId: 'asp-fit' })
-    expect(scheduleOf(draft.flexible)).toEqual({ kind: 'flexible', times: 1, period: 'week' })
+    expect(flexibleScheduleOf(draft.flexible)).toEqual({ kind: 'flexible', times: 1, period: 'week' })
     expect(emptyRecurringDraft().aspirationId).toBe('')
   })
 
@@ -554,7 +554,7 @@ describe('editing a recurring item', () => {
     { kind: 'weekly', weekdays: ['monday', 'thursday'] },
     { kind: 'monthly', dayOfMonth: 28 },
     { kind: 'monthly', dayOfMonth: 31 },
-    ...FLEXIBLE_OPTIONS.map((option) => scheduleOf(option.value)),
+    ...FLEXIBLE_OPTIONS.map((option) => flexibleScheduleOf(option.value)),
   ]
 
   it.each(schedules.map((schedule) => [repeatText(schedule), schedule] as const))(

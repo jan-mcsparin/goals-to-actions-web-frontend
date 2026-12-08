@@ -201,7 +201,7 @@ export function aspirationReady(draft: AspirationDraft): boolean {
 }
 
 // The Recurring tab's pickers. A flexible option's value names its schedule
-// ("flexible:3:week"), read back by scheduleOf.
+// ("flexible:3:week"), read back by flexibleScheduleOf.
 export type RepeatOption = { value: string; label: string }
 
 function optionValue(schedule: Schedule): string {
@@ -255,7 +255,7 @@ export const FLEXIBLE_OPTIONS: RepeatOption[] = FLEXIBLE_SCHEDULES.map((schedule
 const SCHEDULES_BY_VALUE = new Map(FLEXIBLE_SCHEDULES.map((schedule) => [optionValue(schedule), schedule]))
 
 // A flexible option's value back as the schedule it stands for.
-export function scheduleOf(value: string): Schedule {
+export function flexibleScheduleOf(value: string): Schedule {
   const schedule = SCHEDULES_BY_VALUE.get(value)
   if (!schedule) throw new Error(`Unknown repeat: ${value}`)
   return { ...schedule }
@@ -303,7 +303,7 @@ export function recurringInput(draft: RecurringDraft, today: string): NewRecurri
   return {
     name: draft.name.trim(),
     aspirationId: draft.aspirationId || null,
-    schedule: draft.fixedDay ? fixedSchedule(draft) : scheduleOf(draft.flexible),
+    schedule: draft.fixedDay ? fixedSchedule(draft) : flexibleScheduleOf(draft.flexible),
     startsOn: today,
     ...(draft.fromGoalId && { fromGoalId: draft.fromGoalId }),
   }

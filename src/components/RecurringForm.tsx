@@ -74,7 +74,7 @@ export function RecurringForm({
 
       {draft.fixedDay ? (
         <>
-          <div className="add-choice" role="group" aria-label="Every">
+          <div className="add-choice" role="group" aria-label="Repeats every">
             <button type="button" aria-pressed={draft.every === 'week'} onClick={() => onChange({ every: 'week' })}>
               Every week
             </button>
