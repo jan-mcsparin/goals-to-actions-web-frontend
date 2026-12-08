@@ -19,4 +19,6 @@
 
 .time-field input {
   flex: 1;
+  /* Shrinks beside the day on a phone, rather than past the form's edge. */
+  min-width: 0;
 }
