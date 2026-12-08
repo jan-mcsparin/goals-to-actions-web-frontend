@@ -20,6 +20,7 @@ import {
 } from '../api/client.ts'
 import { resetStore, store } from '../api/mockStore.ts'
 import { Day } from './Day.tsx'
+import { planNextWeekOnSundayEvening } from '../test/weeks.ts'
 
 vi.mock('../api/client.ts', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../api/client.ts')>()
@@ -533,6 +534,7 @@ describe('Day', () => {
   })
 
   it('calls the week just wrapped up early last week, on its days', async () => {
+    await planNextWeekOnSundayEvening()
     vi.setSystemTime(new Date(2026, 10, 15, 18, 0))
     await wrapUpWeek('2026-11-09')
 
@@ -736,6 +738,7 @@ describe('Day, a past day (spec 081)', () => {
   })
 
   it('offers only ticking on today once its week is wrapped up early', async () => {
+    await planNextWeekOnSundayEvening()
     vi.setSystemTime(new Date(2026, 10, 15, 18, 0))
     await placeTask('task-dentist', '2026-11-09', '2026-11-15')
     await wrapUpWeek('2026-11-09')
@@ -792,7 +795,8 @@ describe('Day, a past day (spec 081)', () => {
 describe('Day in next week', () => {
   const TUESDAY_AFTER = '2026-11-17'
 
-  beforeEach(() => {
+  beforeEach(async () => {
+    await planNextWeekOnSundayEvening()
     vi.setSystemTime(new Date(2026, 10, 15, 18, 0))
   })
 

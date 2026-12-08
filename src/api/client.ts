@@ -32,6 +32,7 @@ import type {
   GoalStatus,
   Intensity,
   ListedGoal,
+  PlanNextWeek,
   Milestone,
   MilestoneEdit,
   QuitDay,
@@ -130,6 +131,7 @@ export async function getWeek(asked?: string): Promise<Week> {
     deadlines: deadlinesIn(store, week),
     quittingGoals: weekQuitGoals(week),
     nextUp: week === current ? nextUpAfter(toLocalDay(new Date())) : null,
+    plannedOn: week === weekAfter(current) && store.plannedNext?.week === week ? store.plannedNext.on : null,
   })
 }
 
@@ -241,6 +243,16 @@ function dayMarks(week: string, tasks: Task[], counted: boolean): Week['days'] {
     full: tasks.filter((task) => task.plannedDay === day).length >= cap,
     counts: counted ? dayCountsOf(tasks, day) : null,
   }))
+}
+
+// Opens next week now, on any day of the current week, as the API does: its recurring work is
+// placed (the mock keeps it ready) and this week is untouched. Only next week; sent again, it
+// returns the week as it is.
+export async function planNextWeek(week: string): Promise<Week> {
+  if (realApi) return realPlan.planNextWeek(week)
+  if (week !== weekAfter(thisWeek())) throw new RefusedError('Only next week can be planned')
+  if (!nextWeekOpen()) store.plannedNext = { week, on: toLocalDay(new Date()) }
+  return getWeek(week)
 }
 
 // Closes the current week early, once next week is open, as the API does: what carries over
@@ -768,6 +780,16 @@ export async function setIntensity(intensity: Intensity): Promise<Settings> {
   return structuredClone(store.settings)
 }
 
+// Saved as the API does: a moment already past this week opens next week on the next read.
+export async function setPlanNextWeek(planNextWeek: PlanNextWeek): Promise<Settings> {
+  if (realApi) return realSettings.setPlanNextWeek(planNextWeek)
+  if (!(planNextWeek in PLAN_NEXT_WEEK_AT) && planNextWeek !== 'whenWeekStarts') {
+    throw new Error(`Unknown choice ${planNextWeek}`)
+  }
+  store.settings.planNextWeek = planNextWeek
+  return structuredClone(store.settings)
+}
+
 // In the bank of this week, or of its due week when that's later. With a day that's still
 // allowed (today or later, in an open week) it goes on that day, placed by hand, whatever its
 // due date; a day no longer allowed saves it in this week's bank, as the API does.
@@ -1221,11 +1243,26 @@ function thisWeek(): string {
   return store.closedThrough !== null && weekAfter(store.closedThrough) > phones ? weekAfter(store.closedThrough) : phones
 }
 
-// From 6 p.m. on the current week's Sunday (ADR-009), by the device clock.
+// When each choice opens next week on its own, by the device clock: days after the current
+// week's Monday, and the hour (the API's OPENS_EARLY). "When the week starts" never opens it early.
+const PLAN_NEXT_WEEK_AT: Partial<Record<PlanNextWeek, { day: number; hour: number }>> = {
+  fridayEvening: { day: 4, hour: 18 },
+  saturdayMorning: { day: 5, hour: 7 },
+  sundayEvening: { day: 6, hour: 18 },
+}
+
+// Once the person has planned it, or their chosen moment has passed, as the API's catch_up:
+// opened on the first read after that moment, and open from then on whatever is chosen after.
 function nextWeekOpen(): boolean {
-  const opensAt = addDays(fromLocalDay(thisWeek()), 6)
-  opensAt.setHours(18, 0, 0, 0)
-  return new Date() >= opensAt
+  const next = weekAfter(thisWeek())
+  if (store.plannedNext?.week === next) return true
+  const at = PLAN_NEXT_WEEK_AT[store.settings.planNextWeek]
+  if (!at) return false
+  const opensAt = addDays(fromLocalDay(thisWeek()), at.day)
+  opensAt.setHours(at.hour, 0, 0, 0)
+  if (new Date() < opensAt) return false
+  store.plannedNext = { week: next, on: toLocalDay(new Date()) }
+  return true
 }
 
 // A goal as the API sends it: with its latest target, and whether it has slipped.

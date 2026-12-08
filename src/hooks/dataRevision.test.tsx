@@ -20,6 +20,7 @@ import { useDay } from './useDay.ts'
 import { useGoal } from './useGoal.ts'
 import { useUpkeep } from './useUpkeep.ts'
 import { useWeek } from './useWeek.ts'
+import { planNextWeekOnSundayEvening } from '../test/weeks.ts'
 
 vi.mock('../api/client.ts', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../api/client.ts')>()
@@ -128,6 +129,7 @@ describe.each([
 describe('useWeek after a failed save', () => {
   it('keeps the save message through a reload, since the reload does not redo the save', async () => {
     // Sunday evening, so the week can be wrapped up; placing a task is queued and never fails.
+    await planNextWeekOnSundayEvening()
     vi.setSystemTime(new Date(2026, 10, 15, 18, 0))
     const hook = renderWithRevision(() => useWeek('2026-11-15', '2026-11-16', () => {}))
     await waitFor(() => expect(hook.result.current.week).toBeDefined())

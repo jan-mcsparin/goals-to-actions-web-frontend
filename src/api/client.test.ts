@@ -41,6 +41,7 @@ import {
   resumeGoal,
   retireAspiration,
   setIntensity,
+  setPlanNextWeek,
   setWeeklyTarget,
   moveTaskToBank,
   reorderSteps,
@@ -466,6 +467,7 @@ describe('swapTasks across weeks (API #72)', () => {
   const TUESDAY = '2026-11-17'
 
   beforeEach(async () => {
+    await setPlanNextWeek('sundayEvening')
     vi.setSystemTime(SUNDAY_EVENING)
     await placeTask('task-dentist', THIS_WEEK, TUESDAY)
   })
@@ -2259,8 +2261,8 @@ describe('addRecurringItem', () => {
 })
 
 describe('getSettings', () => {
-  it('starts at Normal, as the API has it: intensity only', async () => {
-    expect(await getSettings()).toEqual({ intensity: 'normal' })
+  it('starts at Normal, planning next week when it starts, as the API has it', async () => {
+    expect(await getSettings()).toEqual({ intensity: 'normal', planNextWeek: 'whenWeekStarts' })
   })
 
   it('returns a copy', async () => {
@@ -2275,7 +2277,7 @@ describe('setIntensity', () => {
   it('sets the intensity, and the next getSettings agrees', async () => {
     const settings = await setIntensity('goingHard')
 
-    expect(settings).toEqual({ intensity: 'goingHard' })
+    expect(settings).toEqual({ intensity: 'goingHard', planNextWeek: 'whenWeekStarts' })
     expect(await getSettings()).toEqual(settings)
   })
 
@@ -2288,7 +2290,7 @@ describe('setIntensity', () => {
 
   it('rejects an unknown intensity and changes nothing', async () => {
     await expect(setIntensity('flatOut' as never)).rejects.toThrow()
-    expect(store.settings).toEqual({ intensity: 'normal' })
+    expect(store.settings).toEqual({ intensity: 'normal', planNextWeek: 'whenWeekStarts' })
   })
 })
 

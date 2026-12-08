@@ -7,6 +7,7 @@ import { resetStore } from '../api/mockStore.ts'
 import { Week } from './Week.tsx'
 import { isInBank } from '../domain/tasks.ts'
 import { aTask } from '../test/tasks.ts'
+import { planNextWeekOnSundayEvening } from '../test/weeks.ts'
 
 vi.mock('../api/client.ts', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../api/client.ts')>()
@@ -241,7 +242,7 @@ describe('Week', () => {
 
   it('lets a failed save go after a few seconds', async () => {
     vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'], shouldAdvanceTime: true })
-    sundayEvening()
+    await sundayEvening()
     vi.mocked(wrapUpWeek).mockRejectedValueOnce(new Error('offline'))
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
     render(<Stepping today={SUNDAY_DAY} />)
@@ -291,7 +292,8 @@ describe('Week', () => {
 
 const SUNDAY_DAY = '2026-11-15'
 
-function sundayEvening() {
+async function sundayEvening() {
+  await planNextWeekOnSundayEvening()
   vi.setSystemTime(new Date(2026, 10, 15, 18, 0))
 }
 
@@ -452,7 +454,7 @@ describe('Week, a past week', () => {
 
 describe('Week, next week', () => {
   it("shows next week's days and bank once it's open, and opens its days", async () => {
-    sundayEvening()
+    await sundayEvening()
     const onOpenDay = vi.fn()
     render(<Stepping today={SUNDAY_DAY} onOpenDay={onOpenDay} />)
 
@@ -467,7 +469,7 @@ describe('Week, next week', () => {
   })
 
   it("puts a task from next week's bank on one of its days", async () => {
-    sundayEvening()
+    await sundayEvening()
     render(<Stepping today={SUNDAY_DAY} />)
     await userEvent.click(await screen.findByRole('button', { name: 'Next week' }))
     const bank = await screen.findByRole('region', { name: /^Bank/ })
@@ -481,7 +483,7 @@ describe('Week, next week', () => {
 
 describe('Week, wrapping up', () => {
   async function openSheet() {
-    sundayEvening()
+    await sundayEvening()
     render(<Stepping today={SUNDAY_DAY} />)
     await userEvent.click(await screen.findByRole('button', { name: 'Next week' }))
     await userEvent.click(await screen.findByRole('button', { name: 'Wrap up this week' }))
@@ -489,7 +491,7 @@ describe('Week, wrapping up', () => {
   }
 
   it("is offered on next week only, and opens a sheet of what carries over and what ends", async () => {
-    sundayEvening()
+    await sundayEvening()
     render(<Stepping today={SUNDAY_DAY} />)
     await screen.findByRole('region', { name: 'Days' })
     expect(screen.queryByRole('button', { name: 'Wrap up this week' })).toBeNull()

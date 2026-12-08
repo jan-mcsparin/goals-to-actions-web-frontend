@@ -631,6 +631,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/settings/plan-next-week": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Plan Next Week
+         * @description When next week opens on its own if the person hasn't planned it. A moment already
+         *     past this week opens it on the next request.
+         */
+        put: operations["setPlanNextWeek"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/sign-in/code": {
         parameters: {
             query?: never;
@@ -978,6 +999,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/weeks/{week}/open": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Plan Next Week
+         * @description Opens next week now, on any day of the current week: its recurring work is placed, as
+         *     when the week opens on its own, and this week is untouched. Only next week; sent again,
+         *     it returns the week as it is.
+         */
+        post: operations["planNextWeek"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/weeks/{week}/wrap-up": {
         parameters: {
             query?: never;
@@ -1274,7 +1317,7 @@ export interface components {
              * @enum {string}
              */
             type: "building" | "quitting" | "oneOff";
-            /** @description The latest target. Its effectiveFrom is after this week when a change waits for next week. Empty for quitting and one-off goals. */
+            /** @description The latest target, in force from this week on (and so next week too once it's open). Empty for quitting and one-off goals. */
             weeklyTarget: components["schemas"]["WeeklyTarget"] | null;
         };
         /**
@@ -1436,7 +1479,7 @@ export interface components {
             type: "building" | "quitting" | "oneOff";
             /** @description This week against its target. Empty without a target this week. */
             weekProgress: components["schemas"]["WeekProgress"] | null;
-            /** @description The latest target. Its effectiveFrom is after this week when a change waits for next week. Empty for quitting and one-off goals. */
+            /** @description The latest target, in force from this week on (and so next week too once it's open). Empty for quitting and one-off goals. */
             weeklyTarget: components["schemas"]["WeeklyTarget"] | null;
         };
         /** Milestone */
@@ -1663,6 +1706,14 @@ export interface components {
              */
             position: number | null;
         };
+        /** PlanNextWeekChoice */
+        PlanNextWeekChoice: {
+            /**
+             * Plannextweek
+             * @enum {string}
+             */
+            planNextWeek: "whenWeekStarts" | "sundayEvening" | "saturdayMorning" | "fridayEvening";
+        };
         /**
          * Progress
          * @description "2 of 6": the goal's milestones plus one for the goal. A reached goal counts complete:
@@ -1830,7 +1881,7 @@ export interface components {
             measurableLine: string;
             /**
              * Sessionsthisweek
-             * @description The goal's sessions in the week its target applies to first (this week, or next week once it's open), after the save: one a day, so fewer than the target when only part of the week is left. A dropped one still counts; one deleted, or taken off by a lower target, doesn't. Empty without a target, or when the goal isn't active.
+             * @description The goal's sessions this week, after the save: one a day, so fewer than the target when only part of the week is left. A dropped one still counts; one deleted, or taken off by a lower target, doesn't. Empty without a target, or when the goal isn't active.
              */
             sessionsThisWeek: number | null;
             /**
@@ -1853,7 +1904,7 @@ export interface components {
              * @enum {string}
              */
             type: "building" | "quitting" | "oneOff";
-            /** @description The latest target. Its effectiveFrom is after this week when a change waits for next week. Empty for quitting and one-off goals. */
+            /** @description The latest target, in force from this week on (and so next week too once it's open). Empty for quitting and one-off goals. */
             weeklyTarget: components["schemas"]["WeeklyTarget"] | null;
         };
         /**
@@ -1880,15 +1931,21 @@ export interface components {
         };
         /**
          * Settings
-         * @description The person's one setting. It sets the cap the week read marks each day against
-         *     (ADR-013); nothing resets it or suggests changing it.
+         * @description The person's settings. Nothing resets them or suggests changing them.
          */
         Settings: {
             /**
              * Intensity
+             * @description Sets the cap the week read marks each day against (ADR-013).
              * @enum {string}
              */
             intensity: "easingOff" | "normal" | "goingHard";
+            /**
+             * Plannextweek
+             * @description If the person hasn't planned next week, when it opens on its own: when the week starts (Monday), Sunday at 6 p.m., Saturday at 7 a.m. or Friday at 6 p.m., by the phone's clock.
+             * @enum {string}
+             */
+            planNextWeek: "whenWeekStarts" | "sundayEvening" | "saturdayMorning" | "fridayEvening";
         };
         /**
          * SignedChallenge
@@ -2092,18 +2149,18 @@ export interface components {
         Week: {
             /**
              * Checkins
-             * @description Milestones dated in the week that aren't hit yet, under active goals, by day. Never counted.
+             * @description Milestones dated in the week's days (`days`) that aren't hit yet, under active goals, by day. Never counted.
              */
             checkIns: components["schemas"]["CheckInDate"][];
             counts: components["schemas"]["WeekCounts"];
             /**
              * Days
-             * @description Monday to Sunday, each with the full-day mark.
+             * @description Monday to Sunday, each with the full-day mark. After a wrap-up before Sunday, the next week starts earlier: the old week's remaining days, from the wrap-up day, belong to it, and a task put on one is in this week.
              */
             days: components["schemas"]["DayMark"][];
             /**
              * Deadlines
-             * @description Active goals whose deadline falls in the week, by day. Never counted.
+             * @description Active goals whose deadline falls in the week's days (`days`), by day. Never counted.
              */
             deadlines: components["schemas"]["GoalDeadline"][];
             /**
@@ -2122,7 +2179,7 @@ export interface components {
             nextUp: components["schemas"]["Task"] | null;
             /**
              * Nextweekopen
-             * @description Next week has been opened (from Sunday evening).
+             * @description Next week has been opened: by the person, or at the time they chose.
              */
             nextWeekOpen: boolean;
             /**
@@ -2131,8 +2188,13 @@ export interface components {
              */
             occurrences: components["schemas"]["Occurrence"][];
             /**
+             * Plannedon
+             * @description Next week only: the day it was opened ahead of its start, by the person or at the time they chose. Empty for every other week, and before it's opened.
+             */
+            plannedOn: string | null;
+            /**
              * Quittinggoals
-             * @description Every active quitting goal started by the week's end, with its days.
+             * @description Every active quitting goal started by the week's end, with its days (from the first of `days`).
              */
             quittingGoals: components["schemas"]["WeekQuitGoal"][];
             /**
@@ -4142,6 +4204,39 @@ export interface operations {
             };
         };
     };
+    setPlanNextWeek: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlanNextWeekChoice"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Settings"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     redeemCode: {
         parameters: {
             query?: never;
@@ -4961,6 +5056,48 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Week"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    planNextWeek: {
+        parameters: {
+            query?: never;
+            header: {
+                "x-time-zone": string;
+            };
+            path: {
+                week: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Week"];
+                };
+            };
+            /** @description The rules don't allow this change. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorMessage"];
                 };
             };
             /** @description Validation Error */

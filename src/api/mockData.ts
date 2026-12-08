@@ -60,6 +60,8 @@ export type MockData = {
   // The last week wrapped up early, as the API's closed_through_week: the week after it is
   // current even on the Sunday evening before it starts.
   closedThrough: string | null
+  // Next week opened ahead of its start (by planNextWeek or the setting), and the day it was.
+  plannedNext: { week: string; on: string } | null
 }
 
 export function buildMockData(today: Date): MockData {
@@ -515,9 +517,9 @@ export function buildMockData(today: Date): MockData {
   ]
   const tasks = taskRows.map(storedTask)
 
-  const settings: Settings = { intensity: 'normal' }
+  const settings: Settings = { intensity: 'normal', planNextWeek: 'whenWeekStarts' }
 
-  return { aspirations, goals, milestones, checkIns, weeklyTargets, recurringItems, tasks, quitDays: [], settings, closedThrough: null }
+  return { aspirations, goals, milestones, checkIns, weeklyTargets, recurringItems, tasks, quitDays: [], settings, closedThrough: null, plannedNext: null }
 }
 
 type TaskFields = Pick<StoredTask, 'id' | 'title'> & Partial<StoredTask>
