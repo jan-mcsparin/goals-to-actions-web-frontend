@@ -443,7 +443,7 @@ describe('repeat options', () => {
     expect(texts(WEEKDAY_OPTIONS)).toEqual(WEEKDAY_OPTIONS.map((option) => `Every ${option.label}`))
     expect(texts(MONTH_DAY_OPTIONS)).toEqual(MONTH_DAY_OPTIONS.map((option) => `Monthly on the ${option.label}`))
     expect(texts(FLEXIBLE_OPTIONS)).toEqual(FLEXIBLE_OPTIONS.map((option) => option.label))
-    expect(scheduleOf(WEEKDAY_OPTIONS[1].value)).toEqual({ kind: 'weekly', weekday: 'tuesday' })
+    expect(scheduleOf(WEEKDAY_OPTIONS[1].value)).toEqual({ kind: 'weekly', weekdays: ['tuesday'] })
     expect(scheduleOf(MONTH_DAY_OPTIONS[0].value)).toEqual({ kind: 'monthly', dayOfMonth: 1 })
     expect(scheduleOf(FLEXIBLE_OPTIONS[2].value)).toEqual({ kind: 'flexible', times: 3, period: 'week' })
     expect(scheduleOf(FLEXIBLE_OPTIONS[6].value)).toEqual({ kind: 'flexible', times: 1, period: 'twoWeeks' })
@@ -458,7 +458,7 @@ describe('recurringInput', () => {
   it('starts fixed on Monday, flexible once a week, under the aspiration it was opened for', () => {
     const draft = emptyRecurringDraft('asp-fit')
     expect(draft).toMatchObject({ name: '', fixedDay: true, aspirationId: 'asp-fit' })
-    expect(scheduleOf(draft.fixed)).toEqual({ kind: 'weekly', weekday: 'monday' })
+    expect(scheduleOf(draft.fixed)).toEqual({ kind: 'weekly', weekdays: ['monday'] })
     expect(scheduleOf(draft.flexible)).toEqual({ kind: 'flexible', times: 1, period: 'week' })
     expect(emptyRecurringDraft().aspirationId).toBe('')
   })
@@ -468,7 +468,7 @@ describe('recurringInput', () => {
     expect(recurringInput(draft, WEDNESDAY)).toEqual({
       name: 'Take out the trash',
       aspirationId: null,
-      schedule: { kind: 'weekly', weekday: 'tuesday' },
+      schedule: { kind: 'weekly', weekdays: ['tuesday'] },
       startsOn: WEDNESDAY,
     })
   })
@@ -519,14 +519,14 @@ describe('editing a recurring item', () => {
     name: 'Take out the trash',
     aspirationId: 'asp-home',
     fromGoalId: null,
-    schedule: { kind: 'weekly', weekday: 'tuesday' },
+    schedule: { kind: 'weekly', weekdays: ['tuesday'] },
     startsOn: '2026-10-01',
     active: true,
     createdAt: '2026-10-01T09:00:00Z',
   }
 
   const schedules: Schedule[] = [
-    { kind: 'weekly', weekday: 'sunday' },
+    { kind: 'weekly', weekdays: ['sunday'] },
     { kind: 'monthly', dayOfMonth: 28 },
     ...FLEXIBLE_OPTIONS.map((option) => scheduleOf(option.value)),
   ]
@@ -555,7 +555,7 @@ describe('editing a recurring item', () => {
     expect(recurringEditInput(draft, fromAGoal)).toEqual({
       name: 'Trash and recycling',
       aspirationId: null,
-      schedule: { kind: 'weekly', weekday: 'wednesday' },
+      schedule: { kind: 'weekly', weekdays: ['wednesday'] },
       startsOn: '2026-10-01',
     })
   })

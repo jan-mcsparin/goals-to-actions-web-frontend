@@ -58,7 +58,7 @@ import {
 import type { StoredTask, StoredWeeklyTarget } from './mockData.ts'
 import { resetStore, store } from './mockStore.ts'
 import { readBank, readDay } from '../test/plan.ts'
-import type { Goal, ListedGoal, NewGoal, NewRecurringItem, Task, WeeklyTargetInput } from './types.ts'
+import type { Goal, ListedGoal, NewGoal, NewRecurringItem, RecurringItemEdit, Task, WeeklyTargetInput } from './types.ts'
 import { aTask, whereIs } from '../test/tasks.ts'
 import { isInBank } from '../domain/tasks.ts'
 
@@ -2217,7 +2217,7 @@ describe('addAspiration', () => {
 })
 
 describe('addRecurringItem', () => {
-  const trash: NewRecurringItem = { name: '  Water the plants ', schedule: { kind: 'weekly', weekday: 'tuesday' }, startsOn: WEDNESDAY_DAY }
+  const trash: NewRecurringItem = { name: '  Water the plants ', schedule: { kind: 'weekly', weekdays: ['tuesday'] }, startsOn: WEDNESDAY_DAY }
 
   it('gives the item an id made on the device', async () => {
     expect((await addRecurringItem(trash)).id).toMatch(UUID_V4)
@@ -2231,7 +2231,7 @@ describe('addRecurringItem', () => {
       name: 'Water the plants',
       aspirationId: null,
       fromGoalId: null,
-      schedule: { kind: 'weekly', weekday: 'tuesday' },
+      schedule: { kind: 'weekly', weekdays: ['tuesday'] },
       startsOn: WEDNESDAY_DAY,
       active: true,
       createdAt: item.createdAt,
@@ -2400,7 +2400,7 @@ describe('the mock or real switch', () => {
     await client.swapTasks('t1', { week, bankTaskId: 't2', day: '2026-11-12' })
     await client.answerStillMatters('t1', { answer: 'keep' })
     await client.wrapUpWeek(week)
-    await client.addRecurringItem({ name: 'Water the plants', schedule: { kind: 'weekly', weekday: 'thursday' }, startsOn: '2026-11-12' })
+    await client.addRecurringItem({ name: 'Water the plants', schedule: { kind: 'weekly', weekdays: ['thursday'] }, startsOn: '2026-11-12' })
 
     expect(paths()).toEqual([
       'GET /api/weeks/2026-11-09',
@@ -2418,7 +2418,7 @@ describe('the mock or real switch', () => {
 })
 
 describe('updateRecurringItem', () => {
-  const edit = { name: '  Trash and recycling ', aspirationId: null, schedule: { kind: 'weekly', weekday: 'wednesday' }, startsOn: '2026-10-01' } as const
+  const edit: RecurringItemEdit = { name: '  Trash and recycling ', aspirationId: null, schedule: { kind: 'weekly', weekdays: ['wednesday'] }, startsOn: '2026-10-01' }
 
   it('changes the item and moves it under no aspiration', async () => {
     const item = await updateRecurringItem('rec-trash', edit)

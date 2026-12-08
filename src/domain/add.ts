@@ -208,7 +208,7 @@ export type RepeatOption = { value: string; label: string }
 function optionValue(schedule: Schedule): string {
   switch (schedule.kind) {
     case 'weekly':
-      return `weekly:${schedule.weekday}`
+      return `weekly:${schedule.weekdays.join(',')}`
     case 'monthly':
       return `monthly:${schedule.dayOfMonth}`
     case 'flexible':
@@ -219,7 +219,7 @@ function optionValue(schedule: Schedule): string {
 // Weeks start Monday, so Sunday comes last.
 const WEEKDAYS: Weekday[] = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday']
 
-const WEEKLY_SCHEDULES: Schedule[] = WEEKDAYS.map((weekday) => ({ kind: 'weekly', weekday }))
+const WEEKLY_SCHEDULES: Schedule[] = WEEKDAYS.map((weekday) => ({ kind: 'weekly', weekdays: [weekday] }))
 
 // Up to the 28th, so every month has the day.
 const MONTH_DAYS = Array.from({ length: 28 }, (_, index) => index + 1)
@@ -234,7 +234,7 @@ const FLEXIBLE_SCHEDULES: Schedule[] = [
 
 // Labelled by the day alone, under "Every week on".
 export const WEEKDAY_OPTIONS: RepeatOption[] = WEEKDAYS.map((weekday) => ({
-  value: optionValue({ kind: 'weekly', weekday }),
+  value: optionValue({ kind: 'weekly', weekdays: [weekday] }),
   label: weekdayName(weekday),
 }))
 

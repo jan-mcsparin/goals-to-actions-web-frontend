@@ -65,7 +65,7 @@ describe('useRecurringEdit', () => {
     expect(updateRecurringItem).toHaveBeenCalledWith('rec-trash', {
       name: 'Trash and recycling',
       aspirationId: null,
-      schedule: { kind: 'weekly', weekday: 'wednesday' },
+      schedule: { kind: 'weekly', weekdays: ['wednesday'] },
       startsOn: '2026-10-01',
     })
     expect(result.current.isOpen).toBe(false)

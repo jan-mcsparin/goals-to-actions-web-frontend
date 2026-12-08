@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { NotFoundError } from './errors.ts'
-import type { RecurringItem, Task } from './types.ts'
+import type { NewRecurringItem, RecurringItem, RecurringItemEdit, Task } from './types.ts'
 import { aTask } from '../test/tasks.ts'
 import {
   addTask,
@@ -155,7 +155,7 @@ function item(id: string, fields: Partial<RecurringItem> = {}): RecurringItem {
     name: id,
     aspirationId: null,
     fromGoalId: null,
-    schedule: { kind: 'weekly', weekday: 'tuesday' },
+    schedule: { kind: 'weekly', weekdays: ['tuesday'] },
     startsOn: '2026-11-16',
     active: true,
     createdAt: '2026-11-16T09:00:00Z',
@@ -172,7 +172,7 @@ describe('recurring items', () => {
   })
 
   it('creates one at an id made on the device, with what was chosen', async () => {
-    const chosen = { name: 'Water the plants', aspirationId: null, schedule: { kind: 'weekly', weekday: 'thursday' }, startsOn: '2026-11-18' } as const
+    const chosen: NewRecurringItem = { name: 'Water the plants', aspirationId: null, schedule: { kind: 'weekly', weekdays: ['thursday'] }, startsOn: '2026-11-18' }
 
     await createRecurringItem(chosen)
 
@@ -183,7 +183,7 @@ describe('recurring items', () => {
   })
 
   it('sends an edit whole, to the item', async () => {
-    const edit = { name: 'Trash and recycling', aspirationId: null, schedule: { kind: 'weekly', weekday: 'wednesday' }, startsOn: '2026-11-16' } as const
+    const edit: RecurringItemEdit = { name: 'Trash and recycling', aspirationId: null, schedule: { kind: 'weekly', weekdays: ['wednesday'] }, startsOn: '2026-11-16' }
     answerWith(item('trash', edit))
 
     expect((await updateRecurringItem('trash', edit)).name).toBe('Trash and recycling')
