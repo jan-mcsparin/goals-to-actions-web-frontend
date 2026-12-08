@@ -8,6 +8,7 @@ import { resetStore, store } from '../api/mockStore.ts'
 import type { AddOrigin, OnSaved } from '../hooks/useAdd.ts'
 import { AddSheet } from './AddSheet.tsx'
 import { isFixedDay, repeatText } from '../domain/recurring.ts'
+import { unlabelledControls } from '../test/labels.ts'
 
 vi.mock('../api/client.ts', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../api/client.ts')>()
@@ -577,5 +578,45 @@ describe('AddSheet on the Recurring tab', () => {
 
     expect(screen.getByRole('textbox', { name: 'Name' })).toHaveProperty('value', 'Water the plants')
     expect(screen.getByRole('combobox', { name: 'Day' })).toHaveProperty('value', 'monthly:1')
+  })
+})
+
+// #122: every field on every tab is named by text on screen. "By or at" sits inside "Time
+// (optional)" and shows its choice, so it keeps its aria-label.
+describe('AddSheet labels', () => {
+  const except = ['By or at']
+  const unlabelled = () => unlabelledControls(document.body, { except })
+
+  it('labels every field on the Task tab, for each When', async () => {
+    const { user } = await openSheet()
+    await screen.findByRole('radio', { name: 'Be strong' })
+    expect(unlabelled()).toEqual([])
+    for (const when of ['On today', 'On a day']) {
+      await user.click(screen.getByRole('radio', { name: when }))
+      expect(unlabelled()).toEqual([])
+    }
+  })
+
+  it('labels every field on the Goal tab, for each type and a new aspiration', async () => {
+    const { user } = await openSheet()
+    await user.click(screen.getByRole('button', { name: 'Goal' }))
+    for (const type of ['Building', 'Quitting', 'One-off']) {
+      await user.click(screen.getByRole('button', { name: type }))
+      expect(unlabelled()).toEqual([])
+    }
+    await user.click(screen.getByRole('button', { name: 'Building' }))
+    await user.click(screen.getByRole('radio', { name: 'Amount' }))
+    await user.click(await screen.findByRole('radio', { name: '+ New aspiration' }))
+    expect(unlabelled()).toEqual([])
+  })
+
+  it('labels every field on the Aspiration and Recurring tabs', async () => {
+    const { user } = await openSheet()
+    await user.click(screen.getByRole('button', { name: 'Aspiration' }))
+    expect(unlabelled()).toEqual([])
+    await user.click(screen.getByRole('button', { name: 'Recurring' }))
+    expect(unlabelled()).toEqual([])
+    await user.click(screen.getByRole('button', { name: 'Flexible' }))
+    expect(unlabelled()).toEqual([])
   })
 })
