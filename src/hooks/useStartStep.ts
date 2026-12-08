@@ -2,11 +2,22 @@
 // response, so it shows from the phone at once. A failed read shows no card and says nothing:
 // the screen's own read speaks for it.
 import { getAspirations } from '../api/client.ts'
+import type { AspirationsOverview } from '../api/types.ts'
 import { startStep, type StartStep } from '../domain/startStep.ts'
+import { planStore } from '../storage/planStore.ts'
 import { useLoaded } from './useLoaded.ts'
 
-// App passes its revision (it provides it, so can't read it).
-export function useStartStep(revision?: number): StartStep | undefined {
-  const { data } = useLoaded('aspirations', getAspirations, '', revision)
+const KEY = 'aspirations'
+
+export function useStartStep(): StartStep | undefined {
+  const { data } = useLoaded(KEY, getAspirations, '')
   return data && startStep(data)
+}
+
+// Whether the account is new (no aspirations), from the response kept on the phone, with no read:
+// Add opens on Aspiration then (#117). Today, Week and Aspirations keep it current. With nothing
+// kept, or no store, it isn't.
+export async function keptNewAccount(): Promise<boolean> {
+  const kept = (await planStore().responses.get(KEY).catch(() => undefined)) as AspirationsOverview | undefined
+  return kept !== undefined && startStep(kept)?.kind === 'aspiration'
 }

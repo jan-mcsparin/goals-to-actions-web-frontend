@@ -91,7 +91,7 @@ export function TaskForm({ draft, goals, goalsMessage, today, canSave, message, 
           <input id={dueId} type="date" min={today} value={draft.dueDate} onChange={(event) => onChange({ dueDate: event.target.value })} />
         </>
       )}
-      <p className="edit-form-note task-form-line">{WHEN_LINES[draft.placement]}</p>
+      <p className="edit-form-note">{WHEN_LINES[draft.placement]}</p>
 
       {!forStep && (
         <ChoiceChips
