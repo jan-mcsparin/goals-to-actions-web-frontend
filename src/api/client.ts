@@ -1238,14 +1238,15 @@ function aspirationOf(task: Pick<Task, 'goalId'> & Partial<Pick<Task, 'recurring
   return aspiration ? { id: aspiration.id, name: aspiration.name, position: aspiration.position } : null
 }
 
-function isFixedDayTask(task: Pick<Task, 'recurringItemId'>): boolean {
+function isFixedDayTask(task: Pick<Task, 'recurringItemId' | 'carriedOver'>): boolean {
   return fixedScheduleOf(task) !== null
 }
 
-// A fixed-day task carries its item's days, so the task sheet can name them (API #93).
-function fixedScheduleOf(task: Pick<Task, 'recurringItemId'>): Task['fixedSchedule'] {
+// A fixed-day task carries its item's days, so the task sheet can name them (API #93). One
+// that carried over is placed like any task, so it has none.
+function fixedScheduleOf(task: Pick<Task, 'recurringItemId' | 'carriedOver'>): Task['fixedSchedule'] {
   const item = store.recurringItems.find((candidate) => candidate.id === task.recurringItemId)
-  if (item === undefined || item.schedule.kind === 'flexible') return null
+  if (item === undefined || item.schedule.kind === 'flexible' || task.carriedOver > 0) return null
   return item.schedule
 }
 

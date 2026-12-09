@@ -666,6 +666,15 @@ describe('getWeek', () => {
     expect(tasks.find((task) => task.id === 'task-groceries')?.fixedSchedule).toBeNull()
   })
 
+  it('places a fixed-day task that carried over like any task, as the API does', async () => {
+    const trash = store.tasks.find((task) => task.id === 'task-trash')!
+    trash.carriedOver = 1
+
+    const task = (await getWeek()).tasks.find((candidate) => candidate.id === 'task-trash')
+
+    expect(task).toMatchObject({ fixedDay: false, fixedSchedule: null })
+  })
+
   it("gives each goal its weekly target, as the API sends it", async () => {
     const { goals } = await getWeek()
 
