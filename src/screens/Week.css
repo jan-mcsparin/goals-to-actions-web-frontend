@@ -249,6 +249,11 @@ li.week-chip {
   font-size: 0.875rem;
 }
 
+/* The re-plan link sits right under the days' last line, so it has no rule of its own. */
+.week-replan {
+  margin-top: -0.5rem;
+}
+
 .week-wrap-up-link {
   min-height: 2.75rem;
   padding: 0;

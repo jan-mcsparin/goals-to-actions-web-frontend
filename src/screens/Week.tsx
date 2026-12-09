@@ -117,7 +117,7 @@ export function Week({ today, week: shown, onShowWeek, onOpenDay, onOpenComingUp
       </section>
 
       {replan && (
-        <div className="week-wrap-up">
+        <div className="week-replan">
           <button type="button" className="week-wrap-up-link" onClick={() => setReplanning(true)}>
             {replan.link === 'thisWeek' ? 'Re-plan the rest of this week' : 'Re-plan next week'}
           </button>
