@@ -1,6 +1,6 @@
 # Spec: The fixed-day note names the item's real day
 
-Status: approved 2026-12-09, decisions 1 and 2 as recommended; plan in `../../api/tasks/plan.md`, one plan for both repos. Issue: [#140](https://github.com/jan-mcsparin/goals-to-actions-web-frontend/issues/140). Needs API [#93](https://github.com/jan-mcsparin/goals-to-actions-api/issues/93), the API's `Task.fixedSchedule` ([`api/specs/fixed-schedule.md`](../../api/specs/fixed-schedule.md)).
+Status: built 2026-12-09 (what changed while building is under As built). Approved the same day, decisions 1 and 2 as recommended; plan in `../../api/tasks/plan.md`, one plan for both repos. Issue: [#140](https://github.com/jan-mcsparin/goals-to-actions-web-frontend/issues/140). Needs API [#93](https://github.com/jan-mcsparin/goals-to-actions-api/issues/93), the API's `Task.fixedSchedule` ([`api/specs/fixed-schedule.md`](../../api/specs/fixed-schedule.md)).
 
 ## Objective
 
