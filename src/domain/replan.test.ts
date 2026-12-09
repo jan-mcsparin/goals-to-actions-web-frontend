@@ -57,9 +57,12 @@ describe('offersToday', () => {
     expect(offersToday('2026-11-21', THIS_WEEK)).toBe(true)
   })
 
-  it('has no choice on Sunday, or on a day left over from a wrapped-up week', () => {
+  it('offers it on a day left over from a wrapped-up week, which re-plan may use too', () => {
+    expect(offersToday('2026-11-20', NEXT_WEEK)).toBe(true)
+  })
+
+  it('has no choice on Sunday', () => {
     expect(offersToday('2026-11-22', THIS_WEEK)).toBe(false)
-    expect(offersToday('2026-11-20', NEXT_WEEK)).toBe(false)
   })
 })
 
