@@ -5,13 +5,14 @@
 // task sheet; its Save is queued and shows at once; planning next week and wrapping up need a
 // connection, and their answers are kept. Rules come from domain/week.ts.
 import { useMemo, useState } from 'react'
-import { deleteTask, dropTask, getWeek, planNextWeek, wrapUpWeek } from '../api/client.ts'
+import { deleteTask, dropTask, getWeek, planNextWeek, replanWeek, undoReplan, wrapUpWeek } from '../api/client.ts'
 import { RefusedError, SignedOutError } from '../api/errors.ts'
 import { addDays, fromLocalDay, mondayOfDay, toLocalDay, weekAfter } from '../api/dates.ts'
 import { newDeviceId } from '../api/ids.ts'
 import { enqueue } from '../api/queue.ts'
-import type { Task, Week, WeekCounts } from '../api/types.ts'
+import type { Move, Task, Week, WeekCounts } from '../api/types.ts'
 import { REMOVE_FAILED } from '../domain/deleting.ts'
+import { offersToday, replanLinkFor, replannedLine, type ReplanLink } from '../domain/replan.ts'
 import type { Change } from '../domain/replay.ts'
 import { changesFor, offers, type Draft, type SheetOffer } from '../domain/taskSheet.ts'
 import {
@@ -42,6 +43,10 @@ const OTHER_FAILED = "Other weeks need a connection. They'll show once you're ba
 const WRAP_UP_FAILED = "Couldn't wrap up the week. Nothing changed."
 const PLAN_OFFLINE = 'Planning next week needs a connection. Nothing changed.'
 const PLAN_FAILED = "Couldn't plan next week. Nothing changed."
+const REPLAN_OFFLINE = 'Re-planning needs a connection. Nothing changed.'
+const REPLAN_FAILED = "Couldn't re-plan. Nothing changed."
+const UNDONE = 'Back as it was.'
+const UNDO_FAILED = "Couldn't undo that. Try Re-plan again or move things yourself."
 
 export type WeekView = {
   // A week that hasn't opened shows only what's known; a closed one can't be placed on.
@@ -90,6 +95,11 @@ export type UseWeek = {
   // What the wrap-up sheet says, and the wrap-up itself. Offered on this week once next week is
   // open, on any day (spec 118).
   wrapUp?: { lines: string[]; confirm: () => void }
+  // "Re-plan the rest of this week", or next week once it's planned, while the app has
+  // something of its own it could move (spec 123). Needs a connection; the toast says what moved.
+  replan?: { link: ReplanLink; offersToday: boolean; send: (includeToday: boolean) => void }
+  // While the toast after a re-plan that moved something shows: puts it all back.
+  undoReplan?: () => void
 }
 
 // The current week, and next week once it's open: as stored, then fresh. The current one
@@ -122,6 +132,9 @@ export function useWeek(today: string, shown: string | undefined, onShowWeek: (w
   // whether next week is open, so another week isn't read before it's known to be in reach.
   // While a plan is on its way: the button says so and takes no second tap.
   const [planning, setPlanning] = useState(false)
+  const [replanning, setReplanning] = useState(false)
+  // The last re-plan's moves, for the toast's undo while that toast shows.
+  const [undoable, setUndoable] = useState<{ week: string; moves: Move[]; line: string }>()
   const isStored = !current || monday === thisWeek || (monday === weekAfter(thisWeek) && next !== undefined)
   const otherRead = useMemo(() => (isStored ? NOTHING : otherWeek(monday)), [isStored, monday])
   const other = useStoredWeeks(otherRead, OTHER_FAILED)
@@ -186,6 +199,43 @@ export function useWeek(today: string, shown: string | undefined, onShowWeek: (w
       })
   }
 
+  // Not queued: placing is the server's work (ADR-008), and a re-plan replayed later could
+  // move what the person has placed since. It waits for the queue first (api/sendOrder.ts).
+  function replan(week: string, includeToday: boolean) {
+    if (replanning) return
+    stored.setMessage(undefined)
+    setUndoable(undefined)
+    setReplanning(true)
+    replanWeek(week, includeToday)
+      .finally(() => setReplanning(false))
+      .then(({ week: replanned, moves }) => {
+        stored.add(replanned)
+        const line = replannedLine(moves.length)
+        if (moves.length > 0) setUndoable({ week, moves, line })
+        stored.setMessage(line)
+      })
+      .catch((error: unknown) => {
+        if (error instanceof SignedOutError) return
+        if (error instanceof RefusedError) return stored.reload()
+        stored.setMessage(navigator.onLine === false ? REPLAN_OFFLINE : REPLAN_FAILED)
+      })
+  }
+
+  function undo(week: string, moves: Move[]) {
+    setUndoable(undefined)
+    undoReplan(week, moves)
+      .then((restored) => {
+        stored.add(restored)
+        stored.setMessage(UNDONE)
+      })
+      .catch((error: unknown) => {
+        if (error instanceof SignedOutError) return
+        stored.setMessage(UNDO_FAILED)
+      })
+  }
+
+  const replanLink = plan && isStored ? replanLinkFor(plan, today, thisWeek) : undefined
+
   return {
     title: weekTitle(monday, thisWeek, today),
     range: weekRange(monday, today, plan ? firstDayOf(plan) : monday),
@@ -211,6 +261,16 @@ export function useWeek(today: string, shown: string | undefined, onShowWeek: (w
       current && next !== undefined && monday === thisWeek
         ? { lines: wrapUpLines(current), confirm: confirmWrapUp }
         : undefined,
+    ...(plan &&
+      replanLink && {
+        replan: {
+          link: replanLink,
+          offersToday: replanLink === 'thisWeek' && offersToday(today, plan.week),
+          send: (includeToday: boolean) => replan(plan.week, includeToday),
+        },
+      }),
+    ...(undoable &&
+      undoable.line === stored.message && { undoReplan: () => undo(undoable.week, undoable.moves) }),
   }
 }
 

@@ -12,6 +12,7 @@ import { FullnessBar } from '../components/FullnessBar.tsx'
 import { dayBarLabel, TYPICAL_WEEK, weekBarLabel, type DaySummary, type ProgressRow } from '../domain/week.ts'
 import { useFleetingMessage } from '../hooks/useFleetingMessage.ts'
 import { WrapUpSheet } from '../components/WrapUpSheet.tsx'
+import { ReplanSheet } from '../components/ReplanSheet.tsx'
 import { useWeek, type UseWeek } from '../hooks/useWeek.ts'
 import '../components/progressBar.css'
 import './Week.css'
@@ -35,6 +36,9 @@ export function Week({ today, week: shown, onShowWeek, onOpenDay, onOpenComingUp
   const start = useStartStep()
   const { week, message, messageDay, clearMessage, offerFor, save, deleting, removing, wrapUp, planNext, planning } = stepping
   const [wrapping, setWrapping] = useState(false)
+  const [replanning, setReplanning] = useState(false)
+  // Not while a new account's start line shows (#116): there's nothing recurring yet.
+  const replan = start ? undefined : stepping.replan
   // The bank task whose sheet is open (spec 112).
   const [opened, setOpened] = useState<Task>()
   // With nothing loaded, the message is all there is, so it stays.
@@ -112,6 +116,14 @@ export function Week({ today, week: shown, onShowWeek, onOpenDay, onOpenComingUp
         </ul>
       </section>
 
+      {replan && (
+        <div className="week-replan">
+          <button type="button" className="week-wrap-up-link" onClick={() => setReplanning(true)}>
+            {replan.link === 'thisWeek' ? 'Re-plan the rest of this week' : 'Re-plan next week'}
+          </button>
+        </div>
+      )}
+
       {week.status !== 'notOpen' && (
         <section className="week-section" aria-labelledby="week-bank">
           <h2 id="week-bank">{week.bank.length ? `Bank · ${week.bank.length} not on a day` : 'Bank'}</h2>
@@ -162,6 +174,19 @@ export function Week({ today, week: shown, onShowWeek, onOpenDay, onOpenComingUp
         onClose={() => setWrapping(false)}
       />
 
+      {replan && (
+        <ReplanSheet
+          open={replanning}
+          link={replan.link}
+          offersToday={replan.offersToday}
+          onReplan={(includeToday) => {
+            setReplanning(false)
+            replan.send(includeToday)
+          }}
+          onClose={() => setReplanning(false)}
+        />
+      )}
+
       <TaskSheet
         open={offer !== undefined}
         task={opened}
@@ -192,7 +217,7 @@ export function Week({ today, week: shown, onShowWeek, onOpenDay, onOpenComingUp
 
       <ScreenMessage
         message={shownMessage.shown}
-        onTap={messageDay ? () => onOpenDay(messageDay) : undefined}
+        onTap={stepping.undoReplan ?? (messageDay ? () => onOpenDay(messageDay) : undefined)}
         onDismiss={shownMessage.dismiss} />
     </main>
   )

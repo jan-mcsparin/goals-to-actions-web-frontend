@@ -10,13 +10,16 @@ import {
   getWeek,
   placeTask,
   planNextWeek,
+  replanWeek,
   setWeeklyTarget,
+  undoReplan,
   wrapUpWeek,
 } from '../api/client.ts'
 import { RefusedError } from '../api/errors.ts'
-import { resetStore } from '../api/mockStore.ts'
+import { resetStore, store } from '../api/mockStore.ts'
 import { Week } from './Week.tsx'
 import { isInBank } from '../domain/tasks.ts'
+import { unlabelledControls } from '../test/labels.ts'
 import { aTask } from '../test/tasks.ts'
 import { planNextWeekOnSundayEvening } from '../test/weeks.ts'
 
@@ -29,6 +32,8 @@ vi.mock('../api/client.ts', async (importOriginal) => {
     getAspirations: vi.fn(actual.getAspirations),
     placeTask: vi.fn(actual.placeTask),
     planNextWeek: vi.fn(actual.planNextWeek),
+    replanWeek: vi.fn(actual.replanWeek),
+    undoReplan: vi.fn(actual.undoReplan),
     wrapUpWeek: vi.fn(actual.wrapUpWeek),
   }
 })
@@ -765,5 +770,125 @@ describe('Week, a new account (#116)', () => {
 
     await screen.findByText('Your weeks fill from your goals.')
     expect(screen.queryByRole('button', { name: /^Plan next week/ })).toBeNull()
+  })
+})
+
+describe('Week, re-planning (spec 123)', () => {
+  const session = (id: string, plannedDay: string, fields = {}) => ({
+    ...aTask(id, { goalId: 'goal-strong', week: '2026-11-09', plannedDay, ...fields }),
+    setAside: false,
+  })
+
+  // Two of Be strong's sessions on Thursday: a re-plan from tomorrow moves one.
+  beforeEach(() => {
+    store.tasks = [session('a', '2026-11-12'), session('b', '2026-11-12')]
+  })
+
+  async function openSheet(user = userEvent.setup()) {
+    render(<Stepping today={WEDNESDAY_DAY} />)
+    await user.click(await screen.findByRole('button', { name: 'Re-plan the rest of this week' }))
+    return { user, sheet: await screen.findByRole('dialog', { name: 'Re-plan the rest of this week?' }) }
+  }
+
+  it('re-plans from tomorrow, and the toast says what moved', async () => {
+    const { user, sheet } = await openSheet()
+
+    expect((within(sheet).getByRole('radio', { name: 'From tomorrow' }) as HTMLInputElement).checked).toBe(true)
+    expect(within(sheet).getByText(/^Anything you put on a day yourself/)).toBeDefined()
+    expect(unlabelledControls(sheet)).toEqual([]) // #122
+    await user.click(within(sheet).getByRole('button', { name: 'Re-plan' }))
+
+    expect(replanWeek).toHaveBeenCalledWith('2026-11-09', false)
+    expect(await screen.findByText('Re-planned: 1 task moved. Tap to undo.')).toBeDefined()
+  })
+
+  it('includes today when asked', async () => {
+    const { user, sheet } = await openSheet()
+
+    await user.click(within(sheet).getByRole('radio', { name: 'Include today' }))
+    await user.click(within(sheet).getByRole('button', { name: 'Re-plan' }))
+
+    expect(replanWeek).toHaveBeenCalledWith('2026-11-09', true)
+  })
+
+  it('a tap on the toast puts it all back', async () => {
+    const { user, sheet } = await openSheet()
+    await user.click(within(sheet).getByRole('button', { name: 'Re-plan' }))
+
+    await user.click(await screen.findByText('Re-planned: 1 task moved. Tap to undo.'))
+
+    expect(undoReplan).toHaveBeenCalledWith('2026-11-09', [{ taskId: 'b', fromDay: '2026-11-12', toDay: '2026-11-14' }])
+    expect(await screen.findByText('Back as it was.')).toBeDefined()
+    expect(store.tasks.map((task) => task.plannedDay)).toEqual(['2026-11-12', '2026-11-12'])
+  })
+
+  it('says when nothing needed to move', async () => {
+    store.tasks = [session('a', '2026-11-12')]
+    const { user, sheet } = await openSheet()
+
+    await user.click(within(sheet).getByRole('button', { name: 'Re-plan' }))
+
+    expect(await screen.findByText('Nothing needed to move.')).toBeDefined()
+  })
+
+  it('starts on From tomorrow each time it opens, whatever was picked before Cancel', async () => {
+    const { user, sheet } = await openSheet()
+    await user.click(within(sheet).getByRole('radio', { name: 'Include today' }))
+    await user.click(within(sheet).getByRole('button', { name: 'Cancel' }))
+
+    await user.click(screen.getByRole('button', { name: 'Re-plan the rest of this week' }))
+
+    const reopened = await screen.findByRole('dialog', { name: 'Re-plan the rest of this week?' })
+    expect((within(reopened).getByRole('radio', { name: 'From tomorrow' }) as HTMLInputElement).checked).toBe(true)
+  })
+
+  it('Cancel sends nothing', async () => {
+    const { user, sheet } = await openSheet()
+
+    await user.click(within(sheet).getByRole('button', { name: 'Cancel' }))
+
+    expect(replanWeek).not.toHaveBeenCalled()
+  })
+
+  it("says re-planning needs a connection, and changes nothing, when it can't be sent", async () => {
+    vi.mocked(replanWeek).mockRejectedValueOnce(new TypeError('Failed to fetch'))
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValueOnce(false)
+    const { user, sheet } = await openSheet()
+
+    await user.click(within(sheet).getByRole('button', { name: 'Re-plan' }))
+
+    expect(await screen.findByText('Re-planning needs a connection. Nothing changed.')).toBeDefined()
+    expect(store.tasks.map((task) => task.plannedDay)).toEqual(['2026-11-12', '2026-11-12'])
+  })
+
+  it('is hidden when nothing the app placed is still ahead', async () => {
+    store.tasks = [session('a', '2026-11-12', { placedByHand: true }), session('b', '2026-11-10')]
+    render(<Stepping today={WEDNESDAY_DAY} />)
+    await screen.findByRole('region', { name: 'Days' })
+
+    expect(screen.queryByRole('button', { name: /^Re-plan/ })).toBeNull()
+  })
+
+  it("isn't offered while a new account's start line shows", async () => {
+    vi.mocked(getAspirations).mockResolvedValueOnce({ aspirations: [], goals: [], recurringItems: [], weekGoals: [] })
+    render(<Stepping today={WEDNESDAY_DAY} />)
+    await screen.findByText('Your weeks fill from your goals.')
+    await screen.findByRole('region', { name: 'Days' })
+
+    expect(screen.queryByRole('button', { name: /^Re-plan/ })).toBeNull()
+  })
+
+  it('offers next week once it is planned, with no choice of days', async () => {
+    resetStore() // the mock's own data: next week's sessions
+    const user = userEvent.setup()
+    render(<Stepping today={WEDNESDAY_DAY} />)
+    await user.click(await screen.findByRole('button', { name: 'Plan next week ›' }))
+    await user.click(await screen.findByRole('button', { name: 'Plan next week' }))
+    await screen.findByText(/^Planned Wednesday/)
+
+    await user.click(await screen.findByRole('button', { name: 'Re-plan next week' }))
+
+    const sheet = await screen.findByRole('dialog', { name: 'Re-plan next week?' })
+    expect(within(sheet).queryByRole('radio')).toBeNull()
   })
 })
