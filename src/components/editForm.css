@@ -39,6 +39,26 @@
   gap: 0.5rem;
 }
 
+/* In a form, Cancel and Save stay pinned to the sheet's bottom edge as it scrolls,
+   with a save message just above them (web-frontend #89). The shadow covers the
+   sheet's bottom padding, so fields don't show below Save; it stops there, so it
+   never hides what follows the row (Pause, Delete). Short sheets with no form
+   (Delete, Sign out) never scroll and are left as they were. */
+.edit-form-footer,
+.edit-form .edit-form-actions {
+  position: sticky;
+  bottom: 0;
+  padding-top: 0.5rem;
+  background: var(--bg);
+  box-shadow: 0 1rem 0 var(--bg);
+}
+
+.edit-form-footer .edit-form-actions {
+  position: static;
+  padding-top: 0;
+  box-shadow: none;
+}
+
 .edit-form-cancel,
 .edit-form-save {
   min-width: 2.75rem;

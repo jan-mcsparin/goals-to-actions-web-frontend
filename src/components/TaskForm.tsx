@@ -103,16 +103,17 @@ export function TaskForm({ draft, goals, goalsMessage, today, canSave, message, 
         />
       )}
 
-      {message && (
-        <p className="edit-form-note" role="status">
-          {message}
-        </p>
-      )}
-
-      <div className="edit-form-actions">
-        <button type="submit" className="edit-form-save" disabled={!canSave}>
-          Save
-        </button>
+      <div className="edit-form-footer">
+        {message && (
+          <p className="edit-form-note" role="status">
+            {message}
+          </p>
+        )}
+        <div className="edit-form-actions">
+          <button type="submit" className="edit-form-save" disabled={!canSave}>
+            Save
+          </button>
+        </div>
       </div>
     </form>
   )

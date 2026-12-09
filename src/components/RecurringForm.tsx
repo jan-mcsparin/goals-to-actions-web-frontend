@@ -156,21 +156,22 @@ export function RecurringForm({
         </p>
       )}
 
-      {message && (
-        <p className="edit-form-note" role="status">
-          {message}
-        </p>
-      )}
-
-      <div className="edit-form-actions">
-        {onCancel && (
-          <button type="button" className="edit-form-cancel" onClick={onCancel}>
-            Cancel
-          </button>
+      <div className="edit-form-footer">
+        {message && (
+          <p className="edit-form-note" role="status">
+            {message}
+          </p>
         )}
-        <button type="submit" className="edit-form-save" disabled={!canSave}>
-          Save
-        </button>
+        <div className="edit-form-actions">
+          {onCancel && (
+            <button type="button" className="edit-form-cancel" onClick={onCancel}>
+              Cancel
+            </button>
+          )}
+          <button type="submit" className="edit-form-save" disabled={!canSave}>
+            Save
+          </button>
+        </div>
       </div>
     </form>
   )

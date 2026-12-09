@@ -112,19 +112,20 @@ function EditGoalForm({ type, initial, aspirations, aspirationsMessage, deadline
 
       <p className="edit-form-note">{typeLine(type)}</p>
 
-      {message && (
-        <p className="edit-form-note" role="status">
-          {message}
-        </p>
-      )}
-
-      <div className="edit-form-actions">
-        <button type="button" className="edit-form-cancel" onClick={onCancel}>
-          Cancel
-        </button>
-        <button type="submit" className="edit-form-save" disabled={!canSave}>
-          Save
-        </button>
+      <div className="edit-form-footer">
+        {message && (
+          <p className="edit-form-note" role="status">
+            {message}
+          </p>
+        )}
+        <div className="edit-form-actions">
+          <button type="button" className="edit-form-cancel" onClick={onCancel}>
+            Cancel
+          </button>
+          <button type="submit" className="edit-form-save" disabled={!canSave}>
+            Save
+          </button>
+        </div>
       </div>
     </form>
   )

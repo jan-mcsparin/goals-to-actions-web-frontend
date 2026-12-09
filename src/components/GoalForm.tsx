@@ -80,16 +80,17 @@ export function GoalForm({ draft, today, aspirations, aspirationsMessage, canSav
 
       <GoalFields draft={draft} today={today} aspirations={aspirations} aspirationsMessage={aspirationsMessage} onChange={onChange} />
 
-      {message && (
-        <p className="edit-form-note" role="status">
-          {message}
-        </p>
-      )}
-
-      <div className="edit-form-actions">
-        <button type="submit" className="edit-form-save" disabled={!canSave}>
-          Save
-        </button>
+      <div className="edit-form-footer">
+        {message && (
+          <p className="edit-form-note" role="status">
+            {message}
+          </p>
+        )}
+        <div className="edit-form-actions">
+          <button type="submit" className="edit-form-save" disabled={!canSave}>
+            Save
+          </button>
+        </div>
       </div>
     </form>
   )
