@@ -13,7 +13,9 @@ import type {
   NewRecurringItem,
   NewTask,
   RecurringItem,
+  Move,
   RecurringItemEdit,
+  Replanned,
   StillMattersAnswer,
   Swap,
   Task,
@@ -90,6 +92,16 @@ export async function answerStillMatters(taskId: string, answer: StillMattersAns
 // week as it is.
 export async function planNextWeek(week: string): Promise<Week> {
   return request('POST', `/weeks/${week}/open`)
+}
+
+// Places the app's recurring work again (spec 123). Needs a connection (not queued).
+export async function replanWeek(week: string, includeToday: boolean): Promise<Replanned> {
+  return request('POST', `/weeks/${week}/replan`, { includeToday })
+}
+
+// Puts back what replanWeek moved, unless the person has changed it since.
+export async function undoReplan(week: string, moves: Move[]): Promise<Week> {
+  return request('POST', `/weeks/${week}/replan/undo`, { moves })
 }
 
 // Returns the new current week.

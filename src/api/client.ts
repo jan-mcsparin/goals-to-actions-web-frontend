@@ -7,6 +7,7 @@ import { checkedOff, inTheBank, isDone, isInBank, isPlanned, placedOnDay, unchec
 import { isWithinGoal, MOST_SESSIONS, nextMilestone, pushedDates } from '../domain/goalDetail.ts'
 import { MOST_AMOUNT, MOST_UNIT_LENGTH } from '../domain/targets.ts'
 import { isFixedDay } from '../domain/recurring.ts'
+import { canMove } from '../domain/replan.ts'
 import { isIntensity } from '../domain/settings.ts'
 import { NotFoundError, RefusedError, SignedOutError } from './errors.ts'
 import { newDeviceId } from './ids.ts'
@@ -35,6 +36,7 @@ import type {
   PlanNextWeek,
   Milestone,
   MilestoneEdit,
+  Move,
   QuitDay,
   QuitRecord,
   NewAspiration,
@@ -43,6 +45,7 @@ import type {
   NewTask,
   RecurringItem,
   RecurringItemEdit,
+  Replanned,
   SavedGoal,
   Swap,
   TaskEdit,
@@ -277,6 +280,67 @@ export async function wrapUpWeek(week: string): Promise<Week> {
   const today = toLocalDay(new Date())
   if (today < next) store.leftoverFrom[next] ??= today
   return getWeek()
+}
+
+// Places the app's own recurring work again, as the API's re-plan does (spec 123), more
+// simply: each goal's or item's tasks spread one a day over the days left, those already on a
+// chosen day staying put. This week from tomorrow (or today), next week once planned, whole.
+export async function replanWeek(week: string, includeToday: boolean): Promise<Replanned> {
+  if (realApi) return realPlan.replanWeek(week, includeToday)
+  const firstDay = replanFrom(week, includeToday)
+  const candidates = store.tasks.filter(
+    (task) =>
+      task.week === week && isWaiting(task) && canMove(taskOut(task)) && (task.plannedDay === null || task.plannedDay >= firstDay),
+  )
+  const days = weekDays(week).filter((day) => day >= firstDay)
+  const moves: Move[] = []
+  const groups = new Map<string, StoredTask[]>()
+  for (const task of candidates) {
+    const owner = task.goalId ?? task.recurringItemId ?? task.id
+    groups.set(owner, [...(groups.get(owner) ?? []), task])
+  }
+  for (const group of groups.values()) {
+    if (days.length === 0) continue
+    const step = Math.max(1, Math.floor(days.length / group.length))
+    const chosen = group.slice(0, days.length).map((_, n) => days[n * step])
+    const left = [...chosen]
+    const staying = group.filter((task) => {
+      const at = task.plannedDay === null ? -1 : left.indexOf(task.plannedDay)
+      if (at >= 0) left.splice(at, 1)
+      return at >= 0
+    })
+    for (const task of group.filter((candidate) => !staying.includes(candidate))) {
+      const day = left.shift()
+      if (day === undefined) break
+      moves.push({ taskId: task.id, fromDay: task.plannedDay, toDay: day })
+      task.plannedDay = day
+    }
+  }
+  return { week: await getWeek(week), moves }
+}
+
+function replanFrom(week: string, includeToday: boolean): string {
+  const today = toLocalDay(new Date())
+  if (week === thisWeek()) {
+    const from = includeToday ? today : toLocalDay(addDays(fromLocalDay(today), 1))
+    return from > week ? from : week
+  }
+  if (week === weekAfter(thisWeek()) && nextWeekOpen()) return week
+  throw new RefusedError('Only this week, or next week once planned, can be re-planned')
+}
+
+// Puts each back if it's still where the re-plan put it, open and not placed by hand since,
+// and never on a day before today.
+export async function undoReplan(week: string, moves: Move[]): Promise<Week> {
+  if (realApi) return realPlan.undoReplan(week, moves)
+  const today = toLocalDay(new Date())
+  for (const move of moves) {
+    const task = store.tasks.find((candidate) => candidate.id === move.taskId && candidate.week === week)
+    if (!task || !isWaiting(task) || task.placedByHand || task.plannedDay !== move.toDay) continue
+    if (move.fromDay !== null && move.fromDay < today) continue
+    task.plannedDay = move.fromDay
+  }
+  return getWeek(week)
 }
 
 // Keep it, put it on a day, or drop it. Each ends the question.

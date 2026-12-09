@@ -105,6 +105,10 @@ export type PlanNextWeek = Settings['planNextWeek']
 // cap and whether it's full; and the quitting goals' days (#37). Today, any day and the bank
 // are drawn from it.
 export type Week = Schemas['Week']
+// A re-plan's answer: the week, and each task the app moved (`fromDay` empty for the bank).
+// Sent back as they came, the moves undo it (spec 123).
+export type Replanned = Schemas['Replanned']
+export type Move = Schemas['Move']
 export type WeekGoal = Schemas['WeekGoal']
 
 // How full a week is (product rule 11), and each day of an opened week. A week that hasn't

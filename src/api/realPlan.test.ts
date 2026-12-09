@@ -25,6 +25,8 @@ import {
   uncheckTask,
   updateTask,
   planNextWeek,
+  replanWeek,
+  undoReplan,
   wrapUpWeek,
 } from './realPlan.ts'
 
@@ -141,6 +143,14 @@ describe('what the person does to a task', () => {
     ['drop', () => dropTask('t1'), 'POST', '/api/tasks/t1/drop', undefined],
     ['wrap up', () => wrapUpWeek('2026-11-16'), 'POST', '/api/weeks/2026-11-16/wrap-up', undefined],
     ['plan next week', () => planNextWeek('2026-11-23'), 'POST', '/api/weeks/2026-11-23/open', undefined],
+    ['re-plan', () => replanWeek('2026-11-16', true), 'POST', '/api/weeks/2026-11-16/replan', { includeToday: true }],
+    [
+      'undo a re-plan',
+      () => undoReplan('2026-11-16', [{ taskId: 't', fromDay: null, toDay: '2026-11-19' }]),
+      'POST',
+      '/api/weeks/2026-11-16/replan/undo',
+      { moves: [{ taskId: 't', fromDay: null, toDay: '2026-11-19' }] },
+    ],
   ] as const)('%s', async (_name, send, method, url, body) => {
     expect(await send()).toEqual(ANSWER)
     expect(sent()).toEqual({ url, method, body })

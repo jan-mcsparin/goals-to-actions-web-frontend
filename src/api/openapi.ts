@@ -1021,6 +1021,52 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/weeks/{week}/replan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Replan Week
+         * @description Places the app's own open recurring work again, with the rule a week's opening uses:
+         *     the current week from tomorrow (or today, if asked), or next week once it's planned.
+         *     Only goal sessions and flexible recurring tasks move, in the bank or on a day still
+         *     ahead; nothing placed by hand, done or on a fixed day. Returns the week and what moved.
+         *     Sent again, nothing more moves, and the answer says so.
+         */
+        post: operations["replanWeek"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/weeks/{week}/replan/undo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Undo Replan
+         * @description Puts back what `replanWeek` moved: send its `moves` as they came. A task moved, done
+         *     or placed by hand since stays where it is, and nothing goes on a day before today.
+         *     Sent again, nothing more changes.
+         */
+        post: operations["undoReplan"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/weeks/{week}/wrap-up": {
         parameters: {
             query?: never;
@@ -1539,6 +1585,27 @@ export interface components {
             kind: "monthly";
         };
         /**
+         * Move
+         * @description A task the app placed, moved by a re-plan.
+         */
+        Move: {
+            /**
+             * Fromday
+             * @description Where it was. Empty means the week's bank.
+             */
+            fromDay: string | null;
+            /**
+             * Taskid
+             * Format: uuid
+             */
+            taskId: string;
+            /**
+             * Today
+             * Format: date
+             */
+            toDay: string;
+        };
+        /**
          * NewCheckIn
          * @description A check-in against Next: the first milestone that isn't hit, or the goal's own line
          *     (`milestoneId` empty) once every milestone is hit. Dated today where the phone is.
@@ -1841,6 +1908,24 @@ export interface components {
             /** Code */
             code: string;
         };
+        /** ReplanRequest */
+        ReplanRequest: {
+            /**
+             * Includetoday
+             * @description For the current week: re-plan from today rather than tomorrow. Ignored for next week, which is re-planned whole.
+             * @default false
+             */
+            includeToday: boolean;
+        };
+        /** Replanned */
+        Replanned: {
+            /**
+             * Moves
+             * @description Only the tasks whose day changed. Empty when nothing needed to move. Sent back to `undoReplan` to put them back.
+             */
+            moves: components["schemas"]["Move"][];
+            week: components["schemas"]["Week"];
+        };
         /**
          * Retirement
          * @description What happens to the aspiration's work: its active goals pause, or keep going without
@@ -2112,6 +2197,11 @@ export interface components {
              * @description The week the change was made in. Refused once the task has left it. Not checked for a waiting task: the phone sends the current week.
              */
             week: string;
+        };
+        /** UndoReplanRequest */
+        UndoReplanRequest: {
+            /** Moves */
+            moves: components["schemas"]["Move"][];
         };
         /** Upcoming */
         Upcoming: {
@@ -5100,6 +5190,89 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ErrorMessage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    replanWeek: {
+        parameters: {
+            query?: never;
+            header: {
+                "x-time-zone": string;
+            };
+            path: {
+                week: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReplanRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Replanned"];
+                };
+            };
+            /** @description The rules don't allow this change. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorMessage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    undoReplan: {
+        parameters: {
+            query?: never;
+            header: {
+                "x-time-zone": string;
+            };
+            path: {
+                week: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UndoReplanRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Week"];
                 };
             };
             /** @description Validation Error */

@@ -38,6 +38,7 @@ import {
   RefusedError,
   placeTask,
   reopenGoal,
+  replanWeek,
   resumeGoal,
   retireAspiration,
   setIntensity,
@@ -48,6 +49,7 @@ import {
   sendTaskLater,
   swapTasks,
   uncheckTask,
+  undoReplan,
   updateAspiration,
   updateTask,
   updateGoal,
@@ -2621,5 +2623,63 @@ describe("the current week's nextUp", () => {
     expect((await getWeek()).nextUp).toBeNull()
     store.tasks.push(aStoredTask('due', { week: null, dueDate: '2026-11-20' }))
     expect((await getWeek('2026-11-16')).nextUp).toBeNull()
+  })
+})
+
+describe('replanWeek and undoReplan (spec 123)', () => {
+  const WEEK = '2026-11-09'
+  const session = (id: string, plannedDay: string | null, fields: Partial<StoredTask> = {}) =>
+    aStoredTask(id, { goalId: 'goal-strong', week: WEEK, plannedDay, ...fields })
+
+  beforeEach(() => {
+    store.tasks = [
+      session('a', '2026-11-12'),
+      session('b', '2026-11-12'),
+      session('c', null),
+      session('mine', '2026-11-12', { placedByHand: true }),
+      session('today', WEDNESDAY_DAY),
+    ]
+  })
+
+  function days() {
+    return Object.fromEntries(store.tasks.map((task) => [task.id, task.plannedDay]))
+  }
+
+  it("spreads the app's own sessions from tomorrow, one a day, and says what moved", async () => {
+    const { week, moves } = await replanWeek(WEEK, false)
+
+    expect(week.week).toBe(WEEK)
+    expect(moves).toEqual([
+      { taskId: 'b', fromDay: '2026-11-12', toDay: '2026-11-13' },
+      { taskId: 'c', fromDay: null, toDay: '2026-11-14' },
+    ])
+    expect(days()).toMatchObject({ a: '2026-11-12', mine: '2026-11-12', today: WEDNESDAY_DAY })
+  })
+
+  it('takes today too when asked', async () => {
+    const { moves } = await replanWeek(WEEK, true)
+
+    expect(moves.map((move) => move.taskId)).toContain('b')
+    expect(days().today).toBe(WEDNESDAY_DAY)
+  })
+
+  it('finds nothing to move the second time', async () => {
+    await replanWeek(WEEK, false)
+
+    expect((await replanWeek(WEEK, false)).moves).toEqual([])
+  })
+
+  it('undo puts them back, except what was placed by hand since', async () => {
+    const before = days()
+    const { moves } = await replanWeek(WEEK, false)
+    store.tasks.find((task) => task.id === 'c')!.placedByHand = true
+
+    await undoReplan(WEEK, moves)
+
+    expect(days()).toEqual({ ...before, c: '2026-11-14' })
+  })
+
+  it('refuses a week not planned', async () => {
+    await expect(replanWeek('2026-11-16', false)).rejects.toThrow(RefusedError)
   })
 })
