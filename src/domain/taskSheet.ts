@@ -3,6 +3,7 @@
 import { addDays, fromLocalDay, mondayOfDay, toLocalDay, weekAfter, weekForDay } from '../api/dates.ts'
 import type { Task, TimeOfDay, Week } from '../api/types.ts'
 import { dateLabel } from './dateLabel.ts'
+import { fixedDaysText } from './recurring.ts'
 import type { Change } from './replay.ts'
 import { stepHeading, type StepPlace } from './steps.ts'
 import { isDone } from './tasks.ts'
@@ -237,11 +238,10 @@ function fromOf(task: Task): SheetOffer['from'] {
   return { label, goalId: task.goalId }
 }
 
-// The task doesn't carry its item's weekday: a task not yet moved is on it (plan, decision 3).
+// A week kept on the phone from before the API sent the item's days has none (spec 140).
 function fixedDayNote(task: Task): string {
-  if (task.placedByHand || task.plannedDay === null) return 'Moves this week only; it stays on its usual day.'
-  const weekday = fromLocalDay(task.plannedDay).toLocaleDateString('en-US', { weekday: 'long' })
-  return `Moves this week only; it stays on ${weekday}s.`
+  const days = task.fixedSchedule ? fixedDaysText(task.fixedSchedule) : 'on its usual day'
+  return `Moves this week only; it stays ${days}.`
 }
 
 // A week wrapped up early is closed, yet its later days haven't come.

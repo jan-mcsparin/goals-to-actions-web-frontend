@@ -49,3 +49,9 @@ As in [`README.md`](README.md), "Shared conventions": `nvm use`, `npm test`, `np
 
 - A monthly item's task sheet names its date, or the last day; a weekly one names its weekdays, whatever day the task is on.
 - Tests, lint, tsc and build pass; the checks above pass in the browser on the real API.
+
+## As built
+
+- The wording lives in `fixedDaysText(schedule)` in `domain/recurring.ts` ("on Mondays and Thursdays", "every day", "on the 1st", "on the last day"), next to `repeatText` and sharing its list and ordinal. `fixedDayNote` adds "Moves this week only; it stays …".
+- No separate `recurring.test.ts` cases: `taskSheet.test.ts` covers every branch through the note.
+- The mock's `fixedDay` now comes from its `fixedSchedule` (`fixedScheduleOf` in `api/client.ts`), so the two can't disagree.
