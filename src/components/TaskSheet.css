@@ -117,8 +117,9 @@
   font: inherit;
 }
 
+/* The full width of its action row. */
 .task-sheet-save {
-  width: 100%;
+  flex: 1;
 }
 
 .task-sheet-link:focus-visible,
