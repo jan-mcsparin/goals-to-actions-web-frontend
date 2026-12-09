@@ -45,16 +45,17 @@ export function AspirationForm({ draft, canSave, message, onChange, onSave }: As
       />
       <p className="edit-form-note">{ASPIRATION_LINE}</p>
 
-      {message && (
-        <p className="edit-form-note" role="status">
-          {message}
-        </p>
-      )}
-
-      <div className="edit-form-actions">
-        <button type="submit" className="edit-form-save" disabled={!canSave}>
-          Save
-        </button>
+      <div className="edit-form-footer">
+        {message && (
+          <p className="edit-form-note" role="status">
+            {message}
+          </p>
+        )}
+        <div className="edit-form-actions">
+          <button type="submit" className="edit-form-save" disabled={!canSave}>
+            Save
+          </button>
+        </div>
       </div>
     </form>
   )

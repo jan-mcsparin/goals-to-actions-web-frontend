@@ -195,9 +195,11 @@ function TaskForm({ task, offer, onTick, onSave, onSwap, onDrop, onDelete, onOpe
       )}
 
       {offer.editable && (
-        <button type="submit" className="edit-form-save task-sheet-save" disabled={!changed}>
-          Save
-        </button>
+        <div className="edit-form-actions">
+          <button type="submit" className="edit-form-save task-sheet-save" disabled={!changed}>
+            Save
+          </button>
+        </div>
       )}
     </form>
   )

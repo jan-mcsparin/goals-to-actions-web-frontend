@@ -39,6 +39,24 @@
   gap: 0.5rem;
 }
 
+/* Cancel and Save stay pinned to the sheet's bottom edge as a long form scrolls,
+   with a save message just above them (web-frontend #89). */
+.edit-form-footer,
+.edit-form-actions {
+  position: sticky;
+  bottom: 0;
+  padding-top: 0.5rem;
+  background: var(--bg);
+  /* Covers the sheet's bottom padding too, so fields don't scroll by under Save. */
+  box-shadow: 0 calc(1rem + env(safe-area-inset-bottom)) 0 var(--bg);
+}
+
+.edit-form-footer .edit-form-actions {
+  position: static;
+  padding-top: 0;
+  box-shadow: none;
+}
+
 .edit-form-cancel,
 .edit-form-save {
   min-width: 2.75rem;
