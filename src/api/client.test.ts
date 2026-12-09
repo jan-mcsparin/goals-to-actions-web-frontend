@@ -657,6 +657,15 @@ describe('getWeek', () => {
     expect(tasks.find((task) => task.id === 'task-groceries')?.fixedDay).toBe(false)
   })
 
+  it("gives a fixed-day task its item's schedule, and no other task one (API #93)", async () => {
+    const { tasks } = await getWeek()
+    const schedules = (recurringItemId: string) => tasks.filter((task) => task.recurringItemId === recurringItemId).map((task) => task.fixedSchedule)
+
+    expect(schedules('rec-trash')).toEqual([{ kind: 'weekly', weekdays: ['tuesday'] }])
+    expect(schedules('rec-laundry').every((schedule) => schedule === null)).toBe(true)
+    expect(tasks.find((task) => task.id === 'task-groceries')?.fixedSchedule).toBeNull()
+  })
+
   it("gives each goal its weekly target, as the API sends it", async () => {
     const { goals } = await getWeek()
 

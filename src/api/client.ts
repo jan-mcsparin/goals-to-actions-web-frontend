@@ -6,7 +6,6 @@ import { addDays, fromLocalDay, mondayOf, toLocalDay, weekAfter, weekDoneIn, wee
 import { checkedOff, inTheBank, isDone, isInBank, isPlanned, placedOnDay, uncheckedOff } from '../domain/tasks.ts'
 import { isWithinGoal, MOST_SESSIONS, nextMilestone, pushedDates } from '../domain/goalDetail.ts'
 import { MOST_AMOUNT, MOST_UNIT_LENGTH } from '../domain/targets.ts'
-import { isFixedDay } from '../domain/recurring.ts'
 import { canMove } from '../domain/replan.ts'
 import { isIntensity } from '../domain/settings.ts'
 import { NotFoundError, RefusedError, SignedOutError } from './errors.ts'
@@ -1226,6 +1225,7 @@ function taskOut({ setAside: _setAside, rolledFrom: _rolledFrom, ...task }: Stor
     atClose: atCloseOf(task),
     aspiration: aspirationOf(task),
     fixedDay: isFixedDayTask(task),
+    fixedSchedule: fixedScheduleOf(task),
   })
 }
 
@@ -1239,8 +1239,14 @@ function aspirationOf(task: Pick<Task, 'goalId'> & Partial<Pick<Task, 'recurring
 }
 
 function isFixedDayTask(task: Pick<Task, 'recurringItemId'>): boolean {
+  return fixedScheduleOf(task) !== null
+}
+
+// A fixed-day task carries its item's days, so the task sheet can name them (API #93).
+function fixedScheduleOf(task: Pick<Task, 'recurringItemId'>): Task['fixedSchedule'] {
   const item = store.recurringItems.find((candidate) => candidate.id === task.recurringItemId)
-  return item !== undefined && isFixedDay(item.schedule)
+  if (item === undefined || item.schedule.kind === 'flexible') return null
+  return item.schedule
 }
 
 // What closing its week does to a task that's still open: by-hand and fixed-day tasks carry

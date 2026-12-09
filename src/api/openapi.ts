@@ -2113,6 +2113,11 @@ export interface components {
              * @description From a weekly or monthly recurring item, in the week it was due: it doesn't go to the bank, and moves only within its week. One that carried over is placed like any task.
              */
             fixedDay: boolean;
+            /**
+             * Fixedschedule
+             * @description Its item's days, set exactly when `fixedDay` is: the task sheet names them ("it stays on Mondays and Thursdays", "it stays on the 1st").
+             */
+            fixedSchedule?: components["schemas"]["WeeklySchedule"] | components["schemas"]["MonthlySchedule"] | null;
             /** Goalid */
             goalId: string | null;
             /** Goallabel */
