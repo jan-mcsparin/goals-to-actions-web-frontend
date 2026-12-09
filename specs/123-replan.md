@@ -1,6 +1,6 @@
 # Spec: Re-plan a week from Week
 
-Status: approved 2026-12-09, decisions 1 to 4 as recommended; plan in `../../api/tasks/plan.md` (one plan for both repos, as #75's). Issue: [#123](https://github.com/jan-mcsparin/goals-to-actions-web-frontend/issues/123). From [design review round 1](../../docs/briefs/design-review-round-1.md), part E; screens `e1`, `e2` in `docs/screens/round-1/`. Needs API [#77](https://github.com/jan-mcsparin/goals-to-actions-api/issues/77) ([`api/specs/replan.md`](../../api/specs/replan.md)).
+Status: built 2026-12-09 (plan in `../../api/tasks/plan.md`, one plan for both repos as #75's; what changed while building is under As built). Approved the same day, decisions 1 to 4 as recommended. Issue: [#123](https://github.com/jan-mcsparin/goals-to-actions-web-frontend/issues/123). From [design review round 1](../../docs/briefs/design-review-round-1.md), part E; screens `e1`, `e2` in `docs/screens/round-1/`. Needs API [#77](https://github.com/jan-mcsparin/goals-to-actions-api/issues/77) ([`api/specs/replan.md`](../../api/specs/replan.md)).
 
 ## Objective
 
@@ -83,3 +83,12 @@ npm run build
 2. **After undo.** Recommended: "Back as it was." The brief gives no line.
 3. **A failed undo.** Recommended: say so plainly and leave the week as the API last returned it. The person can move things by hand.
 4. **Not queued.** Recommended, as `planNextWeek`: the placement is the server's work (ADR-008), and a queued re-plan replayed later could move what the person has since placed.
+
+## As built
+
+- **The moves are `{ taskId, fromDay, toDay }`** (API As built).
+- **`domain/replan.ts`** has `canMove` (one task), `replanLinkFor(week, today, thisWeek)` (the link, or nothing) and `offersToday(today, week)`. This is false on Sunday, and on a day left over from a wrapped-up week, where today isn't the week's to place on. Then the sheet sends `includeToday: true`; the API keeps to the week's Monday anyway. `replannedLine(count)` gives the toast.
+- **`useWeek`** returns `replan` (`link`, `offersToday`, `send`) and `undoReplan`, the latter only while the toast it belongs to shows. Both keep the week the API returns with `useStoredWeeks.add`. Week hides the link while `useStartStep()` gives a step.
+- **The sheet** is `components/ReplanSheet.tsx`. It reuses `WrapUpSheet.css` for its text and buttons, and has its own two segments (`ReplanSheet.css`).
+- **The mock's re-plan** spreads each goal's or item's candidates over the days left (`len // count` apart, from the first). It keeps a task already on a chosen day and doesn't weigh the days' load. That's enough for the click-through; the real rule is the API's.
+

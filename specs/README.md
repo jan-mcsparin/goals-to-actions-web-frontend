@@ -121,7 +121,7 @@ From the [brief](../../docs/briefs/design-review-round-1.md). The rest of its is
 | `one-off-steps` | [113](113-one-off-steps.md) | #113 | A one-off goal's steps as task rows; the task sheet with Step 4 of 5, Later and Order; Add step stays open | API #72, spec 112 |
 | `milestone-sheet` | 115 (deleted; in git history) | #115 | Any milestone opens its sheet: line, date, Order for undated upcoming ones, Delete, Check in on Next; + Add milestone uses it (done) | API #73 |
 | `plan-next-week` | [118](118-plan-next-week.md) | #118 | Plan next week from Week on any day, Wrap up as its own link, the planning-time setting (built) | API #76, #74 |
-| `replan` | [123](123-replan.md) | #123 | Re-plan the rest of this week, or next week, from a quiet link on Week; a sheet, a toast with undo (approved 2026-12-09) | API #77 |
+| `replan` | [123](123-replan.md) | #123 | Re-plan the rest of this week, or next week, from a quiet link on Week; a sheet, a toast with undo (built) | API #77 |
 
 Order: 112 (after API #70 and #72) → 113 and the other goal-page issues → 118 → 123 (after API #77).
 
