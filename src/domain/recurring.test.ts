@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Schedule } from '../api/types.ts'
-import { isFixedDay, ordinal, repeatText, weekdaysOf } from './recurring.ts'
+import { ordinal, repeatText, weekdaysOf } from './recurring.ts'
 
 describe('repeatText', () => {
   it.each<[Schedule, string]>([
@@ -49,11 +49,3 @@ describe('ordinal', () => {
   })
 })
 
-describe('isFixedDay', () => {
-  it('is true for weekly and monthly, false for flexible', () => {
-    expect(isFixedDay({ kind: 'weekly', weekdays: ['tuesday'] })).toBe(true)
-    expect(isFixedDay({ kind: 'monthly', dayOfMonth: 1 })).toBe(true)
-    expect(isFixedDay({ kind: 'flexible', times: 1, period: 'week' })).toBe(false)
-    expect(isFixedDay({ kind: 'flexible', times: 1, period: 'month' })).toBe(false)
-  })
-})

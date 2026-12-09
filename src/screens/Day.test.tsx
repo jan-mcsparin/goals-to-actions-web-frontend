@@ -487,6 +487,29 @@ describe('Day', () => {
     expect(trash.getAttribute('aria-checked')).toBe('true')
   })
 
+  it("names a monthly item's day in its task's sheet, not the weekday it falls on (#140)", async () => {
+    store.tasks.push({
+      ...store.tasks[0],
+      id: 'task-rent',
+      title: 'Pay rent',
+      origin: 'recurringItem',
+      goalId: null,
+      recurringItemId: 'rec-rent',
+      state: 'open',
+      week: '2026-11-09',
+      plannedDay: '2026-11-10',
+      placedByHand: false,
+      timeOfDay: null,
+      dueDate: null,
+      setAside: false,
+    })
+    const user = userEvent.setup()
+    render(<Day date="2026-11-10" today="2026-11-10" />)
+
+    const sheet = await openSheet(user, 'Pay rent')
+    expect(within(sheet).getByText('Moves this week only; it stays on the 1st.')).toBeDefined()
+  })
+
   it('keeps fixed-day items in place: their sheet offers a day only, and they can still be checked off', async () => {
     const user = userEvent.setup()
     render(<Day date="2026-11-10" today="2026-11-10" />)

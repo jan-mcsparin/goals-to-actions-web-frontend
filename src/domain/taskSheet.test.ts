@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { aTask } from '../test/tasks.ts'
+import type { Task } from '../api/types.ts'
 import { changesFor, draftOf, offers, stepOffer, stepWeekStatus, swapFor, type SheetContext } from './taskSheet.ts'
 
 const WEEK = '2026-11-09'
@@ -14,7 +15,7 @@ const session = aTask('lift', {
   plannedDay: TODAY,
 })
 const bathroom = aTask('bathroom', { title: 'Clean the bathroom', recurringItemId: 'item-1', plannedDay: TODAY })
-const trash = aTask('trash', { title: 'Take out the trash', recurringItemId: 'item-2', fixedDay: true, plannedDay: '2026-11-12' })
+const trash = aTask('trash', { title: 'Take out the trash', recurringItemId: 'item-2', fixedDay: true, fixedSchedule: { kind: 'weekly', weekdays: ['thursday'] }, plannedDay: '2026-11-12' })
 const haircut = aTask('haircut', { title: 'Haircut', plannedDay: '2026-11-13', placedByHand: true })
 const bike = aTask('bike', { title: 'Fix the bike tire' })
 
@@ -65,8 +66,25 @@ describe('offers', () => {
     })
   })
 
-  it('a fixed-day task already moved says its usual day', () => {
-    expect(offers({ ...trash, placedByHand: true }, open).note).toBe('Moves this week only; it stays on its usual day.')
+  it.each([
+    ['one weekday', { kind: 'weekly', weekdays: ['tuesday'] }, 'it stays on Tuesdays.'],
+    ['two weekdays', { kind: 'weekly', weekdays: ['monday', 'thursday'] }, 'it stays on Mondays and Thursdays.'],
+    ['three weekdays', { kind: 'weekly', weekdays: ['monday', 'wednesday', 'friday'] }, 'it stays on Mondays, Wednesdays and Fridays.'],
+    ['every day', { kind: 'weekly', weekdays: ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'] }, 'it stays every day.'],
+    ['the 1st', { kind: 'monthly', dayOfMonth: 1 }, 'it stays on the 1st.'],
+    ['the 22nd', { kind: 'monthly', dayOfMonth: 22 }, 'it stays on the 22nd.'],
+    ['the last day', { kind: 'monthly', dayOfMonth: 31 }, 'it stays on the last day.'],
+  ] as const)("a fixed-day task's note names its item's days, whatever day it's on: %s", (_, fixedSchedule, words) => {
+    const task = { ...trash, fixedSchedule: { ...fixedSchedule } as Task['fixedSchedule'] }
+    expect(offers(task, open).note).toBe(`Moves this week only; ${words}`)
+  })
+
+  it("a fixed-day task moved within its week still names its item's days", () => {
+    expect(offers({ ...trash, placedByHand: true }, open).note).toBe('Moves this week only; it stays on Thursdays.')
+  })
+
+  it('a fixed-day task from a week kept before its days were sent says its usual day', () => {
+    expect(offers({ ...trash, fixedSchedule: undefined }, open).note).toBe('Moves this week only; it stays on its usual day.')
   })
 
   it.each([

@@ -23,9 +23,14 @@ export function repeatText(schedule: Schedule): string {
   }
 }
 
-// A fixed-day item happens on its day; a flexible one fits wherever there's room.
-export function isFixedDay(schedule: Schedule): boolean {
-  return schedule.kind !== 'flexible'
+// When a fixed-day item comes back, for its task's sheet: "on Mondays and Thursdays", "every
+// day", "on the 1st", "on the last day".
+export function fixedDaysText(schedule: Exclude<Schedule, { kind: 'flexible' }>): string {
+  if (schedule.kind === 'monthly') {
+    return schedule.dayOfMonth === LAST_DAY ? 'on the last day' : `on the ${ordinal(schedule.dayOfMonth)}`
+  }
+  const weekdays = weekdaysOf(schedule)
+  return weekdays.length === 7 ? 'every day' : `on ${listed(weekdays.map((weekday) => `${weekdayName(weekday)}s`))}`
 }
 
 // A response kept on the phone from before several weekdays has one `weekday`. Read here

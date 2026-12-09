@@ -7,7 +7,7 @@ import { readBank, readDay } from '../test/plan.ts'
 import { resetStore, store } from '../api/mockStore.ts'
 import type { AddOrigin, OnSaved } from '../hooks/useAdd.ts'
 import { AddSheet } from './AddSheet.tsx'
-import { isFixedDay, repeatText } from '../domain/recurring.ts'
+import { repeatText } from '../domain/recurring.ts'
 import { unlabelledControls } from '../test/labels.ts'
 
 vi.mock('../api/client.ts', async (importOriginal) => {
@@ -513,7 +513,7 @@ describe('AddSheet on the Recurring tab', () => {
 
     const item = savedItem('Water the plants')!
     expect(repeatText(item.schedule)).toBe(text)
-    expect(isFixedDay(item.schedule)).toBe(true)
+    expect(item.schedule.kind).not.toBe('flexible')
     expect(item).toMatchObject({ startsOn: TODAY, active: true, aspirationId: null })
     expect(onSaved).toHaveBeenCalledWith("Added. It will show up in the plan when it's next due.")
     expect(screen.queryByRole('dialog')).toBeNull()
@@ -556,7 +556,7 @@ describe('AddSheet on the Recurring tab', () => {
 
     const item = savedItem('Water the plants')!
     expect(repeatText(item.schedule)).toBe(text)
-    expect(isFixedDay(item.schedule)).toBe(false)
+    expect(item.schedule.kind).toBe('flexible')
     expect(item.startsOn).toBe(TODAY)
   })
 
