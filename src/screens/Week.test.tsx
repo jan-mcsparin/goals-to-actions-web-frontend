@@ -831,6 +831,17 @@ describe('Week, re-planning (spec 123)', () => {
     expect(await screen.findByText('Nothing needed to move.')).toBeDefined()
   })
 
+  it('starts on From tomorrow each time it opens, whatever was picked before Cancel', async () => {
+    const { user, sheet } = await openSheet()
+    await user.click(within(sheet).getByRole('radio', { name: 'Include today' }))
+    await user.click(within(sheet).getByRole('button', { name: 'Cancel' }))
+
+    await user.click(screen.getByRole('button', { name: 'Re-plan the rest of this week' }))
+
+    const reopened = await screen.findByRole('dialog', { name: 'Re-plan the rest of this week?' })
+    expect((within(reopened).getByRole('radio', { name: 'From tomorrow' }) as HTMLInputElement).checked).toBe(true)
+  })
+
   it('Cancel sends nothing', async () => {
     const { user, sheet } = await openSheet()
 

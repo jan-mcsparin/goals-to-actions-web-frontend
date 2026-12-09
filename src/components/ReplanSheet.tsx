@@ -21,14 +21,19 @@ const WHAT_STAYS =
 // What re-planning does, and, for this week, which days (screens e1, e2; spec 123).
 export function ReplanSheet({ open, link, offersToday, onReplan, onClose }: ReplanSheetProps) {
   const dialog = useModalDialog(open)
-  const backdropClose = useBackdropClose(onClose)
   const titleId = useId()
   const choiceName = useId()
   const [includeToday, setIncludeToday] = useState(false)
+  // However it closes, it opens again on From tomorrow.
+  function close() {
+    setIncludeToday(false)
+    onClose()
+  }
+  const backdropClose = useBackdropClose(close)
   const thisWeek = link === 'thisWeek'
 
   return (
-    <dialog ref={dialog} className="sheet wrap-up-sheet" aria-labelledby={titleId} onClose={onClose} {...backdropClose}>
+    <dialog ref={dialog} className="sheet wrap-up-sheet" aria-labelledby={titleId} onClose={close} {...backdropClose}>
       <header className="sheet-header">
         <h2 id={titleId}>{thisWeek ? 'Re-plan the rest of this week?' : 'Re-plan next week?'}</h2>
       </header>
@@ -69,7 +74,7 @@ export function ReplanSheet({ open, link, offersToday, onReplan, onClose }: Repl
         >
           Re-plan
         </button>
-        <button type="button" className="wrap-up-cancel" onClick={onClose}>
+        <button type="button" className="wrap-up-cancel" onClick={close}>
           Cancel
         </button>
       </div>
