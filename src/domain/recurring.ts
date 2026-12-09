@@ -33,11 +33,6 @@ export function fixedDaysText(schedule: Exclude<Schedule, { kind: 'flexible' }>)
   return weekdays.length === 7 ? 'every day' : `on ${listed(weekdays.map((weekday) => `${weekdayName(weekday)}s`))}`
 }
 
-// A fixed-day item happens on its day; a flexible one fits wherever there's room.
-export function isFixedDay(schedule: Schedule): boolean {
-  return schedule.kind !== 'flexible'
-}
-
 // A response kept on the phone from before several weekdays has one `weekday`. Read here
 // until that release is out (API #75, decision 4), then drop it.
 export function weekdaysOf(schedule: WeeklySchedule): Weekday[] {
