@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test'
 import { expect, openApp, reloadApp, test } from './fixtures'
-import { goTo, openAdd, openWeek } from './screens'
+import { goTo, openAdd, openSettings, openWeek } from './screens'
+import { read } from './request'
 import type { Seed, Week } from './seed'
 
 // Every test starts on Wednesday 16 Dec 2026 at 9 a.m.
@@ -458,4 +459,151 @@ test("a swap on next week can take a task you added to this week's bank", async 
   await expect(page.getByRole('checkbox', { name: 'Fix the gate' })).toBeVisible()
   await expect.poll(async () => (await seed.week(NEXT_WEEK)).tasks.find((task) => task.title === 'Fix the gate')?.plannedDay).toBe(session!.plannedDay)
   expect((await seed.week(WEEK)).tasks.find((task) => task.title === 'Fix the gate' && task.plannedDay === null)).toBeUndefined()
+})
+
+// LATER-19 The planning time
+test('the planning time saves on choosing, and is kept', async ({ page, seed }) => {
+  await setUp(seed)
+  await openApp(page)
+  await openSettings(page)
+  const when = page.getByRole('combobox', { name: "If I haven't planned next week, plan it" })
+
+  await expect(when).toHaveValue('whenWeekStarts')
+  await expect(when.getByRole('option')).toHaveText([
+    'When the week starts (Monday)',
+    'Sunday evening, 6 p.m.',
+    'Saturday morning, 7 a.m.',
+    'Friday evening, 6 p.m.',
+  ])
+  await expect(page.getByText('You can always plan it earlier yourself, from Week.')).toBeVisible()
+  await when.selectOption('fridayEvening')
+  await expect.poll(async () => (await read<{ planNextWeek: string }>(page.request, '/api/settings')).planNextWeek).toBe('fridayEvening')
+
+  await goTo(page, 'Today')
+  await openSettings(page)
+  await expect(when).toHaveValue('fridayEvening')
+  await when.selectOption('whenWeekStarts')
+  await expect.poll(async () => (await read<{ planNextWeek: string }>(page.request, '/api/settings')).planNextWeek).toBe('whenWeekStarts')
+})
+
+// LATER-22 Dates in another year (a goal or step dated next year is still for an agent)
+test('a date shows its year only when it is not this year', async ({ page, seed }) => {
+  await setUp(seed)
+  await openWeek(page)
+
+  await stepForward(page)
+  await stepForward(page)
+  await expect(heading(page)).toHaveText('Week of Dec 28')
+  await expect(page.getByText('Dec 28–Jan 3, 2027', { exact: true })).toBeVisible()
+  await stepForward(page)
+  await expect(heading(page)).toHaveText('Week of Jan 4, 2027')
+  await expect(page.getByText('Jan 4–10, 2027', { exact: true })).toBeVisible()
+
+  await weekDay(page, 'Mon').click()
+  await expect(heading(page)).toHaveText('Monday · Jan 4, 2027')
+})
+
+// LATER-27 Nothing recurring on
+test('with nothing recurring on, next week offers no planning until something is', async ({ page, seed }) => {
+  const goalId = await seed.beStrong(3)
+  await seed.pause(goalId)
+  await openWeek(page)
+
+  await expect(page.getByRole('button', { name: 'Plan next week ›' })).toHaveCount(0)
+  await stepForward(page)
+  await expect(heading(page)).toHaveText('Next week')
+  await expect(page.getByRole('button', { name: 'Plan next week', exact: true })).toHaveCount(0)
+
+  await seed.resume(goalId)
+  await reloadApp(page)
+  await expect(page.getByRole('button', { name: 'Plan next week', exact: true })).toBeVisible()
+  await page.getByRole('button', { name: 'This week' }).click()
+  await expect(page.getByRole('button', { name: 'Plan next week ›' })).toBeVisible()
+
+  await seed.planNextWeek(NEXT_WEEK)
+  await seed.pause(goalId)
+  await reloadApp(page)
+  await expect(page.getByRole('button', { name: 'Next week ›' })).toBeVisible()
+})
+
+// The wrap-up checks run on a Thursday, with next week planned: a wrap-up can't be undone.
+test.describe('wrapped up on a Thursday', () => {
+  test.use({ now: '2026-12-17T09:00' })
+  const THURSDAY = '2026-12-17'
+
+  async function wrapUp(page: Page) {
+    await openWeek(page)
+    await page.getByRole('button', { name: 'Wrap up this week' }).click()
+    await sheet(page).locator('.wrap-up-confirm').click()
+    await expect(sheet(page)).toBeHidden()
+    await expect(heading(page)).toHaveText('This week')
+  }
+
+  // LATER-21 After a mid-week wrap-up (a goal's page, Keep life running and a target change are
+  // still for an agent)
+  test('the week that was next starts today, and last week is the one wrapped up', async ({ page, context, seed }) => {
+    await setUp(seed)
+    await seed.planNextWeek(NEXT_WEEK)
+    await seed.task({ title: 'Fix the gate' })
+
+    await wrapUp(page)
+
+    await expect(page.getByText('Dec 17–27', { exact: true })).toBeVisible()
+    await expect(page.getByRole('region', { name: 'Days' }).locator('.week-day-name')).toHaveText([
+      'Thu 17', 'Fri 18', 'Sat 19', 'Sun 20', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun',
+    ])
+    await expect(weekDay(page, 'Thu 17')).toHaveAttribute('aria-current', 'date')
+    expect((await seed.week(NEXT_WEEK)).isCurrent).toBe(true)
+
+    await stepBack(page)
+    await expect(heading(page)).toHaveText('Last week')
+    await expect(page.getByText('Dec 14–20', { exact: true })).toBeVisible()
+    await expect(page.getByRole('region', { name: 'Days' }).locator('[aria-current="date"]')).toHaveCount(0)
+    await expect(page.getByRole('region', { name: 'Days' }).locator('[data-past="false"]')).toHaveCount(0)
+    await expect(page.locator('.week-goal-pacing', { hasText: /days? left/ })).toHaveCount(0)
+
+    await goTo(page, 'Today')
+    await expect(heading(page)).toHaveText('Today · Thursday')
+    await expect(page.getByRole('button', { name: 'Pull from bank' })).toBeVisible()
+    const add = await openAdd(page)
+    await add.getByLabel('What', { exact: true }).fill('Post the letter')
+    await add.getByText('On today', { exact: true }).click()
+    await add.getByRole('button', { name: 'Save' }).click()
+    await expect.poll(async () => (await seed.week(NEXT_WEEK)).tasks.find((task) => task.title === 'Post the letter')?.plannedDay).toBe(THURSDAY)
+
+    await context.setOffline(true)
+    await page.reload()
+    await expect(heading(page)).toHaveText('Today · Thursday')
+    await expect(page.getByRole('checkbox', { name: 'Post the letter' })).toBeVisible()
+    await context.setOffline(false)
+  })
+
+  // LATER-26 Re-plan after a mid-week wrap-up (Include today, a Sunday-night wrap-up and a goal
+  // made afterwards are still for an agent)
+  test("re-plan spreads the new week's sessions from tomorrow, across Monday, and undo puts them back", async ({ page, seed }) => {
+    const goalId = await seed.beStrong(3)
+    await seed.planNextWeek(NEXT_WEEK)
+    await wrapUp(page)
+    const sessionDays = async () =>
+      (await seed.week(NEXT_WEEK)).tasks.filter((task) => task.goalId === goalId).map((task) => task.plannedDay).sort()
+    const before = await sessionDays()
+    expect(before.every((day) => day! >= NEXT_WEEK)).toBe(true) // waiting from Monday
+
+    await page.getByRole('button', { name: 'Re-plan the rest of this week' }).click()
+    await expect(sheet(page).getByRole('radio', { name: 'From tomorrow' })).toBeChecked()
+    await expect(sheet(page).getByRole('radio', { name: 'Include today' })).toBeVisible()
+    await sheet(page).getByRole('button', { name: 'Re-plan' }).click()
+
+    await expect(page.getByText(/^Re-planned: \d+ tasks? moved\. Tap to undo\.$/)).toBeVisible()
+    const after = await sessionDays()
+    expect(after).toHaveLength(3)
+    expect(new Set(after).size).toBe(3)
+    expect(after.every((day) => day! > THURSDAY && day! <= '2026-12-27')).toBe(true)
+    expect(after.some((day) => day! < NEXT_WEEK)).toBe(true)
+    expect(after.some((day) => day! >= NEXT_WEEK)).toBe(true)
+
+    await page.getByText(/^Re-planned: /).click()
+    await expect(page.getByText('Back as it was.')).toBeVisible()
+    await expect.poll(sessionDays).toEqual(before)
+  })
 })

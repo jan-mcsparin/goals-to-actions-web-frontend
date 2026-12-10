@@ -33,6 +33,8 @@ export function seeder(request: APIRequestContext) {
     place: (taskId: string, body: Schemas['Placing']) => write(request, 'post', `/api/tasks/${taskId}/place`, body),
     toBank: (taskId: string, body: Schemas['ToBank']) => write(request, 'post', `/api/tasks/${taskId}/bank`, body),
     planNextWeek: (monday: string) => write(request, 'post', `/api/weeks/${monday}/open`),
+    pause: (goalId: string) => write(request, 'post', `/api/goals/${goalId}/pause`),
+    resume: (goalId: string) => write(request, 'post', `/api/goals/${goalId}/resume`),
     /** The week as the server has it. */
     week: (monday: string) => read<Week>(request, `/api/weeks/${monday}`),
   }
