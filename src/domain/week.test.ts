@@ -207,6 +207,12 @@ describe('daySummaries in a closed week that holds today', () => {
 
     expect(daySummaries(plan, WEDNESDAY).some((day) => day.isToday)).toBe(false)
   })
+
+  it('marks every day past: the week is over, its days after the wrap-up included', () => {
+    const plan = { ...week([]), status: 'closed' as const, isCurrent: false }
+
+    expect(daySummaries(plan, WEDNESDAY).every((day) => day.isPast)).toBe(true)
+  })
 })
 
 describe('daySummaries in a past week', () => {

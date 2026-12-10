@@ -87,14 +87,17 @@ export function weekProgress(plan: Week, today: string): ProgressRow[] {
       target: of,
       count: progressLine(goal.progress, isAmount ? goal.weeklyTarget : undefined),
       pacing: closed
-        ? done >= of
-          ? 'Done for the week'
-          : undefined
+        ? closedPacingLine(done >= of)
         : isAmount
           ? amountPacingLine(done >= of, sessions)
           : pacingLine({ done, plannedAhead, target: of, daysLeft: left }),
     }
   })
+}
+
+// A closed week has nothing left to plan: it says only that a goal was done.
+function closedPacingLine(reached: boolean): string | undefined {
+  return reached ? 'Done for the week' : undefined
 }
 
 // In their aspiration's priority order; goals under none, or a retired one, last.
@@ -115,7 +118,8 @@ export function daySummaries(plan: Week, today: string): DaySummary[] {
       full: mark?.full ?? false,
       // After a wrap-up, today is in the new week, not the closed one (web-frontend #147).
       isToday: date === today && plan.status !== 'closed',
-      isPast: date < today,
+      // A closed week is over, its days after a mid-week wrap-up included.
+      isPast: date < today || plan.status === 'closed',
       fullness: mark?.counts ? { counts: mark.counts, cap: mark.cap } : null,
     }
   })
