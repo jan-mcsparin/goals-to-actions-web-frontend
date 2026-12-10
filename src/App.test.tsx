@@ -8,6 +8,7 @@ import { signedOut } from './api/session.ts'
 import { canUsePasskey, redeemCode } from './api/signIn.ts'
 import App from './App.tsx'
 import { planStore } from './storage/planStore.ts'
+import { readScreen } from './storage/navigation.ts'
 
 vi.mock('./api/client.ts', async (importOriginal) => {
   const actual = await importOriginal<typeof import('./api/client.ts')>()
@@ -952,7 +953,7 @@ describe('a session that ends over what is stored', () => {
   })
 })
 
-it('signs out from Settings and back in to Settings', async () => {
+it('signs out from Settings and back in to Today', async () => {
   const user = userEvent.setup()
   render(<App />)
 
@@ -963,5 +964,6 @@ it('signs out from Settings and back in to Settings', async () => {
 
   await user.click(await screen.findByRole('button', { name: 'Sign in with Face ID' }))
 
-  expect(await screen.findByRole('heading', { level: 1, name: 'Settings' })).toBeDefined()
+  expect(await screen.findByRole('heading', { level: 1, name: /^Today/ })).toBeDefined()
+  expect(readScreen()).toEqual({ screen: 'today' })
 })

@@ -53,7 +53,7 @@ test('signed out, the kept passkey signs straight back in', async ({ page, user 
 
   await page.getByRole('button', { name: 'Sign in with Face ID' }).click()
 
-  // Straight back in, on the screen that was open.
-  await expect(page.getByRole('navigation', { name: 'Screens' })).toBeVisible()
+  // Straight back in, on Today: the screen that was open went with the sign-out.
+  await expect(today(page)).toBeVisible()
   await expect(page.getByRole('button', { name: 'Sign in with Face ID' })).toHaveCount(0)
 })

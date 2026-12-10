@@ -51,6 +51,11 @@ function App() {
     }, [bump]),
   )
 
+  // Signed out, the screen that was open goes with everything else: signing in lands on Today.
+  useEffect(() => {
+    if (session.status === 'signedOut') goTo({ screen: 'today' })
+  }, [session.status, goTo])
+
   // What waited is sent on opening, on coming back to the front and when the
   // network is back; each new change sends too (api/queue.ts).
   useEffect(() => {
