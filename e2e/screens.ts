@@ -38,9 +38,12 @@ export async function openSettings(page: Page) {
   await reading
 }
 
-/** A goal's page, from its row on the Aspirations tab. */
+/** A goal's page, from its row on the Aspirations tab, once the tab's goals have been read: the
+ * stored list shows first, and a goal reached since moves to Past goals as the read lands. */
 export async function openGoal(page: Page, label: string) {
+  const reading = page.waitForResponse((response) => response.url().endsWith('/api/goals') && response.request().method() === 'GET')
   await goTo(page, 'Aspirations')
+  await reading
   await page.locator('.goal-row', { hasText: label }).first().click()
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(label)
 }

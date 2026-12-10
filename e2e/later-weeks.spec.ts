@@ -186,8 +186,13 @@ test.describe('with the service worker off', () => {
     await expect(page.getByText('Dec 28–Jan 3')).toBeVisible()
     await expect(replanLink(page)).toHaveCount(0) // a later week
 
+    // The weeks' reads land first: one failing after the re-plan replaces its message (#172).
+    const weekRead = (monday: string) =>
+      page.waitForResponse((response) => response.url().endsWith(`/api/weeks/${monday}`) && response.request().method() === 'GET')
+    const reads = Promise.all([weekRead(WEEK), weekRead(NEXT_WEEK)])
     await page.getByRole('button', { name: 'This week' }).click()
     await expect(heading(page)).toHaveText('This week')
+    await reads
     await context.setOffline(true)
     await page.route('**/api/weeks/*/replan', (route) => route.abort('internetdisconnected'))
     await replanLink(page).click()
@@ -196,6 +201,7 @@ test.describe('with the service worker off', () => {
     await context.setOffline(false)
     expect(days(await seed.week(WEEK))).toEqual(thisWeek)
   })
+
 })
 
 // The checks' fuller setup: Be strong with a deadline 30 days ahead and a milestone 16 days ahead.
