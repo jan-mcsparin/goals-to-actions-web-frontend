@@ -33,3 +33,9 @@ export function startStep({ aspirations, goals }: Pick<AspirationsOverview, 'asp
     action: 'Add a goal',
   }
 }
+
+// Whether anything places work in a week: an active building goal, or a recurring item that's on.
+// Until then Week offers no next week to plan, a paused goal's account included (#147).
+export function somethingRecurring({ goals, recurringItems }: Pick<AspirationsOverview, 'goals' | 'recurringItems'>): boolean {
+  return goals.some((goal) => goal.status === 'active' && goal.type === 'building') || recurringItems.some((item) => item.active)
+}

@@ -771,6 +771,17 @@ describe('Week, a new account (#116)', () => {
     await screen.findByText('Your weeks fill from your goals.')
     expect(screen.queryByRole('button', { name: /^Plan next week/ })).toBeNull()
   })
+
+  it('offers no planning next week when the only goal is paused and nothing recurring is on (#147)', async () => {
+    const { aspirations, goals } = await getAspirations()
+    const paused = goals.slice(0, 1).map((goal) => ({ ...goal, status: 'paused' as const }))
+    vi.mocked(getAspirations).mockResolvedValueOnce({ ...NOTHING, aspirations, goals: paused })
+    render(<Week onStart={() => {}} today={WEDNESDAY_DAY} onShowWeek={() => {}} onOpenDay={() => {}} onOpenComingUp={() => {}} />)
+
+    await waitFor(() => expect(getAspirations).toHaveBeenCalled())
+    await screen.findByText(/ for \d* ?goals?/)
+    expect(screen.queryByRole('button', { name: /^Plan next week/ })).toBeNull()
+  })
 })
 
 describe('Week, re-planning (spec 123)', () => {

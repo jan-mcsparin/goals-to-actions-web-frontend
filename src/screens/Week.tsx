@@ -7,7 +7,7 @@ import { Loading } from '../components/Loading.tsx'
 import { ScreenMessage } from '../components/ScreenMessage.tsx'
 import { CountsLine } from '../components/CountsLine.tsx'
 import { WEEK_START_LINE, type StartStep } from '../domain/startStep.ts'
-import { useStartStep } from '../hooks/useStartStep.ts'
+import { useWeekStart } from '../hooks/useStartStep.ts'
 import { FullnessBar } from '../components/FullnessBar.tsx'
 import { dayBarLabel, TYPICAL_WEEK, weekBarLabel, type DaySummary, type ProgressRow } from '../domain/week.ts'
 import { useFleetingMessage } from '../hooks/useFleetingMessage.ts'
@@ -33,7 +33,7 @@ type WeekProps = {
 
 export function Week({ today, week: shown, onShowWeek, onOpenDay, onOpenComingUp, onOpenGoal, onStart }: WeekProps) {
   const stepping = useWeek(today, shown, onShowWeek)
-  const start = useStartStep()
+  const { start, offersNextWeek } = useWeekStart()
   const { week, message, messageDay, clearMessage, offerFor, save, deleting, removing, wrapUp, planNext, planning } = stepping
   const [wrapping, setWrapping] = useState(false)
   const [replanning, setReplanning] = useState(false)
@@ -56,7 +56,7 @@ export function Week({ today, week: shown, onShowWeek, onOpenDay, onOpenComingUp
   if (!week) {
     return (
       <main className="week" aria-busy={!message}>
-        <WeekTop stepping={stepping} showNextWeek={!start} onOpenComingUp={() => onOpenComingUp(shown)} />
+        <WeekTop stepping={stepping} showNextWeek={offersNextWeek} onOpenComingUp={() => onOpenComingUp(shown)} />
         {!message && <Loading />}
         <ScreenMessage message={shownMessage.shown} onDismiss={shownMessage.dismiss} />
       </main>
@@ -65,7 +65,7 @@ export function Week({ today, week: shown, onShowWeek, onOpenDay, onOpenComingUp
 
   return (
     <main className="week">
-      <WeekTop stepping={stepping} showNextWeek={!start} onOpenComingUp={() => onOpenComingUp(shown)}>
+      <WeekTop stepping={stepping} showNextWeek={offersNextWeek} onOpenComingUp={() => onOpenComingUp(shown)}>
         {week.counts && !start && (
           <>
             {week.countsLabel && <p className="week-counts-label">{week.countsLabel}</p>}
