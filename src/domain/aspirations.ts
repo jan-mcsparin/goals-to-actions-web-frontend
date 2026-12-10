@@ -60,8 +60,10 @@ export function aspirationCards(overview: AspirationsOverview, today: string): A
     .map((aspiration) => cardFor(aspiration, overview, today))
 }
 
-// total counts the goal itself as the final milestone, so it is never 0.
+// A goal's total counts the goal itself as the final milestone, so it is never 0. A one-off
+// goal's counts only its steps: before it has any, it reads as its page does (#147).
 export function progressLabel(type: GoalType, hit: number, total: number): string {
+  if (type === 'oneOff' && total === 0) return 'No steps yet'
   return `${type === 'oneOff' ? 'Step' : 'Milestone'} ${hit} of ${total}`
 }
 
