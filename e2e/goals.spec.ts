@@ -273,7 +273,8 @@ test('a higher target adds a session from today on, and nothing placed moves', a
   const after = await sessionsOf(seed, strong)
   for (const kept of before) expect(after.map((task) => `${task.id}|${task.plannedDay}`)).toContain(kept)
   const added = after.find((task) => !before.some((kept) => kept.startsWith(task.id)))
-  expect(added?.plannedDay! >= TODAY).toBe(true)
+  expect(added?.plannedDay ?? '').toMatch(/^\d{4}-/)
+  expect(added!.plannedDay! >= TODAY).toBe(true)
 })
 
 test.describe('on a Saturday', () => {
