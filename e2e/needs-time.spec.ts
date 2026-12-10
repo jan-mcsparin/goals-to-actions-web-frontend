@@ -50,14 +50,16 @@ test.describe('just before midnight', () => {
   test.use({ now: '2026-12-14T23:58' })
 
   // TIME-14 Today follows the date
-  // Expected to fail until #8: Today keeps the day the app opened on (App.tsx). When #8 lands
-  // this passes, Playwright reports it, and `test.fail` comes off.
+  // The app goes to the background before midnight and comes back after it, as on an iPhone whose
+  // screen locks. (Left on screen, it also checks once a minute: too slow to wait for here, so
+  // that part is covered by useToday's unit test.)
   test('Today follows the date past midnight without a reload', async ({ page, at }) => {
-    test.fail()
     await openApp(page)
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Today · Monday')
 
+    await setVisibility(page, 'hidden')
     await at('2026-12-15T00:01')
+    await setVisibility(page, 'visible')
 
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Today · Tuesday', { timeout: 1000 })
   })
@@ -135,3 +137,10 @@ test.describe('a task carried over twice', () => {
     await expect.poll(async () => (await seed.week('2026-12-28')).tasks.some((task) => task.title === 'Fix the gate')).toBe(false)
   })
 })
+
+async function setVisibility(page: Page, state: 'hidden' | 'visible') {
+  await page.evaluate((state) => {
+    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => state })
+    document.dispatchEvent(new Event('visibilitychange'))
+  }, state)
+}
