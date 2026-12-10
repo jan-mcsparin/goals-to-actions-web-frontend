@@ -44,7 +44,7 @@ export function AddSheet({ origin, today, onSaved, onChanged, onClose }: AddShee
   }, [open, dialog])
 
   return (
-    <dialog ref={dialog} className="sheet" aria-labelledby={headingId} onClose={onClose} {...backdropClose}>
+    <dialog ref={dialog} className="sheet add-sheet" aria-labelledby={headingId} onClose={onClose} {...backdropClose}>
       <header className="sheet-header">
         <h2 id={headingId}>Add</h2>
         <button type="button" className="sheet-close" onClick={onClose}>
