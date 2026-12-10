@@ -34,6 +34,8 @@ type WeekProps = {
 export function Week({ today, week: shown, onShowWeek, onOpenDay, onOpenComingUp, onOpenGoal, onStart }: WeekProps) {
   const stepping = useWeek(today, shown, onShowWeek)
   const { start, offersNextWeek } = useWeekStart()
+  // A week already planned stays a tap away; one with nothing recurring isn't offered (#147).
+  const showNextWeek = offersNextWeek || stepping.nextWeekLink?.open === true
   const { week, message, messageDay, clearMessage, offerFor, save, deleting, removing, wrapUp, planNext, planning } = stepping
   const [wrapping, setWrapping] = useState(false)
   const [replanning, setReplanning] = useState(false)
@@ -56,7 +58,7 @@ export function Week({ today, week: shown, onShowWeek, onOpenDay, onOpenComingUp
   if (!week) {
     return (
       <main className="week" aria-busy={!message}>
-        <WeekTop stepping={stepping} showNextWeek={offersNextWeek} onOpenComingUp={() => onOpenComingUp(shown)} />
+        <WeekTop stepping={stepping} showNextWeek={showNextWeek} onOpenComingUp={() => onOpenComingUp(shown)} />
         {!message && <Loading />}
         <ScreenMessage message={shownMessage.shown} onDismiss={shownMessage.dismiss} />
       </main>
@@ -65,7 +67,7 @@ export function Week({ today, week: shown, onShowWeek, onOpenDay, onOpenComingUp
 
   return (
     <main className="week">
-      <WeekTop stepping={stepping} showNextWeek={offersNextWeek} onOpenComingUp={() => onOpenComingUp(shown)}>
+      <WeekTop stepping={stepping} showNextWeek={showNextWeek} onOpenComingUp={() => onOpenComingUp(shown)}>
         {week.counts && !start && (
           <>
             {week.countsLabel && <p className="week-counts-label">{week.countsLabel}</p>}
@@ -90,7 +92,7 @@ export function Week({ today, week: shown, onShowWeek, onOpenDay, onOpenComingUp
       {week.note && (
         <div className="week-note">
           <p>{week.note.text}</p>
-          {week.note.canPlan && (
+          {week.note.canPlan && offersNextWeek && (
             <button type="button" className="week-plan" onClick={planNext} disabled={planning}>
               {planning ? 'Planning…' : 'Plan next week'}
             </button>

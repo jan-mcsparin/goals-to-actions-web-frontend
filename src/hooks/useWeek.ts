@@ -80,7 +80,7 @@ export type UseWeek = {
   // Shown when the week on show isn't this one.
   toThisWeek?: () => void
   // On this week: the way to next week, "Plan next week" until it's planned (spec 118).
-  nextWeekLink?: { label: string; show: () => void }
+  nextWeekLink?: { label: string; open: boolean; show: () => void }
   // Opens next week now, from its note. Needs a connection; the week the server returns shows.
   planNext: () => void
   planning: boolean
@@ -249,7 +249,7 @@ export function useWeek(today: string, shown: string | undefined, onShowWeek: (w
     toThisWeek: monday === thisWeek ? undefined : () => onShowWeek(undefined),
     nextWeekLink:
       current && monday === thisWeek
-        ? { label: nextWeekLinkLabel(next !== undefined), show: () => onShowWeek(weekAfter(thisWeek)) }
+        ? { label: nextWeekLinkLabel(next !== undefined), open: next !== undefined, show: () => onShowWeek(weekAfter(thisWeek)) }
         : undefined,
     planNext,
     planning,
