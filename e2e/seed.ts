@@ -28,6 +28,7 @@ export function seeder(request: APIRequestContext) {
         ...more,
       }),
     milestone: (body: Schemas['NewMilestone']) => put('/api/milestones', body),
+    checkIn: (body: Schemas['NewCheckIn']) => put('/api/check-ins', body),
     item: (body: Schemas['NewRecurringItem']) => put('/api/recurring-items', body),
     task: (body: Schemas['NewTask']) => put('/api/tasks', body),
     place: (taskId: string, body: Schemas['Placing']) => write(request, 'post', `/api/tasks/${taskId}/place`, body),
