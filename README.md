@@ -72,3 +72,16 @@ npm run preview  # serve the production build locally
 npm test         # Vitest, single run
 npm run test:watch
 ```
+
+### End-to-end tests
+
+Playwright runs the built app against the real API (ADR-015, spec 152): WebKit at iPhone 15 size, and Chromium for the passkey screens. Postgres must be up (`podman compose up -d` in `../api`); everything else starts and stops on its own.
+
+```bash
+npm run e2e                                    # re-make gta_e2e, start the API (8001) and the app (5174), run every test
+npm run e2e -- e2e/today.spec.ts -g "swap"     # one file or test
+npm run e2e -- --ui                            # watch and step through
+npx playwright show-report                     # the last run's report; a failure keeps its trace
+```
+
+It never touches the dev server (5173), the API on 8000 or the dev database. Each test makes its own user and starts at a set moment (`now`, Wednesday 16 Dec 2026 at 9 a.m. unless it says otherwise), which the browser's clock and the API (`X-E2E-Now`) share; `at()` moves it. `seed` adds things through the real routes. A ported check is marked **Scripted:** in `../docs/checks/`.
