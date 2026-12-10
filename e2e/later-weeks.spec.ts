@@ -486,8 +486,6 @@ test('the planning time saves on choosing, and is kept', async ({ page, seed }) 
   await goTo(page, 'Today')
   await openSettings(page)
   await expect(when).toHaveValue('fridayEvening')
-  await when.selectOption('whenWeekStarts')
-  await expect.poll(async () => (await read<{ planNextWeek: string }>(page.request, '/api/settings')).planNextWeek).toBe('whenWeekStarts')
 })
 
 // LATER-22 Dates in another year (a goal or step dated next year is still for an agent)

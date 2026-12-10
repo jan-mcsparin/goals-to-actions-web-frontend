@@ -38,7 +38,7 @@ test('Coming up lists the next 12 weeks, the first two open, with their markers'
   await expect(weeks(page).nth(0).locator('.coming-up-range')).toHaveText('Dec 21–27')
   await expect(weeks(page).nth(1).locator('.coming-up-marker')).toHaveText('1 check-in')
   await expect(weeks(page).nth(3).locator('.coming-up-marker')).toHaveText('1 deadline')
-  await expect(weeks(page).nth(0).locator('.counts-line, [class*="counts"]').first()).toBeVisible()
+  await expect(weeks(page).nth(0).locator('.counts-line')).toBeVisible()
   await expect(page.getByRole('button', { name: /Week/ }).first()).toHaveText('‹ Week')
 })
 
