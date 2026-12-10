@@ -432,7 +432,11 @@ test('Not doing it asks once, then takes a set task off its week and Coming up',
   await page.getByRole('button', { name: /Week of Jan 4/ }).click()
   await page.getByRole('button', { name: 'Coming up ›' }).click()
   await expect(heading(page)).toHaveText('Coming up')
-  await expect(page.getByText('Paint the fence')).toHaveCount(0)
+  // Its week is the third, closed at first: open it, and wait for what it lists.
+  await page.getByRole('button', { name: /^Jan 4–10/ }).click()
+  const itsWeek = page.locator('.coming-up-week', { hasText: 'Jan 4–10' })
+  await expect(itsWeek).toContainText('Nothing set to a day')
+  await expect(itsWeek).not.toContainText('Paint the fence')
 })
 
 // LATER-10a Swap from next week
