@@ -66,7 +66,7 @@ As spec 042; sheets use the native `<dialog>` pattern (`components/sheet.css`, `
 
 ## Settled with Jan, 2026-11-20
 
-1. **Sign-out clears ADR-012's list only:** the week documents, the screens' last responses and the queue. The open screen, List / By goal and each goal's Show all stay.
+1. **Sign-out clears ADR-012's list only:** the week documents, the screens' last responses and the queue. The open screen, List / By goal and each goal's Show all stay. (Changed 2026-12-10: signing back in opens on Today, so the open screen no longer stays.)
 2. **The wording is as written** in items 1, 2 and 4.
 
 ## Built differently, or noted while building
