@@ -23,6 +23,7 @@ import { resetStore, store } from '../api/mockStore.ts'
 import { Day } from './Day.tsx'
 import { planNextWeekOnSundayEvening } from '../test/weeks.ts'
 import { unlabelledControls } from '../test/labels.ts'
+import { readNotNow } from '../storage/stillMattersNotNow.ts'
 
 vi.mock('../api/client.ts', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../api/client.ts')>()
@@ -971,6 +972,19 @@ describe('Day, Still matter?', () => {
     render(<Day date="2026-11-12" today="2026-11-12" />)
 
     expect(await asking()).toBeDefined()
+  })
+
+  it('asks again the next day when Today stays open past midnight, and a new Not now is for that day only', async () => {
+    const user = userEvent.setup()
+    const { rerender } = render(<Day date={WEDNESDAY_DAY} today={WEDNESDAY_DAY} />)
+    await user.click(within(await asking()).getByRole('button', { name: 'Not now' }))
+
+    vi.setSystemTime(new Date(2026, 10, 12, 0, 1))
+    rerender(<Day date="2026-11-12" today="2026-11-12" />)
+    expect(await asking()).toBeDefined()
+
+    await user.click(within(await asking()).getByRole('button', { name: 'Not now' }))
+    expect(readNotNow('2026-11-12')).toEqual(['task-dentist'])
   })
 
   describe('deleting a task made by mistake', () => {

@@ -184,7 +184,9 @@ export function useDay(date: string, today: string, { signedOut = false }: { sig
   const { messageDay, nameDay } = useMessageDay(message)
   const queue = useQueue()
   const [view, setViewState] = useState(readTodayView)
-  const [notNow, setNotNow] = useState(() => readNotNow(today))
+  // Kept with its day: Today can stay open past midnight, and yesterday's Not now is over then.
+  const [notNowSaved, setNotNow] = useState(() => ({ day: today, ids: readNotNow(today) }))
+  const notNow = notNowSaved.day === today ? notNowSaved.ids : []
   // "Still matter?" answers on their way: their cards are hidden meanwhile.
   const [answering, setAnswering] = useState<string[]>([])
   const week = weekHolding(weeks, date, monday)
@@ -318,7 +320,7 @@ export function useDay(date: string, today: string, { signedOut = false }: { sig
       reschedule: (day) => taskWeek !== null && answer(task, { answer: 'schedule', week: taskWeek, day }),
       notNow: () => {
         const ids = [...notNow, task.id]
-        setNotNow(ids)
+        setNotNow({ day: today, ids })
         saveNotNow(today, ids)
       },
     }
