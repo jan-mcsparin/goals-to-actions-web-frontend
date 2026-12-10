@@ -287,7 +287,7 @@ function GoalProgress({ row }: { row: ProgressRow }) {
         max={row.target}
         aria-labelledby={titleId}
       />
-      <p className="week-goal-pacing">{row.pacing}</p>
+      {row.pacing && <p className="week-goal-pacing">{row.pacing}</p>}
     </div>
   )
 }
