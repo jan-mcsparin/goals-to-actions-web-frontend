@@ -431,6 +431,8 @@ test('Not doing it asks once, then takes a set task off its week and Coming up',
 
   await expect(page.getByRole('button', { name: 'Paint the fence', exact: true })).toHaveCount(0)
   await page.getByRole('button', { name: /Week of Jan 4/ }).click()
+  // The header is drawn again once the week is read; a tap while it is can be lost.
+  await expect(page.getByRole('region', { name: 'Days' })).toBeVisible()
   await page.getByRole('button', { name: 'Coming up ›' }).click()
   await expect(heading(page)).toHaveText('Coming up')
   // Its week is the third, closed at first: open it, and wait for what it lists.
