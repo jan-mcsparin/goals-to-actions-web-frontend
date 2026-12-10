@@ -21,7 +21,7 @@ export default defineConfig({
   projects: [
     {
       name: 'webkit-iphone',
-      use: { ...devices['iPhone 15'], timezoneId: 'America/Denver' },
+      use: { ...devices['iPhone 15'] },
       testIgnore: 'sign-in.spec.ts',
     },
     {
@@ -36,7 +36,8 @@ export default defineConfig({
       name: 'api',
       cwd: '../../api',
       command:
-        '(bin/dbmate --e2e drop && bin/dbmate --e2e up) >/dev/null 2>&1 && ' +
+        '{ (bin/dbmate --e2e drop && bin/dbmate --e2e up) >/dev/null 2>&1 || ' +
+        '{ echo "Couldn\'t re-make gta_e2e. Is Postgres up? (podman compose up -d in api/)" >&2; exit 1; }; } && ' +
         'uv run uvicorn app.main:app --port 8001',
       env: {
         E2E: '1',
