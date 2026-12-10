@@ -29,12 +29,11 @@ export function replanLinkFor(
   return undefined
 }
 
-// From tomorrow / Include today, while tomorrow is one of the week's days. On Sunday there is
-// none, so re-plan takes today; on a day left over from a wrapped-up week, today isn't the
-// week's to place on.
+// From tomorrow / Include today, while tomorrow is one of the week's days, a day left over
+// from a wrapped-up week included (API #95). On Sunday there is none, so re-plan takes today.
 export function offersToday(today: string, week: string): boolean {
   const sunday = toLocalDay(addDays(fromLocalDay(week), 6))
-  return today >= week && today < sunday
+  return today < sunday
 }
 
 export function replannedLine(moved: number): string {
