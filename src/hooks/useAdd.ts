@@ -60,14 +60,15 @@ export type AddOrigin = {
 }
 
 // Add opens on what the page implies, never the last tab used. A new account (no aspirations)
-// starts with one.
+// starts with one. On today is for the Today screen: a day opened on Week, even today, starts
+// on On a day with its date, and a past day on On today (flows.md, flow 3).
 export function addOriginFor(screen: Screen, today: string, newAccount: boolean): AddOrigin {
   if (newAccount) return { placement: 'inBank', tab: 'aspiration' }
   switch (screen.screen) {
     case 'today':
       return { placement: 'onToday' }
     case 'day':
-      return screen.date > today ? { placement: 'onADay', day: screen.date } : { placement: 'onToday' }
+      return screen.date >= today ? { placement: 'onADay', day: screen.date } : { placement: 'onToday' }
     case 'goal':
       return { placement: 'inBank', goalId: screen.goalId }
     case 'aspiration':
