@@ -138,7 +138,10 @@ test('a new aspiration goes last, and moving it up puts it first', async ({ page
   const priority = page.getByRole('region', { name: 'Priority' })
   await expect(priority.locator('.aspiration-priority-line')).toHaveText('2nd of 2 aspirations')
   await expect(priority.getByRole('button', { name: 'Move down' })).toBeDisabled()
+  // The tab reads once as it opens: back before the move is saved, it shows the old order (#172).
+  const moved = page.waitForResponse((response) => response.url().endsWith('/api/aspirations/reorder'))
   await priority.getByRole('button', { name: 'Move up' }).click()
+  await moved
 
   await expect(priority.locator('.aspiration-priority-line')).toHaveText('1st of 2 aspirations')
   await expect(priority.getByRole('button', { name: 'Move up' })).toBeDisabled()
