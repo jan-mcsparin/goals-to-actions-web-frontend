@@ -1,3 +1,4 @@
+import type { Page } from '@playwright/test'
 import { expect, openApp, reloadApp, test } from './fixtures'
 import { read } from './request'
 
@@ -60,5 +61,76 @@ test.describe('just before midnight', () => {
     await at('2026-12-15T00:01')
 
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Today · Tuesday', { timeout: 1000 })
+  })
+})
+
+// TIME-05 What rolls over and what lapses
+test('at the week turn, what you added carries over to the bank and sessions lapse', async ({ page, at, seed }) => {
+  const goalId = await seed.goal({
+    label: 'Be strong',
+    measurableLine: 'bench 175',
+    type: 'building',
+    weeklyTarget: { kind: 'count', sessions: 3, unit: 'lifting sessions' },
+  })
+  const stepsGoalId = await seed.goal({ label: 'Fix the shed', measurableLine: 'The shed is fixed', type: 'oneOff' })
+  await seed.task({ title: 'Buy roofing nails', goalId: stepsGoalId, day: '2026-12-17' })
+  await seed.task({ title: 'Fix the gate', day: '2026-12-18' })
+  const fixedId = await seed.item({ name: 'Water the tree', schedule: { kind: 'weekly', weekdays: ['friday'] }, startsOn: '2026-12-16' })
+  const flexibleId = await seed.item({ name: 'Stretch', schedule: { kind: 'flexible', times: 2, period: 'week' }, startsOn: '2026-12-16' })
+
+  await at('2026-12-21T09:00') // the Monday after
+  const next = await seed.week('2026-12-21')
+
+  const inBank = (title: string) => next.tasks.find((task) => task.title === title && task.plannedDay === null)
+  expect(inBank('Fix the gate')).toBeTruthy()
+  expect(inBank('Buy roofing nails')).toBeTruthy()
+  expect(inBank('Water the tree')).toBeTruthy()
+  expect(next.tasks.filter((task) => task.goalId === goalId)).toHaveLength(3)
+  expect(next.tasks.filter((task) => task.recurringItemId === flexibleId)).toHaveLength(2)
+  // The fixed-day item: the one carried over, and this week's own on Friday.
+  expect(next.tasks.filter((task) => task.recurringItemId === fixedId)).toHaveLength(2)
+
+  await openApp(page)
+  await page.getByRole('navigation', { name: 'Screens' }).getByRole('button', { name: 'Week' }).click()
+  const bank = page.getByRole('region', { name: /^Bank · / })
+  await expect(bank).toContainText('Fix the gate')
+  await expect(bank).toContainText('Buy roofing nails')
+  await expect(page.locator('body')).not.toContainText(/missed/i)
+})
+
+// TIME-07 Still matter?
+test.describe('a task carried over twice', () => {
+  test.beforeEach(async ({ page, at, seed }) => {
+    await seed.task({ title: 'Fix the gate', day: '2026-12-18' })
+    await at('2026-12-21T09:00')
+    await seed.week('2026-12-21') // the app opened in the week between
+    await at('2026-12-28T09:00')
+    await openApp(page)
+  })
+
+  const card = (page: Page) => page.getByRole('group', { name: /^Still matter\?/ })
+
+  test('Today asks if it still matters, without saying how long; Not now waits a day', async ({ page, at }) => {
+    await expect(card(page)).toContainText('Fix the gate')
+    for (const name of ['Keep', 'Reschedule', 'Drop', 'Not now']) {
+      await expect(card(page).getByRole('button', { name })).toBeVisible()
+    }
+    await expect(card(page)).not.toContainText(/week|day|ago/i)
+
+    await card(page).getByRole('button', { name: 'Not now' }).click()
+    await expect(card(page)).toHaveCount(0)
+
+    await at('2026-12-29T09:00')
+    await reloadApp(page)
+    await expect(card(page)).toBeVisible()
+  })
+
+  test('Drop takes it off the plan', async ({ page, seed }) => {
+    await card(page).getByRole('button', { name: 'Drop' }).click()
+
+    await expect(card(page)).toHaveCount(0)
+    await expect(page.getByRole('checkbox', { name: 'Fix the gate' })).toHaveCount(0)
+    // Kept in history as dropped, not deleted: the API's tests hold that; the week read leaves it out.
+    await expect.poll(async () => (await seed.week('2026-12-28')).tasks.some((task) => task.title === 'Fix the gate')).toBe(false)
   })
 })
