@@ -14,3 +14,18 @@ export async function openWeek(page: Page) {
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('This week')
   await page.waitForLoadState('networkidle')
 }
+
+/** The Add sheet, from the tab bar's +. */
+export async function openAdd(page: Page) {
+  await page.getByRole('navigation', { name: 'Screens' }).getByRole('button', { name: 'Add' }).click()
+  return page.getByRole('dialog')
+}
+
+/** Settings, through Aspirations' gear, as a person gets there. */
+export async function openSettings(page: Page) {
+  await goTo(page, 'Aspirations')
+  await page.getByRole('button', { name: 'Settings' }).click()
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Settings')
+  // A choice tapped before the opening read lands is put back by it (#160).
+  await page.waitForLoadState('networkidle')
+}
