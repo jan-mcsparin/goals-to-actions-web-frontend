@@ -138,8 +138,7 @@ test('a day opens like Today, with its way back, and + preselects that day', asy
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(/^Thursday/)
   await expect(page.getByRole('button', { name: /This week/ })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Pull from bank' })).toBeVisible()
-  await page.getByRole('navigation', { name: 'Screens' }).getByRole('button', { name: 'Add' }).click()
-  const add = page.getByRole('dialog')
+  const add = await openAdd(page)
   await expect(add.getByRole('radio', { name: 'On a day' })).toBeChecked()
   await expect(add.getByLabel('Day', { exact: true })).toHaveValue('2026-12-17')
 })
@@ -149,9 +148,8 @@ test('+ on an opened today still preselects On a day, not On today', async ({ pa
   await openWeek(page)
 
   await dayButton(page, 'Wed').click()
-  await page.getByRole('navigation', { name: 'Screens' }).getByRole('button', { name: 'Add' }).click()
+  const add = await openAdd(page)
 
-  const add = page.getByRole('dialog')
   await expect(add.getByRole('radio', { name: 'On a day' })).toBeChecked()
   await expect(add.getByLabel('Day', { exact: true })).toHaveValue(TODAY)
 })
@@ -164,8 +162,7 @@ test('the tab bar is Today, Week, Add and Aspirations; Add is never current and 
   const tabs = page.getByRole('navigation', { name: 'Screens' }).getByRole('button')
   await expect(tabs).toHaveText(['Today', 'Week', '+', 'Aspirations'], { useInnerText: true })
   await expect(page.getByRole('navigation', { name: 'Screens' }).getByRole('button', { name: 'Add' })).not.toHaveAttribute('aria-current', /.+/)
-  await page.getByRole('navigation', { name: 'Screens' }).getByRole('button', { name: 'Add' }).click()
-  await expect(page.getByRole('dialog')).toBeVisible()
+  await expect(await openAdd(page)).toBeVisible()
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('This week')
 })
 
@@ -248,7 +245,7 @@ test('intensity saves on tap and moves where Full falls, never the tasks', async
   }
 
   await goTo(page, 'Week')
-  expect([await fullOn('Sat'), await fullOn('Sun')]).toEqual([false, true])
+  await expect.poll(async () => [await fullOn('Sat'), await fullOn('Sun')]).toEqual([false, true])
   await choose('Easing off')
   await expect.poll(async () => [await fullOn('Sat'), await fullOn('Sun')]).toEqual([true, true])
   await choose('Going hard')
@@ -265,13 +262,14 @@ test('Settings shows the fixed week start, the planning time, notifications, exp
   await page.exposeFunction('askedForNotifications', () => {
     askedForNotifications = true
   })
+  // Installed whether or not the browser has Notification (WebKit's iPhone may not), so an ask is caught either way.
   await page.addInitScript(() => {
-    if ('Notification' in window) {
-      Notification.requestPermission = () => {
-        void (window as unknown as { askedForNotifications: () => void }).askedForNotifications()
-        return Promise.resolve('default')
-      }
+    const ask = () => {
+      void (window as unknown as { askedForNotifications: () => void }).askedForNotifications()
+      return Promise.resolve('default' as NotificationPermission)
     }
+    if ('Notification' in window) Notification.requestPermission = ask
+    else Object.assign(window, { Notification: { permission: 'default', requestPermission: ask } })
   })
   await openApp(page)
   await openSettings(page)

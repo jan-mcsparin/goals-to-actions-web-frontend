@@ -11,7 +11,12 @@ export async function goTo(page: Page, tab: 'Today' | 'Week' | 'Aspirations') {
 export async function openWeek(page: Page) {
   await openApp(page)
   // Week shows the stored week first; wait for its fresh read, as a tap before it can miss.
-  const reading = page.waitForResponse((response) => /\/api\/weeks\/[\d-]+$/.test(response.url()) && response.request().method() === 'GET')
+  const reading = page.waitForResponse(
+    async (response) =>
+      /\/api\/weeks\/[\d-]+$/.test(response.url()) &&
+      response.request().method() === 'GET' &&
+      ((await response.json()) as { isCurrent: boolean }).isCurrent,
+  )
   await goTo(page, 'Week')
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('This week')
   await reading
