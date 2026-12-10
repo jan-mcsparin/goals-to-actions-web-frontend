@@ -17,7 +17,7 @@ src/
   hooks/           React hooks wrapping api/, domain/ and storage/
   screens/         Day (Today and any opened day), Week, ComingUp, Aspirations, Aspiration, Upkeep (Keep life running), GoalDetail, Settings, SignIn (in place of the app while signed out with nothing stored; a session that ends over stored data keeps the screen, with the session-ended sheet, then a banner; where passkeys can't work, the sheet takes a one-time code); Add is a sheet
   components/      presentational pieces only
-e2e/               Playwright end-to-end tests (ADR-015): playwright.config.ts starts the API on gta_e2e and `vite preview`; fixtures.ts (a fresh user, `now`, `at`, `seed`, openApp); one spec per area of ../docs/checks, each test named in its check's **Scripted:** line
+e2e/               Playwright end-to-end tests (ADR-015): playwright.config.ts starts the API on gta_e2e and `vite preview`; fixtures.ts (a fresh user, `now`, `at`, `seed`, openApp); seed.ts (the real routes, generated types); screens.ts (goTo, openWeek); one spec per area of ../docs/checks, each test named in its check's **Scripted:** line
 ```
 
 ## Rules
