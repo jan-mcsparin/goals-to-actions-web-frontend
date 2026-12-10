@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { fullAtLine, INTENSITIES, isIntensity, isPlanNextWeek, PLAN_NEXT_WEEK_CHOICES } from './settings.ts'
+import { capLine, INTENSITIES, isIntensity, isPlanNextWeek, PLAN_NEXT_WEEK_CHOICES } from './settings.ts'
 
 describe('INTENSITIES', () => {
   it('lists Easing off, Normal and Going hard, in that order', () => {
@@ -19,11 +19,11 @@ describe('isIntensity', () => {
   })
 })
 
-describe('fullAtLine (L8)', () => {
+describe('capLine (L8)', () => {
   it('says when a day is full at each intensity', () => {
-    expect(fullAtLine('easingOff')).toBe('A day reaches full at 3 things.')
-    expect(fullAtLine('normal')).toBe('A day reaches full at 4 things.')
-    expect(fullAtLine('goingHard')).toBe('A day reaches full at 6 things.')
+    expect(capLine('easingOff')).toBe('up to 3 a day')
+    expect(capLine('normal')).toBe('up to 4 a day')
+    expect(capLine('goingHard')).toBe('up to 6 a day')
   })
 })
 

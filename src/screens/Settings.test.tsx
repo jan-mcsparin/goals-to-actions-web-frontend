@@ -38,9 +38,15 @@ function rowValue(label: string) {
   return screen.getByText(label).nextElementSibling
 }
 
+// A radio's name: the label's first part, without the cap under it.
+function nameOf(radio: HTMLElement) {
+  return document.getElementById(radio.getAttribute('aria-labelledby') ?? '')?.textContent
+}
+
 function checkedIntensity() {
   const radios = screen.getAllByRole('radio') as HTMLInputElement[]
-  return radios.find((radio) => radio.checked)?.closest('label')?.textContent
+  const checked = radios.find((radio) => radio.checked)
+  return checked && nameOf(checked)
 }
 
 describe('Settings', () => {
@@ -108,20 +114,19 @@ describe('Settings, planning next week (spec 118)', () => {
 })
 
 describe('Settings, intensity', () => {
-  it('says when a day is full at the intensity chosen (L8)', async () => {
-    const user = userEvent.setup()
+  it('says what each intensity means, chosen or not (L8)', async () => {
     render(<Settings onBack={() => {}} onSignOut={() => {}} />)
 
-    expect(await screen.findByText(/A day reaches full at 4 things\.$/)).toBeDefined()
-    await user.click(screen.getByRole('radio', { name: 'Going hard' }))
-    expect(screen.getByText(/A day reaches full at 6 things\.$/)).toBeDefined()
+    expect(await screen.findByRole('radio', { name: 'Easing off', description: 'up to 3 a day' })).toBeDefined()
+    expect(screen.getByRole('radio', { name: 'Normal', description: 'up to 4 a day' })).toBeDefined()
+    expect(screen.getByRole('radio', { name: 'Going hard', description: 'up to 6 a day' })).toBeDefined()
   })
 
   it('offers the three intensities in a row, with Normal selected at first', async () => {
     render(<Settings onBack={() => {}} onSignOut={() => {}} />)
 
     const group = await screen.findByRole('radiogroup', { name: 'Intensity' })
-    expect(within(group).getAllByRole('radio').map((radio) => radio.closest('label')?.textContent)).toEqual([
+    expect(within(group).getAllByRole('radio').map(nameOf)).toEqual([
       'Easing off',
       'Normal',
       'Going hard',

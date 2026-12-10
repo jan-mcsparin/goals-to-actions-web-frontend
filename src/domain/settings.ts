@@ -15,8 +15,9 @@ export function isIntensity(value: string): value is Intensity {
 // The cap the API marks a day full at, for each intensity (ADR-013). Said, never enforced.
 const FULL_AT: Record<Intensity, number> = { easingOff: 3, normal: 4, goingHard: 6 }
 
-export function fullAtLine(intensity: Intensity): string {
-  return `A day reaches full at ${FULL_AT[intensity]} things.`
+// Under each choice, so what each means shows before it's chosen (L8): "up to 4 a day".
+export function capLine(intensity: Intensity): string {
+  return `up to ${FULL_AT[intensity]} a day`
 }
 
 // The moments are the API's, by the phone's clock.
