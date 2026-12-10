@@ -126,6 +126,14 @@ From the [brief](../../docs/briefs/design-review-round-1.md). The rest of its is
 
 Order: 112 (after API #70 and #72) → 113 and the other goal-page issues → 118 → 123 (after API #77).
 
+### End-to-end tests (drafted 2026-12-09)
+
+From [ADR-015](../../docs/adr/0015-scripted-end-to-end-checks.md).
+
+| Module id | Spec | Issue | Responsibility | Depends on |
+|---|---|---|---|---|
+| `e2e-harness` | [152](152-e2e-harness.md) | #152 | Playwright in WebKit at iPhone size against the real API on any date: `npm run e2e`, fixtures, the first ~25 checks scripted | API #97 |
+
 ## Decisions shared by these specs
 
 Settled with Jan on 2026-11-10:
