@@ -1,28 +1,11 @@
 import type { Page } from '@playwright/test'
-import { expect, openApp, test } from './fixtures'
+import { expect, test } from './fixtures'
+import { openWeek } from './screens'
 import type { Seed } from './seed'
 
 // Every test starts on Wednesday 16 Dec 2026 at 9 a.m. unless it says otherwise.
 const TODAY = '2026-12-16'
 const WEEK = '2026-12-14'
-
-async function openWeek(page: Page) {
-  await openApp(page)
-  await page.getByRole('navigation', { name: 'Screens' }).getByRole('button', { name: 'Week' }).click()
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('This week')
-  await page.waitForLoadState('networkidle')
-}
-
-async function beStrong(seed: Seed, sessions: number) {
-  const aspirationId = await seed.aspiration({ name: 'Be fit' })
-  return seed.goal({
-    label: 'Be strong',
-    measurableLine: 'bench 175',
-    type: 'building',
-    aspirationId,
-    weeklyTarget: { kind: 'count', sessions, unit: 'lifting sessions' },
-  })
-}
 
 async function sessionDays(seed: Seed, goalId: string) {
   return (await seed.week(WEEK)).tasks.filter((task) => task.goalId === goalId).map((task) => task.plannedDay)
@@ -32,7 +15,7 @@ const dayButton = (page: Page, day: string) => page.getByRole('region', { name: 
 
 // WEEK-03 Sessions are spread
 test("a goal's sessions are spread one a day from today on", async ({ page, seed }) => {
-  const goalId = await beStrong(seed, 3)
+  const goalId = await seed.beStrong(3)
 
   await openWeek(page)
 
@@ -47,7 +30,7 @@ test.describe('with fewer days left than sessions', () => {
   test.use({ now: '2026-12-19T09:00' }) // Saturday
 
   test('sessions go one a day, and none waits in the bank', async ({ seed }) => {
-    const goalId = await beStrong(seed, 3)
+    const goalId = await seed.beStrong(3)
 
     const days = await sessionDays(seed, goalId)
 
@@ -69,10 +52,8 @@ test('a bank task placed on a day leaves the bank', async ({ page, seed }) => {
   // No tick: a bank task can't be checked off from here.
   await expect(sheet.getByRole('checkbox')).toBeDisabled()
   await expect(sheet.getByRole('button', { name: 'Swap' })).toHaveCount(0)
-  await expect(sheet.getByRole('button', { name: 'Not doing it' })).toBeVisible()
-  await expect(sheet.getByRole('button').filter({ hasText: /^(Not doing it|Delete \(made by mistake\))$/ }).last()).toHaveText(
-    'Delete (made by mistake)',
-  )
+  // Delete comes last, after Not doing it.
+  await expect(sheet.locator('.task-sheet-actions').getByRole('button')).toHaveText(['Not doing it', 'Delete (made by mistake)'])
   await sheet.getByText('On a day', { exact: true }).click()
   await expect(sheet.getByLabel('Day', { exact: true })).toHaveAttribute('min', TODAY)
   await sheet.getByLabel('Day', { exact: true }).fill('2026-12-18')
@@ -88,7 +69,7 @@ test('a bank task placed on a day leaves the bank', async ({ page, seed }) => {
 test('a task placed by hand stays when a new goal arrives', async ({ page, seed }) => {
   await seed.task({ title: 'Fix the gate', day: '2026-12-18' })
 
-  const goalId = await beStrong(seed, 4)
+  const goalId = await seed.beStrong(4)
   await openWeek(page)
 
   await expect(dayButton(page, 'Fri')).toContainText('Fix the gate')

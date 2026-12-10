@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test'
 import { expect, openApp, test } from './fixtures'
+import { goTo, openWeek } from './screens'
 import type { Seed, Week } from './seed'
 
 // Every test starts on Wednesday 16 Dec 2026 at 9 a.m.
@@ -10,22 +11,8 @@ const heading = (page: Page) => page.getByRole('heading', { level: 1 })
 const sheet = (page: Page) => page.getByRole('dialog')
 const replanLink = (page: Page) => page.getByRole('button', { name: /^Re-plan (the rest of this|next) week$/ })
 
-async function openWeek(page: Page) {
-  await openApp(page)
-  await page.getByRole('navigation', { name: 'Screens' }).getByRole('button', { name: 'Week' }).click()
-  await expect(heading(page)).toHaveText('This week')
-  await page.waitForLoadState('networkidle')
-}
-
 async function setUp(seed: Seed) {
-  const aspirationId = await seed.aspiration({ name: 'Be fit' })
-  const goalId = await seed.goal({
-    label: 'Be strong',
-    measurableLine: 'bench 175',
-    type: 'building',
-    aspirationId,
-    weeklyTarget: { kind: 'count', sessions: 3, unit: 'lifting sessions' },
-  })
+  const goalId = await seed.beStrong(3)
   await seed.item({ name: 'Take out the trash', schedule: { kind: 'weekly', weekdays: ['tuesday'] }, startsOn: '2026-12-16' })
   return goalId
 }
@@ -62,6 +49,19 @@ test('next week is planned when asked, and needs a connection', async ({ page, c
   expect(days(await seed.week(WEEK))).toEqual(thisWeek)
 })
 
+test("next week's expected note shows only on next week, not on Today or Coming up", async ({ page, seed }) => {
+  await setUp(seed)
+  const note = page.getByText(/^Only what's set to a day shows here so far\./)
+  await openWeek(page)
+
+  await page.getByRole('button', { name: 'Coming up ›' }).click()
+  await expect(heading(page)).toHaveText('Coming up')
+  await expect(note).toHaveCount(0)
+  await goTo(page, 'Today')
+  await expect(heading(page)).toHaveText(/^Today · /)
+  await expect(note).toHaveCount(0)
+})
+
 // LATER-20 Wrap up mid-week
 test('the wrap-up sheet says what happens, and Not yet changes nothing', async ({ page, seed }) => {
   await setUp(seed)
@@ -84,16 +84,22 @@ test('the wrap-up sheet says what happens, and Not yet changes nothing', async (
 
 // LATER-23 Re-plan the rest of this week; LATER-24 Undo, and nothing to move
 test.describe('re-planning this week', () => {
+  // The goal's sessions as made: Wednesday (today), Thursday and Friday.
+  let wednesday: string, handPlaced: string, banked: string
+
   test.beforeEach(async ({ seed }) => {
     const goalId = await setUp(seed)
-    // Two of the goal's sessions put on Saturday by hand, then one sent back to the bank.
-    const [, thursday, friday] = (await seed.week(WEEK)).tasks
+    const sessions = (await seed.week(WEEK)).tasks
       .filter((task) => task.goalId === goalId)
       .sort((a, b) => a.plannedDay!.localeCompare(b.plannedDay!))
-    await seed.place(thursday.id, { week: WEEK, day: '2026-12-19' })
-    await seed.place(friday.id, { week: WEEK, day: '2026-12-19' })
-    await seed.toBank(friday.id, { week: WEEK })
+    ;[wednesday, handPlaced, banked] = sessions.map((task) => task.id)
+    // Two put on Saturday by hand, then one of them sent back to the bank.
+    await seed.place(handPlaced, { week: WEEK, day: '2026-12-19' })
+    await seed.place(banked, { week: WEEK, day: '2026-12-19' })
+    await seed.toBank(banked, { week: WEEK })
   })
+
+  const dayOf = async (seed: Seed, taskId: string) => (await seed.week(WEEK)).tasks.find((task) => task.id === taskId)?.plannedDay
 
   test('re-plan places the banked session from tomorrow on, and leaves the rest', async ({ page, seed }) => {
     await openApp(page)
@@ -112,34 +118,34 @@ test.describe('re-planning this week', () => {
     await sheet(page).getByRole('button', { name: 'Re-plan' }).click()
 
     await expect(page.getByText('Re-planned: 1 task moved. Tap to undo.')).toBeVisible()
-    const after = (await seed.week(WEEK)).tasks.filter((task) => task.title === 'Lifting session')
-    const placedDays = after.map((task) => task.plannedDay).sort()
-    expect(placedDays).not.toContain(null)
-    expect(placedDays.filter((day) => day === '2026-12-19').length).toBeGreaterThanOrEqual(1)
-    expect(placedDays.every((day) => day === '2026-12-16' || day! >= '2026-12-17')).toBe(true)
-    expect(placedDays).toContain('2026-12-16') // today is untouched
+    expect(await dayOf(seed, handPlaced)).toBe('2026-12-19')
+    expect(await dayOf(seed, wednesday)).toBe('2026-12-16') // today is untouched
+    const placed = await dayOf(seed, banked)
+    expect(placed).not.toBeNull()
+    expect(placed! >= '2026-12-17').toBe(true) // from tomorrow on
   })
 
   test('undo puts it back; a second re-plan has nothing to move', async ({ page, seed }) => {
     await openWeek(page)
-    const banked = async () => (await seed.week(WEEK)).tasks.filter((task) => task.title === 'Lifting session' && !task.plannedDay).length
     await replanLink(page).click()
     await sheet(page).getByRole('button', { name: 'Re-plan' }).click()
-    await expect.poll(banked).toBe(0)
+    await expect.poll(() => dayOf(seed, banked)).not.toBeNull()
 
     await page.getByText('Re-planned: 1 task moved. Tap to undo.').click()
 
     await expect(page.getByText('Back as it was.')).toBeVisible()
-    await expect.poll(banked).toBe(1)
+    await expect.poll(() => dayOf(seed, banked)).toBeNull()
 
     await replanLink(page).click()
     await sheet(page).getByRole('button', { name: 'Re-plan' }).click()
-    await expect.poll(banked).toBe(0)
+    await expect.poll(() => dayOf(seed, banked)).not.toBeNull()
+    const before = days(await seed.week(WEEK))
     await replanLink(page).click()
     await sheet(page).getByRole('button', { name: 'Re-plan' }).click()
 
     await expect(page.getByText('Nothing needed to move.')).toBeVisible()
-    await expect.poll(banked).toBe(0)
+    expect(days(await seed.week(WEEK))).toEqual(before)
+    expect(await dayOf(seed, handPlaced)).toBe('2026-12-19')
   })
 })
 
@@ -149,7 +155,7 @@ test('next week re-plans whole, offline it needs a connection, and later weeks o
   context,
   seed,
 }) => {
-  await setUp(seed)
+  const goalId = await setUp(seed)
   await openWeek(page)
   await page.getByRole('button', { name: 'Next week', exact: true }).click()
   await expect(heading(page)).toHaveText('Next week')
@@ -164,6 +170,11 @@ test('next week re-plans whole, offline it needs a connection, and later weeks o
   await sheet(page).getByRole('button', { name: 'Re-plan' }).click()
   await expect(sheet(page)).toBeHidden()
   expect(days(await seed.week(WEEK))).toEqual(thisWeek)
+  // Spread as at opening: all three sessions on days, one a day.
+  const sessionDays = (await seed.week(NEXT_WEEK)).tasks.filter((task) => task.goalId === goalId).map((task) => task.plannedDay)
+  expect(sessionDays).toHaveLength(3)
+  expect(sessionDays).not.toContain(null)
+  expect(new Set(sessionDays).size).toBe(3)
 
   await page.getByRole('button', { name: 'Next week', exact: true }).click()
   await expect(page.getByText('Dec 28–Jan 3')).toBeVisible()
