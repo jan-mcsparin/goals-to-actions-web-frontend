@@ -31,7 +31,7 @@ Before a run, Postgres is up (`podman compose up -d` in `api/`). The test comman
 ```
 e2e/
   playwright.config.ts   projects: webkit-iphone (iPhone 15, America/Denver) for everything; chromium for the passkey tests
-  setup/global.ts        re-makes the e2e database (bin/dbmate --e2e drop, up)
+  (no global setup)      the API's webServer command re-makes the e2e database (bin/dbmate --e2e drop, up) before it starts
   fixtures.ts            test.extend: user, signedIn, at, seed
   seed.ts                small typed helpers over the real routes: aspiration, goal, item, task
   today.spec.ts          one file per area, named like docs/checks
@@ -63,6 +63,7 @@ test('re-plan moves the rest of the week onto the days left', async ({ page, at,
 ```
 
 - **Fixtures.** Every test gets a fresh user, `e2e-<worker>-<n>`, made with `POST /api/e2e/users` and signed in with `POST /api/sign-in/local` through `page.request`, which shares the page's cookies. No test sees another's data, so tests run in parallel.
+- **`now`**, a test option (`test.use({ now: '2026-12-20T10:00' })`, default Wednesday 16 Dec 2026 09:00), is the moment a test starts at: the user is made and signed in then, so no test reads the real date, and a code-only session's 14 days run from it.
 - **`at(moment)`** sets the browser's clock (`page.clock`) and the `X-E2E-Now` header on every request (`context.setExtraHTTPHeaders`) to the same moment. Time doesn't run between steps unless a test moves it with `at` again, so both sides always agree. Moments are local to the test's zone.
 - **`seed`** writes through the same routes the app calls, with ids made in the test and the generated types from `src/api/openapi.ts`. Nothing reaches into the database.
 - **Locators** by role and visible name, as the unit tests do (#122). No CSS selectors or test ids unless nothing else names the element.
