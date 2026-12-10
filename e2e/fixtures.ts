@@ -11,6 +11,8 @@ type Options = {
   /** The moment a test starts at, `YYYY-MM-DDTHH:mm` in the tests' zone: the user is made and
    * signed in then, so no test reads the real date. Change it with `test.use({ now })`. */
   now: string
+  /** Off for tests of signing in: the user and its code are made, the code isn't spent. */
+  startSignedIn: boolean
 }
 
 type Fixtures = {
@@ -28,6 +30,7 @@ type Fixtures = {
 export const test = base.extend<Options & Fixtures>({
   // A Wednesday.
   now: ['2026-12-16T09:00', { option: true }],
+  startSignedIn: [true, { option: true }],
   at: async ({ page, now }, use) => {
     const at = async (local: string) => {
       const moment = instantAt(local)
@@ -45,8 +48,8 @@ export const test = base.extend<Options & Fixtures>({
     await use({ name, code })
   },
   signedIn: [
-    async ({ page, user }, use) => {
-      await write(page.request, 'post', '/api/sign-in/local', { code: user.code })
+    async ({ page, user, startSignedIn }, use) => {
+      if (startSignedIn) await write(page.request, 'post', '/api/sign-in/local', { code: user.code })
       await use()
     },
     { auto: true },
