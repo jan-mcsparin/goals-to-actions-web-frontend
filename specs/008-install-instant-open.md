@@ -25,7 +25,7 @@ None of it has been checked on a phone from an installed copy.
 1. **Install:** Safari's Share → Add to Home Screen offers the app's name and its icon. Opened from the home screen it runs standalone: no Safari bars, content clear of the notch and the home indicator, in light and dark.
 2. **Opens offline:** in airplane mode, a cold start shows the app, on the remembered screen, with no error and no blank page.
 3. **Comes back where it was:** after iOS closes the app in the background, or the person swipes it away, it reopens on the same screen: Today, Week, an opened day, Aspirations, an opened aspiration, Keep life running, an opened goal or Settings. Today's List / By goal choice and each goal's Show all / Show less are kept too.
-4. **Knows what day it is:** if the app was left open overnight, coming back to it shows the new day as Today. (Today is worked out once at launch now, so it would still show yesterday.)
+4. **Knows what day it is:** if the app was left open overnight, coming back to it shows the new day as Today. `hooks/useToday.ts` reads the date again when the app comes back to the front and once a minute while it's on screen (built ahead of hosting, with TIME-14 scripted).
 5. **Updates quietly:** a new version is picked up without the person doing anything, never reloads the page while they're using it, and is running by the next time the app is opened. No "update available" prompt.
 
 ## Scope
@@ -67,7 +67,13 @@ export function useToday(): string {
   useEffect(() => {
     const refresh = () => setToday(toLocalDay(new Date()))
     document.addEventListener('visibilitychange', refresh)
-    return () => document.removeEventListener('visibilitychange', refresh)
+    window.addEventListener('focus', refresh)
+    const timer = setInterval(refresh, CHECK_EVERY_MS)
+    return () => {
+      document.removeEventListener('visibilitychange', refresh)
+      window.removeEventListener('focus', refresh)
+      clearInterval(timer)
+    }
   }, [])
 
   return today
@@ -76,7 +82,7 @@ export function useToday(): string {
 
 ## Testing strategy
 
-- **`hooks/useToday.test.tsx`:** the day changes after the clock passes midnight and the page becomes visible; it doesn't re-render when the date is the same.
+- **`hooks/useToday.test.tsx`:** the day changes after the clock passes midnight, when the page becomes visible, on focus, or within a minute while on screen; it doesn't re-render when the date is the same. **`screens/Day.test.tsx`:** a Not now from yesterday doesn't carry into the new day while Today stays open. **`e2e/needs-time.spec.ts`:** TIME-14.
 - **`storage/navigation.test.ts`:** every screen in the union round-trips; unknown or damaged values fall back to Today (extends the existing tests).
 - **`App.test.tsx`:** each screen survives a remount.
 - **Build check (by hand, after `npm run build`):** `dist/manifest.webmanifest` has the name, `display: standalone`, `start_url` and the three icons; the service worker's precache list includes `index.html`, the JS, the CSS and the icons.
