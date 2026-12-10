@@ -44,3 +44,14 @@ export async function openGoal(page: Page, label: string) {
   await page.locator('.goal-row', { hasText: label }).first().click()
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(label)
 }
+
+/** Week's ‹ or ›, once the week stepped to has been read: a week that isn't stored remounts
+ * Week as its read lands, and a tap before then is lost. */
+export async function stepWeek(page: Page, button: 'Next week' | 'Previous week') {
+  const reading = page.waitForResponse(
+    (response) => /\/api\/weeks\/[\d-]+$/.test(response.url()) && response.request().method() === 'GET',
+  )
+  await page.getByRole('button', { name: button, exact: true }).click()
+  await reading
+  await expect(page.getByRole('region', { name: 'Days' })).toBeVisible()
+}

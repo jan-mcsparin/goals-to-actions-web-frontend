@@ -1,7 +1,7 @@
 import type { Locator, Page } from '@playwright/test'
 import type { components } from '../src/api/openapi'
 import { expect, openApp, test } from './fixtures'
-import { goTo, openAdd, openWeek } from './screens'
+import { goTo, openAdd, openWeek, stepWeek } from './screens'
 import type { Seed } from './seed'
 
 // Recurring items and Keep life running (REC-01 to 15, in ../docs/checks/04-recurring.md). Every
@@ -208,8 +208,8 @@ test('an item on two weekdays has a task on each, and one on the last day lands 
 
   // The week holding Dec 31 lists "Pay the card" on that day.
   await openWeek(page)
-  await page.getByRole('button', { name: 'Next week', exact: true }).click()
-  await page.getByRole('button', { name: 'Next week', exact: true }).click()
+  await stepWeek(page, 'Next week')
+  await stepWeek(page, 'Next week')
   await expect(dayButton(page, 'Thu')).toContainText('Pay the card')
 })
 
@@ -237,6 +237,8 @@ test('Keep life running lists the items and loose tasks, and each task opens its
   await expect(upkeepRow(page, 'Laundry')).toContainText('Once a week')
 
   // A task opens the task sheet; put on Friday, its row says so, and the message opens Friday.
+  // The Add sheet's line goes first: the next one would show under it.
+  await expect(page.getByText("Added. It will show up in the plan when it's next due.")).toBeHidden({ timeout: 10_000 })
   await upkeepRow(page, 'Fill out my ballot').click()
   const ballot = sheet(page)
   await ballot.getByText('On a day', { exact: true }).click()
