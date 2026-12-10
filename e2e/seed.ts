@@ -1,6 +1,6 @@
 import type { APIRequestContext } from '@playwright/test'
 import type { components } from '../src/api/openapi'
-import { write } from './fixtures'
+import { write } from './request'
 
 type Schemas = components['schemas']
 

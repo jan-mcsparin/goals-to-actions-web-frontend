@@ -1,21 +1,17 @@
-import { expect, openApp, test } from './fixtures'
-import { ZONE } from './moments'
+import { expect, openApp, reloadApp, test } from './fixtures'
+import { read } from './request'
 
-const WEDNESDAY = '2026-12-16'
+const TODAY = '2026-12-16'
+const WEEK = '2026-12-14'
 
-test.beforeEach(async ({ page, at, seed }) => {
-  await at(`${WEDNESDAY}T09:00`)
-  await seed.task({ title: 'Call the bank', day: WEDNESDAY, timeOfDay: { kind: 'at', time: '11:00' } })
-  await seed.task({ title: 'Water the plants', day: WEDNESDAY })
+type Week = { tasks: { title: string; state: string }[] }
+
+test.beforeEach(async ({ page, seed }) => {
+  await seed.task({ title: 'Call the bank', day: TODAY, timeOfDay: { kind: 'at', time: '11:00' } })
+  await seed.task({ title: 'Water the plants', day: TODAY })
   await openApp(page)
   await expect(page.getByRole('checkbox', { name: 'Call the bank' })).toBeVisible()
 })
-
-async function stateOnServer(page: import('@playwright/test').Page, title: string) {
-  const response = await page.request.get('/api/weeks/2026-12-14', { headers: { 'X-Time-Zone': ZONE } })
-  const week = (await response.json()) as { tasks: { title: string; state: string }[] }
-  return week.tasks.find((task) => task.title === title)?.state
-}
 
 // OFF-02 Check off offline; OFF-05 Back online, it sends
 test('a check-off made offline shows at once, waits, and is sent back online', async ({ page, context }) => {
@@ -31,8 +27,10 @@ test('a check-off made offline shows at once, waits, and is sent back online', a
   await context.setOffline(false)
 
   await expect(page.getByText('1 change waiting to send')).toHaveCount(0)
-  await expect.poll(() => stateOnServer(page, 'Call the bank')).toBe('done')
-  await page.reload()
+  const stateOnServer = async () =>
+    (await read<Week>(page.request, `/api/weeks/${WEEK}`)).tasks.find((task) => task.title === 'Call the bank')?.state
+  await expect.poll(stateOnServer).toBe('done')
+  await reloadApp(page)
   await expect(page.getByRole('checkbox', { name: 'Call the bank' })).toBeChecked()
 })
 

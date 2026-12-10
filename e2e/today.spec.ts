@@ -1,5 +1,7 @@
 import { expect, openApp, test } from './fixtures'
 
+const TODAY = '2026-12-16'
+
 // TODAY-01 An empty Today
 test('a fresh user sees a calm empty day', async ({ page }) => {
   await openApp(page)
@@ -12,11 +14,10 @@ test('a fresh user sees a calm empty day', async ({ page }) => {
 })
 
 // TODAY-05 Check off and undo
-test('check off and undo', async ({ page, at, seed }) => {
-  await at('2026-12-16T09:00')
-  await seed.task({ title: 'Call the bank', day: '2026-12-16', timeOfDay: { kind: 'at', time: '11:00' } })
-  await seed.task({ title: 'Fill out my ballot', day: '2026-12-16' })
-  await seed.task({ title: 'Water the plants', day: '2026-12-16' })
+test('check off and undo', async ({ page, seed }) => {
+  await seed.task({ title: 'Call the bank', day: TODAY, timeOfDay: { kind: 'at', time: '11:00' } })
+  await seed.task({ title: 'Fill out my ballot', day: TODAY })
+  await seed.task({ title: 'Water the plants', day: TODAY })
   await openApp(page)
   const rows = page.getByRole('checkbox')
   await expect(rows).toHaveCount(3)
