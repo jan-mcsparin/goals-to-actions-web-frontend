@@ -11,14 +11,11 @@ export function useToday(): string {
 
   useEffect(() => {
     const refresh = () => setToday(toLocalDay(new Date()))
-    const onVisibility = () => {
-      if (document.visibilityState === 'visible') refresh()
-    }
-    document.addEventListener('visibilitychange', onVisibility)
+    document.addEventListener('visibilitychange', refresh)
     window.addEventListener('focus', refresh)
     const timer = setInterval(refresh, CHECK_EVERY_MS)
     return () => {
-      document.removeEventListener('visibilitychange', onVisibility)
+      document.removeEventListener('visibilitychange', refresh)
       window.removeEventListener('focus', refresh)
       clearInterval(timer)
     }

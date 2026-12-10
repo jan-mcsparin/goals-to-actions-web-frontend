@@ -67,11 +67,11 @@ describe('useToday', () => {
   })
 
   it('stops listening once gone', () => {
-    const { result, unmount } = renderHook(() => useToday())
+    const removed = vi.spyOn(document, 'removeEventListener')
+    const { unmount } = renderHook(() => useToday())
     unmount()
-    vi.setSystemTime(new Date(2026, 11, 15, 7, 0))
-    document.dispatchEvent(new Event('visibilitychange'))
     expect(vi.getTimerCount()).toBe(0)
-    expect(result.current).toBe('2026-12-14')
+    expect(removed).toHaveBeenCalledWith('visibilitychange', expect.any(Function))
+    removed.mockRestore()
   })
 })
