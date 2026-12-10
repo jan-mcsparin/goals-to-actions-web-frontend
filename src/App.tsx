@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { mondayOfDay, toLocalDay } from './api/dates.ts'
+import { mondayOfDay } from './api/dates.ts'
 import { flush, installTriggers } from './api/queue.ts'
 import { AddSheet } from './components/AddSheet.tsx'
 import { ErrorBoundary } from './components/ErrorBoundary.tsx'
@@ -16,6 +16,7 @@ import { useNavigation, type Screen } from './hooks/useNavigation.ts'
 import { useQueue } from './hooks/useQueue.ts'
 import { keptNewAccount } from './hooks/useStartStep.ts'
 import { useSession, type UseSession } from './hooks/useSession.ts'
+import { useToday } from './hooks/useToday.ts'
 import { Aspiration } from './screens/Aspiration.tsx'
 import { Aspirations } from './screens/Aspirations.tsx'
 import { ComingUp } from './screens/ComingUp.tsx'
@@ -29,7 +30,7 @@ import { tabOf } from './storage/navigation.ts'
 import './App.css'
 
 function App() {
-  const [today] = useState(() => toLocalDay(new Date()))
+  const today = useToday()
   const { current, goTo } = useNavigation()
   // Stable, so the Aspiration page's not-found effect runs once.
   const backToAspirations = useCallback(() => goTo({ screen: 'aspirations' }), [goTo])
