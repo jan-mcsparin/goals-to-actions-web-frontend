@@ -7,4 +7,4 @@ Each batch: a tracking issue; tests that pass, plus a mutation per rule to see e
 - [x] 3. Quitting and one-off (QUIT-01–08, ONE-01–11): `e2e/quitting.spec.ts`, `e2e/one-off.spec.ts`
 - [x] 4. Deleting, Labels, the rest of Today (DEL-01–10, LABEL-01, TODAY-04, TODAY-17): `e2e/deleting.spec.ts`, `e2e/labels.spec.ts`, `e2e/today.spec.ts`
 - [x] 5. Needs time (TIME-01–03, 06, 07, 08–13): `e2e/needs-time.spec.ts`
-- [ ] 6. Sign-in and offline (SIGN-01, 02, 04; OFF-01b, 03, 04; SESS-01–03; OUT-01–03; PHONE-05): `e2e/sign-in.spec.ts`, `e2e/offline.spec.ts`
+- [x] 6. Sign-in and offline (SIGN-01, 02, 04; OFF-01b, 03, 04; SESS-01–03; OUT-01–03; PHONE-05): `e2e/sign-in.spec.ts`, `e2e/offline.spec.ts`
