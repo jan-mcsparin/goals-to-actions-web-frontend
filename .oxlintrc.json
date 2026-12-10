@@ -38,6 +38,14 @@
       "rules": {
         "no-restricted-imports": "off"
       }
+    },
+    {
+      "files": [
+        "e2e/**"
+      ],
+      "rules": {
+        "react/rules-of-hooks": "off"
+      }
     }
   ],
   "ignorePatterns": [

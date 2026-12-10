@@ -31,7 +31,7 @@ Before a run, Postgres is up (`podman compose up -d` in `api/`). The test comman
 ```
 e2e/
   playwright.config.ts   projects: webkit-iphone (iPhone 15, America/Denver) for everything; chromium for the passkey tests
-  setup/global.ts        re-makes the e2e database (bin/dbmate --e2e drop, up)
+  (no global setup)      the API's webServer command re-makes the e2e database (bin/dbmate --e2e drop, up) before it starts
   fixtures.ts            test.extend: user, signedIn, at, seed
   seed.ts                small typed helpers over the real routes: aspiration, goal, item, task
   today.spec.ts          one file per area, named like docs/checks

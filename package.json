@@ -11,13 +11,15 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "api:types": "npm ci --prefix tools/api-types --silent && tools/api-types/node_modules/.bin/openapi-typescript ../api/openapi.json -o src/api/openapi.ts",
-    "dev:mock": "VITE_API=mock vite"
+    "dev:mock": "VITE_API=mock vite",
+    "e2e": "playwright test -c e2e/playwright.config.ts"
   },
   "dependencies": {
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },
   "devDependencies": {
+    "@playwright/test": "^1.65.2",
     "@testing-library/dom": "^10.4.2",
     "@testing-library/react": "^16.3.3",
     "@testing-library/user-event": "^14.6.8",
