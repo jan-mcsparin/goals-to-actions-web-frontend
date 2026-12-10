@@ -389,7 +389,7 @@ describe('GoalDetail, the milestone sheet', () => {
     await user.click(await screen.findByRole('button', { name: '+ Add milestone' }))
     const sheet = screen.getByRole('dialog', { name: 'New milestone' })
     expect(within(sheet).getByRole('button', { name: 'Save' })).toHaveProperty('disabled', true)
-    expect(within(sheet).getByText('6th of 6')).toBeDefined()
+    expect(within(sheet).getByText('6th of 7')).toBeDefined()
     await user.type(within(sheet).getByRole('textbox', { name: 'Measurable line' }), 'Bench 172, squat 345, deadlift 395')
     await user.click(within(sheet).getByRole('button', { name: 'Save' }))
 
@@ -407,7 +407,7 @@ describe('GoalDetail, the milestone sheet', () => {
     const sheet = screen.getByRole('dialog', { name: 'New milestone' })
     await user.type(within(sheet).getByRole('textbox', { name: 'Measurable line' }), 'Run 8k')
     await user.click(within(sheet).getByRole('button', { name: 'Move up' }))
-    expect(within(sheet).getByText('3rd of 4')).toBeDefined()
+    expect(within(sheet).getByText('3rd of 5')).toBeDefined()
     expect(within(sheet).getByRole('button', { name: 'Move up' })).toHaveProperty('disabled', true)
     await user.click(within(sheet).getByRole('button', { name: 'Save' }))
 
@@ -434,9 +434,9 @@ describe('GoalDetail, the milestone sheet', () => {
     await showAll()
     const { user, sheet } = await openRow(/Bench 165/)
 
-    expect(within(sheet).getByText('4th of 5')).toBeDefined()
+    expect(within(sheet).getByText('4th of 6')).toBeDefined()
     await user.click(within(sheet).getByRole('button', { name: 'Move up' }))
-    expect(within(sheet).getByText('3rd of 5')).toBeDefined()
+    expect(within(sheet).getByText('3rd of 6')).toBeDefined()
     expect(within(sheet).getByRole('button', { name: 'Move up' })).toHaveProperty('disabled', true)
     await user.click(within(sheet).getByRole('button', { name: 'Save' }))
 

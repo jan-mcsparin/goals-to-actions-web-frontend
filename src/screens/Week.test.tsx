@@ -490,6 +490,38 @@ describe('Week, a past week', () => {
 })
 
 describe('Week, planning next week (spec 118)', () => {
+  afterEach(() => {
+    vi.mocked(getAspirations).mockImplementation(actual.getAspirations)
+  })
+
+  // The only goal paused and nothing recurring on (#147).
+  async function onlyPaused() {
+    const overview = await getAspirations()
+    const goals = overview.goals.slice(0, 1).map((goal) => ({ ...goal, status: 'paused' as const }))
+    vi.mocked(getAspirations).mockResolvedValue({ ...overview, goals, recurringItems: [] })
+  }
+
+  it('offers no Plan next week button on next week while nothing recurring is on (#147)', async () => {
+    await onlyPaused()
+    const user = userEvent.setup()
+    render(<Stepping today={WEDNESDAY_DAY} />)
+    await waitFor(() => expect(getAspirations).toHaveBeenCalled())
+    await user.click(await screen.findByRole('button', { name: 'Next week' }))
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Next week' })).toBeDefined()
+    await screen.findByText(/^Only what's set to a day shows here so far/)
+    expect(screen.queryByRole('button', { name: 'Plan next week' })).toBeNull()
+  })
+
+  it('keeps Next week › once it is planned, though nothing recurring is on now (#147)', async () => {
+    await planNextWeek('2026-11-16')
+    await onlyPaused()
+    render(<Stepping today={WEDNESDAY_DAY} />)
+    await waitFor(() => expect(getAspirations).toHaveBeenCalled())
+
+    expect(await screen.findByRole('button', { name: 'Next week ›' })).toBeDefined()
+  })
+
   async function toNextWeek(user = userEvent.setup()) {
     render(<Stepping today={WEDNESDAY_DAY} />)
     await user.click(await screen.findByRole('button', { name: 'Plan next week ›' }))
@@ -769,6 +801,17 @@ describe('Week, a new account (#116)', () => {
     render(<Week onStart={() => {}} today={WEDNESDAY_DAY} onShowWeek={() => {}} onOpenDay={() => {}} onOpenComingUp={() => {}} />)
 
     await screen.findByText('Your weeks fill from your goals.')
+    expect(screen.queryByRole('button', { name: /^Plan next week/ })).toBeNull()
+  })
+
+  it('offers no planning next week when the only goal is paused and nothing recurring is on (#147)', async () => {
+    const { aspirations, goals } = await getAspirations()
+    const paused = goals.slice(0, 1).map((goal) => ({ ...goal, status: 'paused' as const }))
+    vi.mocked(getAspirations).mockResolvedValueOnce({ ...NOTHING, aspirations, goals: paused })
+    render(<Week onStart={() => {}} today={WEDNESDAY_DAY} onShowWeek={() => {}} onOpenDay={() => {}} onOpenComingUp={() => {}} />)
+
+    await waitFor(() => expect(getAspirations).toHaveBeenCalled())
+    await screen.findByText(/ for \d* ?goals?/)
     expect(screen.queryByRole('button', { name: /^Plan next week/ })).toBeNull()
   })
 })

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import type { Aspiration } from '../api/types.ts'
+import type { Aspiration, RecurringItem } from '../api/types.ts'
 import { GOAL_DEFAULTS, listed } from '../test/goals.ts'
-import { startStep } from './startStep.ts'
+import { somethingRecurring, startStep } from './startStep.ts'
 
 function aspiration(id: string, position: number | null, extra: Partial<Aspiration> = {}): Aspiration {
   return { id, name: `Be ${id}`, why: null, position, status: 'active', createdAt: '2026-10-01T09:00:00Z', retiredOn: null, ...extra }
@@ -43,5 +43,21 @@ describe('startStep', () => {
 
   it('says nothing to someone with only retired aspirations', () => {
     expect(startStep({ aspirations: [aspiration('gone', 1, { status: 'retired' })], goals: [] })).toBeUndefined()
+  })
+})
+
+describe('somethingRecurring (#147)', () => {
+  const building = goals(null)
+  const paused = building.map((goal) => ({ ...goal, status: 'paused' as const }))
+  const oneOff = building.map((goal) => ({ ...goal, type: 'oneOff' as const }))
+  const item = (active: boolean) => ({ id: 'r', title: 'Laundry', active }) as unknown as RecurringItem
+
+  it('counts an active building goal or a recurring item that is on', () => {
+    expect(somethingRecurring({ goals: building, recurringItems: [] })).toBe(true)
+    expect(somethingRecurring({ goals: [], recurringItems: [item(true)] })).toBe(true)
+  })
+
+  it('counts nothing from a paused goal, a one-off goal or an item turned off', () => {
+    expect(somethingRecurring({ goals: [...paused, ...oneOff], recurringItems: [item(false)] })).toBe(false)
   })
 })

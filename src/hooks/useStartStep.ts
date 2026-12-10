@@ -3,15 +3,22 @@
 // the screen's own read speaks for it.
 import { getAspirations } from '../api/client.ts'
 import type { AspirationsOverview } from '../api/types.ts'
-import { startStep, type StartStep } from '../domain/startStep.ts'
+import { somethingRecurring, startStep, type StartStep } from '../domain/startStep.ts'
 import { planStore } from '../storage/planStore.ts'
 import { useLoaded } from './useLoaded.ts'
 
 const KEY = 'aspirations'
 
 export function useStartStep(): StartStep | undefined {
+  return useWeekStart().start
+}
+
+// Week's start line, and whether it offers next week: only once something recurring is on. Until
+// the read is in, it's offered unless the start line shows, as before.
+export function useWeekStart(): { start?: StartStep; offersNextWeek: boolean } {
   const { data } = useLoaded(KEY, getAspirations, '')
-  return data && startStep(data)
+  const start = data && startStep(data)
+  return { start, offersNextWeek: !start && (data === undefined || somethingRecurring(data)) }
 }
 
 // Whether the account is new (no aspirations), from the response kept on the phone, with no read:

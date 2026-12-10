@@ -40,14 +40,15 @@ export type OrderPlace = { index: number; label: string; up: boolean; down: bool
 
 type Ordered = Pick<Milestone, 'id' | 'status'>
 
-// Where the milestone sits among the milestones ("3rd of 6"; the goal isn't counted), and
+// Where the milestone sits on the timeline ("3rd of 6"), counted as its heading is: the goal
+// itself is the last, so "Milestone 5 of 6" is "5th of 6" (web-frontend #147). And
 // which way it can go: among the upcoming ones only (spec 115, decision 2). Without an
 // index, where it sits on the page, or last for one not on it yet.
 export function orderPlace(milestones: Ordered[], milestoneId: string, index?: number): OrderPlace {
   const others = milestones.filter((row) => row.id !== milestoneId)
   const at = index ?? placeOnPage(milestones, milestoneId)
   const first = others.filter((row) => row.status !== 'upcoming').length
-  return { index: at, label: `${ordinal(at + 1)} of ${others.length + 1}`, up: at > first, down: at < others.length }
+  return { index: at, label: `${ordinal(at + 1)} of ${others.length + 2}`, up: at > first, down: at < others.length }
 }
 
 // One place up or down, where the arrow is on.

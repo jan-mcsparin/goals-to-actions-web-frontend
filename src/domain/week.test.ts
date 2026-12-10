@@ -56,11 +56,17 @@ describe('pacingLine', () => {
 })
 
 describe('weekProgress', () => {
-  // Wrapped up on its own Monday, a closed week still holds today: no days are left in it.
-  it('leaves no days in a closed week, even one that holds today', () => {
+  // Wrapped up mid-week, a closed week still holds today: nothing is left to plan in it.
+  it('paces nothing in a closed week, even one that holds today', () => {
     const plan = { ...week([], [weekGoal('goal-strong', 'Be strong', fit, 0)]), status: 'closed' as const, isCurrent: false }
 
-    expect(weekProgress(plan, MONDAY)[0].pacing).toBe('0 days left · 3 more to plan')
+    expect(weekProgress(plan, MONDAY)[0].pacing).toBeUndefined()
+  })
+
+  it('says a closed week reached its target', () => {
+    const plan = { ...week([], [weekGoal('goal-strong', 'Be strong', fit, 3)]), status: 'closed' as const, isCurrent: false }
+
+    expect(weekProgress(plan, MONDAY)[0].pacing).toBe('Done for the week')
   })
 
   // Done and the target are the API's (the week's goals); only the pacing is worked out here.
@@ -192,6 +198,20 @@ describe('daySummaries', () => {
     ]
     const full = daySummaries({ ...plan, days: marks }, WEDNESDAY).map((day) => day.full)
     expect(full).toEqual([false, true, false, false, false, false, false])
+  })
+})
+
+describe('daySummaries in a closed week that holds today', () => {
+  it('marks no day as today: after a wrap-up, today is in the new week', () => {
+    const plan = { ...week([]), status: 'closed' as const, isCurrent: false }
+
+    expect(daySummaries(plan, WEDNESDAY).some((day) => day.isToday)).toBe(false)
+  })
+
+  it('marks every day past: the week is over, its days after the wrap-up included', () => {
+    const plan = { ...week([]), status: 'closed' as const, isCurrent: false }
+
+    expect(daySummaries(plan, WEDNESDAY).every((day) => day.isPast)).toBe(true)
   })
 })
 

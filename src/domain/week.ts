@@ -21,7 +21,8 @@ export type ProgressRow = {
   target: number
   // "1 of 3", or for an amount target "14 of 25 miles".
   count: string
-  pacing: string
+  // None for a closed week short of its target: no days are left to pace against.
+  pacing?: string
 }
 
 export type DaySummary = {
@@ -69,8 +70,10 @@ export function daysLeftLabel(count: number): string {
 }
 
 // Done and the target are the API's; this only words the pacing from the tasks still ahead.
+// A closed week says only that a goal was done, never what's left to plan (web-frontend #147).
 export function weekProgress(plan: Week, today: string): ProgressRow[] {
-  const left = plan.status === 'closed' ? 0 : daysLeftIn(plan, today)
+  const closed = plan.status === 'closed'
+  const left = closed ? 0 : daysLeftIn(plan, today)
   return byPriority(plan.goals).map((goal) => {
     const goalTasks = plan.tasks.filter((task) => task.goalId === goal.id)
     const plannedAhead = goalTasks.filter((task) => isPlannedOnOrAfter(task, today)).length
@@ -83,9 +86,18 @@ export function weekProgress(plan: Week, today: string): ProgressRow[] {
       done,
       target: of,
       count: progressLine(goal.progress, isAmount ? goal.weeklyTarget : undefined),
-      pacing: isAmount ? amountPacingLine(done >= of, sessions) : pacingLine({ done, plannedAhead, target: of, daysLeft: left }),
+      pacing: closed
+        ? closedPacingLine(done >= of)
+        : isAmount
+          ? amountPacingLine(done >= of, sessions)
+          : pacingLine({ done, plannedAhead, target: of, daysLeft: left }),
     }
   })
+}
+
+// A closed week has nothing left to plan: it says only that a goal was done.
+function closedPacingLine(reached: boolean): string | undefined {
+  return reached ? 'Done for the week' : undefined
 }
 
 // In their aspiration's priority order; goals under none, or a retired one, last.
@@ -104,8 +116,10 @@ export function daySummaries(plan: Week, today: string): DaySummary[] {
       summary: tasks.length ? tasks.map(summaryTitle).join(' · ') : 'Free day',
       allDone: tasks.length > 0 && tasks.every(isDone),
       full: mark?.full ?? false,
-      isToday: date === today,
-      isPast: date < today,
+      // After a wrap-up, today is in the new week, not the closed one (web-frontend #147).
+      isToday: date === today && plan.status !== 'closed',
+      // A closed week is over, its days after a mid-week wrap-up included.
+      isPast: date < today || plan.status === 'closed',
       fullness: mark?.counts ? { counts: mark.counts, cap: mark.cap } : null,
     }
   })

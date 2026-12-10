@@ -131,3 +131,9 @@
   margin: 1rem 0 0;
   font-size: 1.125rem;
 }
+
+/* Close is in the header, so no Cancel: Save spans the row, as on the task and milestone
+   sheets (web-frontend #147). */
+.add-sheet .edit-form-save {
+  flex: 1;
+}

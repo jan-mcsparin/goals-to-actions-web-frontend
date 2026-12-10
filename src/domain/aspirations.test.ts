@@ -149,6 +149,7 @@ describe('goalProgress', () => {
     expect(progressLabel('building', 1, 6)).toBe('Milestone 1 of 6')
     expect(progressLabel('quitting', 0, 1)).toBe('Milestone 0 of 1')
     expect(progressLabel('oneOff', 3, 6)).toBe('Step 3 of 6')
+    expect(progressLabel('oneOff', 0, 0)).toBe('No steps yet')
   })
 
   // How the count is made (the goal as the final milestone, a reached goal

@@ -7,7 +7,7 @@ import { Loading } from '../components/Loading.tsx'
 import { BackLink } from '../components/BackLink.tsx'
 import { ScreenMessage } from '../components/ScreenMessage.tsx'
 import { SignOutSheet } from '../components/SignOutSheet.tsx'
-import { fullAtLine, INTENSITIES, isPlanNextWeek, PLAN_NEXT_WEEK_CHOICES } from '../domain/settings.ts'
+import { capLine, INTENSITIES, isPlanNextWeek, PLAN_NEXT_WEEK_CHOICES } from '../domain/settings.ts'
 import { useFleetingMessage } from '../hooks/useFleetingMessage.ts'
 import { useSettings } from '../hooks/useSettings.ts'
 import './Settings.css'
@@ -55,13 +55,18 @@ export function Settings({ onBack, onSignOut, signingOut, unsent, onCancelSignOu
                   value={choice.value}
                   checked={intensity === choice.value}
                   onChange={() => chooseIntensity(choice.value)}
+                  aria-labelledby={`intensity-${choice.value}`}
+                  aria-describedby={`intensity-${choice.value}-cap`}
                 />
-                {choice.label}
+                <span id={`intensity-${choice.value}`}>{choice.label}</span>
+                <span id={`intensity-${choice.value}-cap`} className="intensity-cap">
+                  {capLine(choice.value)}
+                </span>
               </label>
             ))}
           </div>
           <p id="intensity-note" className="settings-note">
-            Sets how full days are and how much is free.{intensity && ` ${fullAtLine(intensity)}`}
+            Sets how full days are and how much is free.
           </p>
         </section>
       )}
