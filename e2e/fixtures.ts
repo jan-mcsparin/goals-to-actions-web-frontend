@@ -1,4 +1,6 @@
 import { test as base, expect, type APIRequestContext } from '@playwright/test'
+import { instantAt, ZONE } from './moments'
+import { seeder, type Seed } from './seed'
 
 export { expect }
 
@@ -11,6 +13,11 @@ type Fixtures = {
   user: { name: string; code: string }
   /** Signed in as `user` through the real local route; the page shares the cookie. */
   signedIn: void
+  /** Sets the moment, `YYYY-MM-DDTHH:mm` in the tests' zone, for the browser and the API at
+   * once. Time stands still until the next `at`. */
+  at: (local: string) => Promise<void>
+  /** Adds the person's things through the real routes. */
+  seed: Seed
 }
 
 export async function write(
@@ -19,7 +26,7 @@ export async function write(
   path: string,
   data?: unknown,
 ) {
-  const response = await request[method](path, { data, headers: { Origin: ORIGIN } })
+  const response = await request[method](path, { data, headers: { Origin: ORIGIN, 'X-Time-Zone': ZONE } })
   if (!response.ok()) {
     throw new Error(`${method.toUpperCase()} ${path}: ${response.status()} ${await response.text()}`)
   }
@@ -41,4 +48,14 @@ export const test = base.extend<Fixtures>({
     },
     { auto: true },
   ],
+  at: async ({ page }, use) => {
+    await use(async (local) => {
+      const moment = instantAt(local)
+      await page.clock.setFixedTime(moment)
+      await page.context().setExtraHTTPHeaders({ 'X-E2E-Now': moment.toISOString() })
+    })
+  },
+  seed: async ({ page }, use) => {
+    await use(seeder(page.request))
+  },
 })
