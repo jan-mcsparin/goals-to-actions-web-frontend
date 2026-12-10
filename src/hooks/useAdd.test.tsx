@@ -49,7 +49,7 @@ describe('addOriginFor', () => {
 
   it.each([
     [{ screen: 'today' } as const, { placement: 'onToday' }],
-    [{ screen: 'day', date: TODAY } as const, { placement: 'onToday' }],
+    [{ screen: 'day', date: TODAY } as const, { placement: 'onADay', day: TODAY }],
     [{ screen: 'day', date: '2026-11-09' } as const, { placement: 'onToday' }],
     [{ screen: 'day', date: '2026-11-13' } as const, { placement: 'onADay', day: '2026-11-13' }],
     [{ screen: 'goal', goalId: 'goal-strong', from } as const, { placement: 'inBank', goalId: 'goal-strong' }],
