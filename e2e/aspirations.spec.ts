@@ -8,6 +8,8 @@ import type { Seed } from './seed'
 const WEEK = '2026-12-14'
 
 const heading = (page: Page) => page.getByRole('heading', { level: 1 })
+const readingAspirations = (page: Page) =>
+  page.waitForResponse((response) => response.url().endsWith('/api/aspirations') && response.request().method() === 'GET')
 const card = (page: Page, name: string) => page.locator('.aspiration-card', { has: page.getByRole('button', { name, exact: true }) })
 const cardNames = (page: Page) => page.locator('.aspiration-card-name > span:first-child')
 const startCard = (page: Page) => page.getByRole('region', { name: 'Start with what matters to you' })
@@ -74,7 +76,10 @@ test('Add a goal for this opens the goal types, then selects the new aspiration'
   await seed.aspiration({ name: 'Be fit' })
   await openApp(page)
 
+  // The sheet's choices are read as it opens; saving before they land is #171, scripted below.
+  const choices = readingAspirations(page)
   const add = await openAdd(page)
+  await choices
   await addAspiration(add, 'Keep a calm home')
   await add.getByRole('button', { name: 'Add a goal for this' }).click()
 
@@ -85,6 +90,40 @@ test('Add a goal for this opens the goal types, then selects the new aspiration'
   await expect(add.getByRole('group', { name: 'What’s this for?' }).getByRole('radio', { checked: true })).toHaveAccessibleName('Keep a calm home')
   await page.keyboard.press('Escape')
   await expect(add).toBeHidden()
+})
+
+test.describe('with the service worker off, so a read can be held', () => {
+  test.use({ serviceWorkers: 'block' })
+
+  // Expected to fail until #171: the sheet's choices, read as it opened, land after the save and
+  // replace the list without the new aspiration. When #171 lands this passes, and `test.fail` comes off.
+  test('an aspiration saved before the choices land is still selected by Add a goal for this', async ({ page, seed }) => {
+    test.fail()
+    await seed.aspiration({ name: 'Be fit' })
+    await openApp(page)
+
+    let release = () => {}
+    const held = new Promise<void>((resolve) => (release = resolve))
+    await page.route('**/api/aspirations', async (route) => {
+      if (route.request().method() !== 'GET') return route.continue()
+      const response = await route.fetch()
+      await held
+      await route.fulfill({ response })
+    })
+    const add = await openAdd(page)
+    await addAspiration(add, 'Keep a calm home')
+    const landed = readingAspirations(page)
+    release()
+    await landed
+    await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))))
+
+    await add.getByRole('button', { name: 'Add a goal for this' }).click()
+    await add.getByRole('button', { name: 'Building' }).click()
+    await expect(add.getByRole('group', { name: 'What’s this for?' }).getByRole('radio', { checked: true })).toHaveAccessibleName(
+      'Keep a calm home',
+      { timeout: 2000 },
+    )
+  })
 })
 
 // ASP-04 Priority order, and ASP-05 Reorder
