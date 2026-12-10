@@ -62,11 +62,11 @@ describe('MilestoneSheet', () => {
     const { onSave } = renderSheet(UNDATED, 'undated')
 
     expect(screen.getByText('No date: choose where it sits on the timeline.')).toBeDefined()
-    expect(screen.getByText('3rd of 3')).toBeDefined()
+    expect(screen.getByText('3rd of 4')).toBeDefined()
     expect(screen.getByRole('button', { name: 'Move down' })).toHaveProperty('disabled', true)
     await user.click(screen.getByRole('button', { name: 'Move up' }))
 
-    expect(screen.getByText('2nd of 3')).toBeDefined()
+    expect(screen.getByText('2nd of 4')).toBeDefined()
     expect(screen.getByRole('button', { name: 'Move up' })).toHaveProperty('disabled', true) // below a hit one
     expect(onSave).not.toHaveBeenCalled()
 
@@ -86,14 +86,14 @@ describe('MilestoneSheet', () => {
     expect(onSave).toHaveBeenCalledWith({ measurableLine: 'Line undated', targetDate: '2026-12-15' }, undefined)
 
     fireEvent.change(screen.getByLabelText('Date (optional)'), { target: { value: '' } })
-    expect(screen.getByText('3rd of 3')).toBeDefined()
+    expect(screen.getByText('3rd of 4')).toBeDefined()
   })
 
   it('starts a new milestone last, with no Delete', () => {
     renderSheet({ heading: 'New milestone', checkIn: false, orderable: true, readOnly: false }, 'new-id', { measurableLine: '', targetDate: '' }, { isNew: true })
 
     expect(screen.getByRole('heading', { name: 'New milestone' })).toBeDefined()
-    expect(screen.getByText('4th of 4')).toBeDefined()
+    expect(screen.getByText('4th of 5')).toBeDefined()
     expect(screen.queryByRole('button', { name: 'Delete milestone' })).toBeNull()
     expect(screen.getByRole('button', { name: 'Save' })).toHaveProperty('disabled', true)
   })

@@ -68,24 +68,24 @@ describe('dateNote', () => {
 
 describe('orderPlace', () => {
   it('counts among the milestones only, with ↑ and ↓ where the milestone can go', () => {
-    expect(orderPlace(MILESTONES, 'undated1')).toEqual({ index: 3, label: '4th of 5', up: true, down: true })
-    expect(orderPlace(MILESTONES, 'undated2')).toEqual({ index: 4, label: '5th of 5', up: true, down: false })
+    expect(orderPlace(MILESTONES, 'undated1')).toEqual({ index: 3, label: '4th of 6', up: true, down: true })
+    expect(orderPlace(MILESTONES, 'undated2')).toEqual({ index: 4, label: '5th of 6', up: true, down: false })
   })
 
   it('turns ↑ off below a not-yet or hit milestone', () => {
     expect(orderPlace(MILESTONES, 'dated')).toMatchObject({ up: false })
-    expect(orderPlace(MILESTONES, 'undated1', 2)).toEqual({ index: 2, label: '3rd of 5', up: false, down: true })
+    expect(orderPlace(MILESTONES, 'undated1', 2)).toEqual({ index: 2, label: '3rd of 6', up: false, down: true })
     expect(orderPlace([milestone('hit', 'hit'), milestone('only')], 'only')).toMatchObject({ up: false, down: false })
   })
 
   it('starts a new milestone last, counted with the others', () => {
-    expect(orderPlace(MILESTONES, 'new-id')).toEqual({ index: 5, label: '6th of 6', up: true, down: false })
-    expect(orderPlace([], 'new-id')).toEqual({ index: 0, label: '1st of 1', up: false, down: false })
+    expect(orderPlace(MILESTONES, 'new-id')).toEqual({ index: 5, label: '6th of 7', up: true, down: false })
+    expect(orderPlace([], 'new-id')).toEqual({ index: 0, label: '1st of 2', up: false, down: false })
   })
 
   it('counts a new milestone already on the page once, where the page has it', () => {
     const afterAdd = [...MILESTONES, milestone('new-id')]
-    expect(orderPlace(afterAdd, 'new-id')).toEqual({ index: 5, label: '6th of 6', up: true, down: false })
+    expect(orderPlace(afterAdd, 'new-id')).toEqual({ index: 5, label: '6th of 7', up: true, down: false })
   })
 })
 
