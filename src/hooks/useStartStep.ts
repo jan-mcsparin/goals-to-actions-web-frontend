@@ -10,8 +10,7 @@ import { useLoaded } from './useLoaded.ts'
 const KEY = 'aspirations'
 
 export function useStartStep(): StartStep | undefined {
-  const { data } = useLoaded(KEY, getAspirations, '')
-  return data && startStep(data)
+  return useWeekStart().start
 }
 
 // Week's start line, and whether it offers next week: only once something recurring is on. Until
