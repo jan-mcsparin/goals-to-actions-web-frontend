@@ -1,8 +1,8 @@
-import { expect, test } from './fixtures'
+import { expect, openApp, test } from './fixtures'
 
 // TODAY-01 An empty Today
 test('a fresh user sees a calm empty day', async ({ page }) => {
-  await page.goto('/')
+  await openApp(page)
 
   await expect(page.getByText('Nothing planned today. The day is yours.')).toBeVisible()
   await expect(page.getByRole('button', { name: 'Pull from bank' })).toBeVisible()
@@ -17,7 +17,7 @@ test('check off and undo', async ({ page, at, seed }) => {
   await seed.task({ title: 'Call the bank', day: '2026-12-16', timeOfDay: { kind: 'at', time: '11:00' } })
   await seed.task({ title: 'Fill out my ballot', day: '2026-12-16' })
   await seed.task({ title: 'Water the plants', day: '2026-12-16' })
-  await page.goto('/')
+  await openApp(page)
   const rows = page.getByRole('checkbox')
   await expect(rows).toHaveCount(3)
   const ballot = page.getByRole('checkbox', { name: 'Fill out my ballot' })

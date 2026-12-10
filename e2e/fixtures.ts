@@ -1,4 +1,4 @@
-import { test as base, expect, type APIRequestContext } from '@playwright/test'
+import { test as base, expect, type APIRequestContext, type Page } from '@playwright/test'
 import { instantAt, ZONE } from './moments'
 import { seeder, type Seed } from './seed'
 
@@ -59,3 +59,10 @@ export const test = base.extend<Fixtures>({
     await use(seeder(page.request))
   },
 })
+
+/** Opens the app and waits until its opening reads have landed: what they bring (the start
+ * card, labels) moves rows, and a tap before then can land where a row used to be. */
+export async function openApp(page: Page) {
+  await page.goto('/')
+  await page.waitForLoadState('networkidle')
+}
