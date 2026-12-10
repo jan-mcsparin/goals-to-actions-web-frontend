@@ -2,7 +2,7 @@
 
 Each batch: a tracking issue; tests that pass, plus a mutation per rule to see each fail; Scripted lines in the docs; a Sonnet verification (lint, tsc, unit, build, e2e ×3, `--repeat-each 5`); the PR pair.
 
-- [ ] 1. Milestones (MS-01–17): `e2e/milestones.spec.ts`
+- [x] 1. Milestones (MS-01–17): `e2e/milestones.spec.ts`
 - [ ] 2. Recurring (REC-01–15): `e2e/recurring.spec.ts`
 - [ ] 3. Quitting and one-off (QUIT-01–08, ONE-01–11): `e2e/quitting.spec.ts`, `e2e/one-off.spec.ts`
 - [ ] 4. Deleting, Labels, the rest of Today (DEL-01–10, LABEL-01, TODAY-04, TODAY-17): `e2e/deleting.spec.ts`, `e2e/labels.spec.ts`, `e2e/today.spec.ts`
