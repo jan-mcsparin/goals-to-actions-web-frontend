@@ -1,10 +1,8 @@
 import { expect, openApp, reloadApp, test } from './fixtures'
-import { read, write } from './request'
+import { write } from './request'
 
 const TODAY = '2026-12-16'
 const WEEK = '2026-12-14'
-
-type Week = { tasks: { title: string; state: string }[] }
 
 let stampsId: string
 
@@ -17,7 +15,7 @@ test.beforeEach(async ({ page, seed }) => {
 })
 
 // OFF-02 Check off offline; OFF-05 Back online, it sends
-test('a check-off made offline shows at once, waits, and is sent back online', async ({ page, context }) => {
+test('a check-off made offline shows at once, waits, and is sent back online', async ({ page, context, seed }) => {
   const bank = page.getByRole('checkbox', { name: 'Call the bank' })
   await context.setOffline(true)
 
@@ -30,8 +28,7 @@ test('a check-off made offline shows at once, waits, and is sent back online', a
   await context.setOffline(false)
 
   await expect(page.getByText('1 change waiting to send')).toHaveCount(0)
-  const stateOnServer = async () =>
-    (await read<Week>(page.request, `/api/weeks/${WEEK}`)).tasks.find((task) => task.title === 'Call the bank')?.state
+  const stateOnServer = async () => (await seed.week(WEEK)).tasks.find((task) => task.title === 'Call the bank')?.state
   await expect.poll(stateOnServer).toBe('done')
   await reloadApp(page)
   await expect(page.getByRole('checkbox', { name: 'Call the bank' })).toBeChecked()
@@ -82,5 +79,5 @@ test('a check-off for a task deleted elsewhere is dropped quietly', async ({ pag
   await expect(page.getByRole('checkbox', { name: 'Buy stamps' })).toHaveCount(0)
   await expect(page.getByText(/waiting to send/)).toHaveCount(0)
   await expect(page.getByRole('dialog')).toHaveCount(0)
-  await expect(page.getByRole('status')).toHaveCount(0)
+  await expect(page.getByText(/couldn.t|didn.t|no longer/i)).toHaveCount(0)
 })

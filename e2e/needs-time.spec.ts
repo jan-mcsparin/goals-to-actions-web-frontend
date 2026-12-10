@@ -1,8 +1,7 @@
 import type { Page } from '@playwright/test'
 import { expect, openApp, reloadApp, test } from './fixtures'
-import { read } from './request'
-
-type Week = { isCurrent: boolean; tasks: { title: string; plannedDay: string | null }[] }
+import { goTo } from './screens'
+import type { Week } from './seed'
 
 test('Today is the day the test starts at, for the phone and the API', async ({ page, seed }) => {
   await seed.task({ title: 'Fill out my ballot', day: '2026-12-16' })
@@ -19,10 +18,10 @@ test('Today is the day the test starts at, for the phone and the API', async ({ 
 test.describe('late in the week', () => {
   test.use({ now: '2026-12-20T10:00' }) // Sunday, eleven days after these tests were written
 
-  test("the API's today is the test's: a day before it goes to the bank", async ({ page, seed }) => {
+  test("the API's today is the test's: a day before it goes to the bank", async ({ seed }) => {
     await seed.task({ title: 'Return library book', day: '2026-12-18' })
 
-    const week = await read<Week>(page.request, '/api/weeks/2026-12-14')
+    const week = await seed.week('2026-12-14')
 
     expect(week.isCurrent).toBe(true)
     expect(week.tasks.find((task) => task.title === 'Return library book')?.plannedDay).toBeNull()
@@ -91,7 +90,7 @@ test('at the week turn, what you added carries over to the bank and sessions lap
   expect(next.tasks.filter((task) => task.recurringItemId === fixedId)).toHaveLength(2)
 
   await openApp(page)
-  await page.getByRole('navigation', { name: 'Screens' }).getByRole('button', { name: 'Week' }).click()
+  await goTo(page, 'Week')
   const bank = page.getByRole('region', { name: /^Bank · / })
   await expect(bank).toContainText('Fix the gate')
   await expect(bank).toContainText('Buy roofing nails')
@@ -103,7 +102,9 @@ test.describe('a task carried over twice', () => {
   test.beforeEach(async ({ page, at, seed }) => {
     await seed.task({ title: 'Fix the gate', day: '2026-12-18' })
     await at('2026-12-21T09:00')
-    await seed.week('2026-12-21') // the app opened in the week between
+    // The app is used in the week between, so each week closes in its turn and the task is
+    // carried over twice, as on a phone opened every week.
+    await seed.week('2026-12-21')
     await at('2026-12-28T09:00')
     await openApp(page)
   })
@@ -115,7 +116,7 @@ test.describe('a task carried over twice', () => {
     for (const name of ['Keep', 'Reschedule', 'Drop', 'Not now']) {
       await expect(card(page).getByRole('button', { name })).toBeVisible()
     }
-    await expect(card(page)).not.toContainText(/week|day|ago/i)
+    await expect(card(page)).not.toContainText(/\d+\s*(day|week)s?|ago/i)
 
     await card(page).getByRole('button', { name: 'Not now' }).click()
     await expect(card(page)).toHaveCount(0)

@@ -1,20 +1,15 @@
 import type { Page } from '@playwright/test'
-import { expect, openApp, test } from './fixtures'
-import { read } from './request'
+import { expect, openApp, reloadApp, test } from './fixtures'
+import type { Seed } from './seed'
 
 // Every test starts on Wednesday 16 Dec 2026 at 9 a.m. (the fixtures' `now`).
 const TODAY = '2026-12-16'
 const WEEK = '2026-12-14'
 
-type Week = {
-  tasks: { title: string; state: string; plannedDay: string | null; recurringItemId: string | null; goalId: string | null }[]
-}
-
 const taskRows = (page: Page) => page.getByRole('checkbox')
 const heading = (page: Page) => page.getByRole('heading', { level: 1 })
 const sheet = (page: Page) => page.getByRole('dialog')
-const weekOnServer = (page: Page) => read<Week>(page.request, `/api/weeks/${WEEK}`)
-const onServer = async (page: Page, title: string) => (await weekOnServer(page)).tasks.find((task) => task.title === title)
+const onServer = async (seed: Seed, title: string) => (await seed.week(WEEK)).tasks.find((task) => task.title === title)
 
 async function openSheet(page: Page, title: string) {
   await page.getByRole('button', { name: title, exact: true }).click()
@@ -81,7 +76,7 @@ test('a task pulled from the bank joins today', async ({ page, seed }) => {
   await sheet(page).getByRole('button', { name: 'Return library book' }).click()
 
   await expect(page.getByRole('checkbox', { name: 'Return library book' })).toBeVisible()
-  await expect.poll(async () => (await onServer(page, 'Return library book'))?.plannedDay).toBe(TODAY)
+  await expect.poll(async () => (await onServer(seed, 'Return library book'))?.plannedDay).toBe(TODAY)
 })
 
 // TODAY-11 Back to bank
@@ -93,7 +88,7 @@ test('a task sent back to the bank leaves today, and nothing else moves', async 
 
   await openSheet(page, 'Return library book')
   // Tapping the name opens the sheet; it never checks the task off.
-  expect((await onServer(page, 'Return library book'))?.state).toBe('open')
+  expect((await onServer(seed, 'Return library book'))?.state).toBe('open')
   await sheet(page).getByText('In the bank', { exact: true }).click()
   await expect(sheet(page).getByRole('radio', { name: 'In the bank' })).toBeChecked()
   await sheet(page).getByRole('button', { name: 'Save' }).click()
@@ -102,7 +97,7 @@ test('a task sent back to the bank leaves today, and nothing else moves', async 
   await expect(taskRows(page)).toHaveCount(2)
   await expect(taskRows(page).first()).toHaveAccessibleName('Call the bank')
   await expect(taskRows(page).last()).toHaveAccessibleName('Fill out my ballot')
-  await expect.poll(async () => (await onServer(page, 'Return library book'))?.plannedDay).toBeNull()
+  await expect.poll(async () => (await onServer(seed, 'Return library book'))?.plannedDay).toBeNull()
 })
 
 // TODAY-12 Swap
@@ -119,7 +114,7 @@ test('a swap puts the bank task in its place and the other in the bank', async (
   await expect(page.getByText(/^Swapped: /)).toBeVisible()
   await expect(taskRows(page)).toHaveCount(1)
   await expect(taskRows(page).first()).toHaveAccessibleName('Return library book')
-  await expect.poll(async () => (await onServer(page, 'Fill out my ballot'))?.plannedDay).toBeNull()
+  await expect.poll(async () => (await onServer(seed, 'Fill out my ballot'))?.plannedDay).toBeNull()
 })
 
 // TODAY-13a Rename and set a time
@@ -137,7 +132,7 @@ test('a rename and a time show at once', async ({ page, seed }) => {
 
   await expect(page.getByText('Saved.')).toBeVisible()
   await expect(page.getByRole('button', { name: 'Mail my ballot', exact: true })).toContainText(/by 2:30/)
-  await expect.poll(async () => (await onServer(page, 'Mail my ballot'))?.plannedDay).toBe(TODAY)
+  await expect.poll(async () => (await onServer(seed, 'Mail my ballot'))?.plannedDay).toBe(TODAY)
 })
 
 // TODAY-13b Move to another day
@@ -149,34 +144,44 @@ test('a task moved three days ahead leaves today', async ({ page, seed }) => {
   await sheet(page).getByLabel('Day', { exact: true }).fill('2026-12-19')
   await sheet(page).getByRole('button', { name: 'Save' }).click()
 
-  await expect(page.getByText(/^Moved to .*Dec 19\.$/)).toBeVisible()
+  const moved = page.getByText(/^Moved to .*Dec 19\.$/)
+  await expect(moved).toBeVisible()
   await expect(taskRows(page)).toHaveCount(0)
-  await expect.poll(async () => (await onServer(page, 'Call the bank'))?.plannedDay).toBe('2026-12-19')
+  await expect.poll(async () => (await onServer(seed, 'Call the bank'))?.plannedDay).toBe('2026-12-19')
+
+  await moved.click() // the message opens that day
+  await expect(heading(page)).toHaveText(/^Saturday · /)
+  await expect(page.getByRole('checkbox', { name: 'Call the bank' })).toBeVisible()
 })
 
 // TODAY-15 Today only changes because of you
 test('new recurring work is placed from today on, and nothing on today moves', async ({ page, seed }) => {
   await seed.task({ title: 'Call the bank', day: TODAY, timeOfDay: { kind: 'at', time: '11:00' } })
-  await seed.item({ name: 'Stretch', schedule: { kind: 'flexible', times: 3, period: 'week' }, startsOn: TODAY })
-  await seed.goal({
+  await openApp(page)
+  await expect(taskRows(page)).toHaveCount(1)
+
+  const stretch = await seed.item({ name: 'Stretch', schedule: { kind: 'flexible', times: 3, period: 'week' }, startsOn: TODAY })
+  const read = await seed.goal({
     label: 'Read',
     measurableLine: 'Read 2 evenings a week',
     type: 'building',
     weeklyTarget: { kind: 'count', sessions: 2, unit: 'evenings' },
   })
+  await reloadApp(page)
 
-  await openApp(page)
-
-  await expect(page.getByRole('checkbox', { name: 'Call the bank' })).toBeVisible()
-  const week = await weekOnServer(page)
+  // What was on today stays, first; at most one from each new item or goal joins it.
+  await expect(taskRows(page).first()).toHaveAccessibleName('Call the bank')
+  const week = await seed.week(WEEK)
   expect(week.tasks.find((task) => task.title === 'Call the bank')?.plannedDay).toBe(TODAY)
-  const placed = week.tasks.filter((task) => task.recurringItemId || task.goalId)
-  expect(placed.length).toBeGreaterThan(0)
-  for (const task of placed) expect(task.plannedDay! >= TODAY).toBe(true)
+  const placed = week.tasks.filter((task) => task.recurringItemId === stretch || task.goalId === read)
+  expect(placed).toHaveLength(5)
+  for (const task of placed) expect(task.plannedDay !== null && task.plannedDay >= TODAY).toBe(true)
   const perDay = new Map<string, number>()
   for (const task of placed) {
     const key = `${task.recurringItemId ?? task.goalId}|${task.plannedDay}`
     perDay.set(key, (perDay.get(key) ?? 0) + 1)
   }
   expect(Math.max(...perDay.values())).toBe(1)
+  const onToday = placed.filter((task) => task.plannedDay === TODAY).length
+  await expect(taskRows(page)).toHaveCount(1 + onToday)
 })
