@@ -340,22 +340,29 @@ test.describe('with the service worker off, so a read can be held', () => {
 
     let release = () => {}
     const held = new Promise<void>((resolve) => (release = resolve))
-    // The read gets its answer from the server now, before the tap, and lands only when released.
+    let answered = () => {}
+    const oldAnswer = new Promise<void>((resolve) => (answered = resolve))
+    // The read gets its answer from the server before the tap, and lands only when released.
     await page.route('**/api/settings', async (route) => {
       if (route.request().method() !== 'GET') return route.continue()
       const response = await route.fetch()
+      answered()
       await held
       await route.fulfill({ response })
     })
     await goTo(page, 'Aspirations')
     await page.getByRole('button', { name: 'Settings' }).click()
     await expect(page.getByRole('radio', { name: 'Normal' })).toBeChecked() // from the phone
+    await oldAnswer
 
     await page.getByText('Easing off', { exact: true }).click()
     await expect.poll(async () => (await read<{ intensity: string }>(page.request, '/api/settings')).intensity).toBe('easingOff')
+    // Easing off is still chosen until the old answer lands, so wait for it, and a render, first.
+    const landed = page.waitForResponse((response) => response.url().endsWith('/api/settings') && response.request().method() === 'GET')
     release()
+    await landed
+    await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))))
 
-    await page.waitForLoadState('networkidle')
-    await expect(page.getByRole('radio', { name: 'Easing off' })).toBeChecked({ timeout: 2000 })
+    await expect(page.getByRole('radio', { name: 'Easing off' })).toBeChecked()
   })
 })
