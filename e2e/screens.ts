@@ -37,3 +37,10 @@ export async function openSettings(page: Page) {
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Settings')
   await reading
 }
+
+/** A goal's page, from its row on the Aspirations tab. */
+export async function openGoal(page: Page, label: string) {
+  await goTo(page, 'Aspirations')
+  await page.locator('.goal-row', { hasText: label }).first().click()
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(label)
+}

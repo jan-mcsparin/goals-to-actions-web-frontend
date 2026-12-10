@@ -1,50 +1,56 @@
-# Implementation plan: tie every control to its visible label (#122)
+# Implementation plan: script the remaining checks
 
 ## Overview
 
-Design review round 1, table F, L9. The three gaps the review named are already closed by later work:
+The spec is `specs/152-e2e-harness.md` (ADR-015). The requirements are the checks themselves, in `../docs/checks/`. Week, later weeks, Today (all but two checks), Aspirations and Goals are scripted. This plan scripts what's left.
 
-| Criterion | Where | Closed by |
-|---|---|---|
-| "What's this for?" named by its label | `GoalForm` (ChoiceChips legend), `EditGoalSheet` (`<label for>`) | 20562ea, dcf7139 (2026-12-07) |
-| "Under an aspiration" named by its label | `RecurringForm` (`<label for>`) | already so; tests find it by name |
-| "Goal" named by its label | `TaskForm` (ChoiceChips legend), `GoalForm`, `EditGoalSheet` | already so |
-| The aspiration Name field has a real label | `AspirationForm` "Name", `GoalForm` "Aspiration name" | fb10151, 20562ea |
-| The urge group has a visible label | `QuitDayRow` "Urge (optional)" | #120 (M6) |
+**In:**
+- 03 Milestones, 04 Recurring, 08 Quitting and one-off, 09 Deleting, 13 Labels.
+- TODAY-04 and TODAY-17.
+- The rest of 10 Sign-in and offline (except SIGN-06) and of 11 Needs time.
+- PHONE-05 (coming back where it was), as a reload.
 
-Tests already find each of these by its name. What's left is the issue's title, *every* control, and its last criterion, a check run. So this work adds a guard that fails when a form control has no visible label, applies it to every component with inputs, selects or textareas (19 of them), fixes what it finds, and runs the accessibility-tree check.
+**Out:**
+- 12 On the phone, except PHONE-05, and the FEEL checks: they need a real iPhone or Jan's judgment.
+- SIGN-06: it needs the API started with `LOCAL_SIGN_IN_ORIGIN`.
+
+**Principle:** script user-visible behaviour even when a unit test already covers it, since unit tests are rewritten in a refactor. Use one representative case per rule; the combinations stay in the unit tests. Class selectors are fine.
 
 ## Architecture decisions
 
-- **No new dependency.** The guard is a small test helper over the DOM, not axe-core: each `input`, `select` and `textarea` (not `type=hidden`) must be named by text on screen, a `<label>` (`element.labels`, so each radio needs its own) or an `aria-labelledby` element with text. A placeholder or an `aria-label` alone doesn't count.
-- **Named exceptions, listed in the helper's call, not silenced globally.** Two controls are named by `aria-label` on purpose, because the sheet already shows what they are:
-  - `TaskSheet`'s name field: it is the sheet's title, written in place.
-  - `TimeField`'s "By or at" select: it sits inside "Time (optional)", and its visible text is the choice itself.
-- **Button groups are out of scope.** "Repeats", "Kind of goal" and "What to add" are groups of buttons; each button's visible text is its name. A group's `aria-label` isn't a control's label.
+- **One spec file per check doc, as now:**
+  - New: `milestones`, `recurring`, `quitting`, `one-off`, `deleting` and `labels`.
+  - Added to: `today`, `needs-time`, `offline` and `sign-in`.
+  - New helpers go in `seed.ts` and `screens.ts`.
+- **A test follows one journey through several checks,** as `goals.spec.ts` does, to keep seeds and run time down.
+- **No new dependency.** LABEL-01 runs in the browser: each control's accessible name must be its visible label, with the same rule and the same two exceptions as `src/test/labels.ts`. It doesn't use axe-core.
+- **A session ending (SESS-01–03) is made by clearing the session cookie.** The next write gets 401, as it would after `end-sessions`, so the API needs no change.
+- **Real bugs are marked `test.fail` and filed:** a tracking comment, the bug issue added to the project as Todo, and no fix in the tests PR.
+
+## Process, per batch
+
+1. A tracking issue, added to project #2 as In Progress.
+2. A branch named `e2e-<area>-checks` in both repos. Each front-end branch starts from the previous batch's branch if that one isn't merged yet, so shared helpers don't conflict. **Stacked PRs are retargeted before merging.**
+3. Tests: run each new test to see it pass, then mutate the app once per rule to see it fail, then restore.
+4. Docs: a **Scripted:** line on each check, naming any part still left for an agent.
+5. Verification by a Sonnet agent: lint, e2e tsc, unit tests, build, 3 full e2e runs, and `--repeat-each 5` on the new specs.
+6. Open the PR pair, both on the project as In Progress. Jan merges.
 
 ## Task list
 
-### Phase 1: the guard and the forms
-- [ ] 1. `src/test/labels.ts`: `unlabelledControls(container, { except?: string[] })`, returning the controls without one, with its own tests (a labelled input passes; a placeholder-only input, an `aria-label`-only select and an unlabelled radio fail; an excepted name passes).
-- [ ] 2. The Add sheet's forms: `TaskForm`, `GoalForm` (including `TargetFields`, `ChoiceChips`, the new-aspiration name), `RecurringForm`, `AspirationForm`, `TimeField`. Call the guard from each component's existing test; fix what fails.
-- [ ] Checkpoint 1: tests, lint, tsc, build by a Sonnet agent.
+| # | Batch | Checks | New tests (about) |
+|---|---|---|---|
+| 1 | Milestones | MS-01–17 | 7 |
+| 2 | Recurring | REC-01–15 | 7 |
+| 3 | Quitting and one-off | QUIT-01–08, ONE-01–11 | 7 |
+| 4 | Deleting, Labels, the rest of Today | DEL-01–10, LABEL-01, TODAY-04, TODAY-17 | 6 |
+| 5 | Needs time | TIME-01–03, 06, 07 (Keep, Reschedule), 08–13 | 8 |
+| 6 | Sign-in and offline | SIGN-01, 02, 04; OFF-01b, 03, 04; SESS-01–03; OUT-01–03; PHONE-05 | 7 |
 
-### Phase 2: the sheets and screens
-- [ ] 3. The sheets: `TaskSheet`, `EditGoalSheet`, `AspirationEditSheet`, `MilestoneSheet`, `CheckInSheet`, `ReopenSheet`, `PushBackSheet`, `RetireSheet`, `SessionEndedSheet`, `ValueSheet`; and the screens `Settings`, `SignIn`. Same: the guard in each test, fix what fails.
-- [ ] 4. Docs: a check in `../docs/checks/` (LABEL-01: on each sheet with a form, every control's name in the accessibility tree is the label you see), noted in the checks README; the brief's status line; the specs README.
-- [ ] Checkpoint 2: tests, lint, tsc, build, and the check run by a Sonnet agent at iPhone width on the real API (verification user): read the accessibility tree of the Add sheet's four tabs, the task sheet, Edit goal, Edit aspiration, the milestone and check-in sheets, and Settings. Every control has a name, and it is the visible label.
-
-## Acceptance (from the issue)
-- "What's this for?", "Under an aspiration" and "Goal" named by their visible labels. Done; held by tasks 2–3.
-- The aspiration Name field has a real label. Done; held by task 2.
-- The urge group has a visible label. Done in #120.
-- Checked in a check run via the accessibility tree. Checkpoint 2.
+Each batch ends with a checkpoint: the Sonnet verification, then the PR pair.
 
 ## Risks
-| Risk | Impact | Mitigation |
-|---|---|---|
-| A component's test doesn't render all its branches (fixed vs flexible, the new-aspiration field) | Low | Call the guard in the test that shows that branch. |
-| The guard finds more than a few gaps | Low | Each fix is a `<label for>` or `aria-labelledby`; if one needs a new visible label, it's copy to agree first. |
 
-## Open questions
-- None blocking. The two exceptions above stay with `aria-label` unless you'd rather they got visible labels.
+- **Flakiness grows with the suite.** Each batch is run 5× repeated. A flake is fixed in its batch and never retried away.
+- **Run time:** about 111 tests now, about 155 after. Time is measured after each batch. If a full run passes about 10 minutes, raise it with Jan; don't change CI on my own.
+- **TIME checks with long gaps** (a skipped week, two week-closes) need several clock jumps in one test. If the clock fixture can't do one, stop and ask.

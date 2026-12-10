@@ -1,10 +1,10 @@
-# 122: Tie every control to its visible label
+# Script the remaining checks
 
-Each task: failing test first, then the fix; `npm test`, `npm run lint`, `tsc` and `npm run build` green; one commit.
+Each batch: a tracking issue; tests that pass, plus a mutation per rule to see each fail; Scripted lines in the docs; a Sonnet verification (lint, tsc, unit, build, e2e ×3, `--repeat-each 5`); the PR pair.
 
-- [x] 1. `src/test/labels.ts`: `unlabelledControls(container, { except })`, with its own tests.
-- [x] 2. The Add sheet's forms (`TaskForm`, `GoalForm`, `TargetFields`, `ChoiceChips`, `RecurringForm`, `AspirationForm`, `TimeField`): the guard in each test; fix what fails.
-- [x] Checkpoint 1: tests, lint, tsc, build by a Sonnet agent.
-- [x] 3. The sheets (`TaskSheet`, `EditGoalSheet`, `AspirationEditSheet`, `MilestoneSheet`, `CheckInSheet`, `ReopenSheet`, `PushBackSheet`, `RetireSheet`, `SessionEndedSheet`, `ValueSheet`) and `Settings`, `SignIn`: the guard in each test; fix what fails.
-- [x] 4. Docs: LABEL-01 in `../docs/checks/`, the checks README, the brief's status line, the specs README.
-- [x] Checkpoint 2: tests, lint, tsc, build; accessibility-tree check run by a Sonnet agent at iPhone width on the real API.
+- [ ] 1. Milestones (MS-01–17): `e2e/milestones.spec.ts`
+- [ ] 2. Recurring (REC-01–15): `e2e/recurring.spec.ts`
+- [ ] 3. Quitting and one-off (QUIT-01–08, ONE-01–11): `e2e/quitting.spec.ts`, `e2e/one-off.spec.ts`
+- [ ] 4. Deleting, Labels, the rest of Today (DEL-01–10, LABEL-01, TODAY-04, TODAY-17): `e2e/deleting.spec.ts`, `e2e/labels.spec.ts`, `e2e/today.spec.ts`
+- [ ] 5. Needs time (TIME-01–03, 06, 07, 08–13): `e2e/needs-time.spec.ts`
+- [ ] 6. Sign-in and offline (SIGN-01, 02, 04; OFF-01b, 03, 04; SESS-01–03; OUT-01–03; PHONE-05): `e2e/sign-in.spec.ts`, `e2e/offline.spec.ts`

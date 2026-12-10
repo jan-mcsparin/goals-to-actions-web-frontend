@@ -1,6 +1,6 @@
 import type { Locator, Page } from '@playwright/test'
 import { expect, openApp, test } from './fixtures'
-import { goTo, openAdd } from './screens'
+import { goTo, openAdd, openGoal } from './screens'
 import type { Seed } from './seed'
 
 // Goals (GOAL-01 to 18, in ../docs/checks/02-goals.md). Every test starts on Wednesday 16 Dec 2026
@@ -48,13 +48,6 @@ async function sessionsOf(seed: Seed, goalId: string) {
 }
 
 const openOnes = async (seed: Seed, goalId: string) => (await sessionsOf(seed, goalId)).filter((task) => task.state === 'open')
-
-/** A goal's page, from its row on the Aspirations tab. */
-async function openGoal(page: Page, label: string) {
-  await goTo(page, 'Aspirations')
-  await page.locator('.goal-row', { hasText: label }).first().click()
-  await expect(heading(page)).toHaveText(label)
-}
 
 // GOAL-01 The type comes first
 test('the Goal tab asks the type first, then keeps it as segments that can change', async ({ page, seed }) => {
