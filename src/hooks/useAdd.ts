@@ -128,6 +128,8 @@ export function useAdd(origin: AddOrigin, today: string, { onSaved, onChanged }:
   const [saving, setSaving] = useState(false)
   const [message, setMessage] = useState<string>()
   const savingNow = useRef(false)
+  // Saved while the sheet is open, so a choices read that lands after the save still offers them.
+  const savedHere = useRef<Choice[]>([])
 
   // Without the choices, the pickers offer only None and say why, and a goal from the page
   // opened over isn't kept unseen; saving still works. Opening the sheet again tries again.
@@ -139,7 +141,8 @@ export function useAdd(origin: AddOrigin, today: string, { onSaved, onChanged }:
         const goalsOffered = goalChoices(choices.goals, choices.aspirations)
         setGoals(goalsOffered)
         setTask((draft) => withOfferedGoal(draft, goalsOffered))
-        const offered = aspirationChoices(choices.aspirations)
+        const read = aspirationChoices(choices.aspirations)
+        const offered = [...read, ...savedHere.current.filter((saved) => !read.some((choice) => choice.id === saved.id))]
         setAspirations(offered)
         setRecurring((draft) => withOfferedAspiration(draft, offered))
       })
@@ -206,7 +209,7 @@ export function useAdd(origin: AddOrigin, today: string, { onSaved, onChanged }:
     if (aspirationId === NEW_ASPIRATION) {
       const added = await addAspiration({ name: goal.newAspirationName })
       aspirationId = added.id
-      setAspirations((previous) => [...previous, { id: added.id, label: added.name }])
+      offerSaved({ id: added.id, label: added.name })
       setGoal((previous) => ({ ...previous, aspirationId: added.id, newAspirationName: '' }))
       onChanged()
     }
@@ -216,10 +219,15 @@ export function useAdd(origin: AddOrigin, today: string, { onSaved, onChanged }:
   async function saveAspiration() {
     const added = await addAspiration(aspiration)
     const choice = { id: added.id, label: added.name }
-    setAspirations((previous) => [...previous, choice])
+    offerSaved(choice)
     setAspiration(EMPTY_ASPIRATION)
     setSavedAspiration(choice)
     onChanged()
+  }
+
+  function offerSaved(choice: Choice) {
+    savedHere.current.push(choice)
+    setAspirations((previous) => [...previous, choice])
   }
 
   // "Add a goal for this", after an aspiration saves.

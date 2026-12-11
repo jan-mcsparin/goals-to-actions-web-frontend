@@ -432,6 +432,21 @@ describe('useAdd on the Aspiration tab', () => {
     expect(result.current.aspiration).toEqual({ name: '', why: '' })
   })
 
+  it('keeps an aspiration saved before the choices land offered, so Add a goal for this selects it', async () => {
+    const readBeforeTheSave = await getChoices()
+    let land = () => {}
+    vi.mocked(getChoices).mockReturnValueOnce(new Promise((resolve) => (land = () => resolve(readBeforeTheSave))))
+    const { result } = onAspirationTab()
+    act(() => result.current.editAspiration({ name: 'Be generous' }))
+    await act(async () => result.current.save())
+
+    await act(async () => land())
+
+    const aspiration = store.aspirations.find((row) => row.name === 'Be generous')!
+    expect(result.current.aspirations.at(-1)).toEqual({ id: aspiration.id, label: 'Be generous' })
+    expect(result.current.aspirations).toHaveLength(readBeforeTheSave.aspirations.filter((row) => row.status === 'active').length + 1)
+  })
+
   it('opens the Goal tab with the new aspiration selected', async () => {
     const { result } = onAspirationTab()
     act(() => result.current.editAspiration({ name: 'Be generous', why: 'So the people I love feel it' }))

@@ -95,10 +95,8 @@ test('Add a goal for this opens the goal types, then selects the new aspiration'
 test.describe('with the service worker off, so a read can be held', () => {
   test.use({ serviceWorkers: 'block' })
 
-  // Expected to fail until #171: the sheet's choices, read as it opened, land after the save and
-  // replace the list without the new aspiration. When #171 lands this passes, and `test.fail` comes off.
+  // #171: the sheet's choices, read as it opened, land after the save; the new aspiration stays offered.
   test('an aspiration saved before the choices land is still selected by Add a goal for this', async ({ page, seed }) => {
-    test.fail()
     await seed.aspiration({ name: 'Be fit' })
     await openApp(page)
 
