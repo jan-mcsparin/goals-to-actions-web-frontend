@@ -125,7 +125,7 @@ export type UseGoal = {
   UseMilestoneSheet
 
 export function useGoal(goalId: string, from: GoalOrigin, today: string): UseGoal {
-  const { data: loaded, setData: setDetail, message, setMessage, notFound, reload, forget } = useLoaded(
+  const { data: loaded, setData: setDetail, message, setMessage, notFound, reload, forget, reading } = useLoaded(
     `goal/${goalId}`,
     useCallback(() => getGoal(goalId), [goalId]),
     LOAD_FAILED,
@@ -134,7 +134,7 @@ export function useGoal(goalId: string, from: GoalOrigin, today: string): UseGoa
   const [justHit, setJustHit] = useState<string>()
   // The pause line that a tap can undo, while it's the message on show.
   const [undoable, setUndoable] = useState<string>()
-  const track = useSavesOnTheirWay(reload, setMessage)
+  const track = useSavesOnTheirWay(reload, setMessage, reading)
   const deletingMilestone = useDelete<string>({ send: deleteMilestone, done: reload, failed: setMessage })
   const [deleted, setDeleted] = useState(false)
   const deletingGoal = useDelete<string>({

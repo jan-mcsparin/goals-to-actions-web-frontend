@@ -2,8 +2,9 @@
 // queues only the plan's changes). Every save that fails says so. Once none
 // are left on their way, a failure has the screen read its record again from
 // the API, so it ends on what the server has rather than on a guess at what to
-// put back. A save that starts while that read is on its way has it read once
-// more when the saves are done, so the read can't wipe the save from the screen.
+// put back. A save that starts while any read is on its way (`reading`: the
+// screen's opening read, or a read again) has it read once more when the saves
+// are done, so the read can't wipe the save from the screen (#160).
 // A save whose answer changes more than the screen can guess asks for the same
 // read after it works (`readAfter`), on the same terms.
 import { useRef, type Dispatch, type SetStateAction } from 'react'
@@ -16,24 +17,21 @@ export type Track = (save: Promise<unknown>, options?: { readAfter?: boolean }) 
 export function useSavesOnTheirWay(
   reload: () => Promise<void>,
   setMessage: Dispatch<SetStateAction<string | undefined>>,
+  reading: () => boolean,
 ): Track {
   const onTheirWay = useRef(0)
   const reloadDue = useRef(false)
-  const reloading = useRef(false)
 
   function settled() {
     onTheirWay.current -= 1
     if (onTheirWay.current > 0 || !reloadDue.current) return
     reloadDue.current = false
-    reloading.current = true
-    void reload().finally(() => {
-      reloading.current = false
-    })
+    void reload()
   }
 
   return function track(save, { readAfter = false } = {}) {
     onTheirWay.current += 1
-    if (reloading.current) reloadDue.current = true
+    if (reading()) reloadDue.current = true
     setMessage(undefined)
     save.then(() => {
       if (readAfter) reloadDue.current = true

@@ -328,12 +328,12 @@ test("the Add sheet says where a task went: this week's bank, or the week it's d
 test.describe('with the service worker off, so a read can be held', () => {
   test.use({ serviceWorkers: 'block' })
 
-  // Expected to fail until #160: the opening read lands after the tap and puts Normal back, and
-  // nothing reads again after the save. When #160 lands this passes, and `test.fail` comes off.
+  // #160: the opening read lands after the tap and puts Normal back for a moment; the screen reads
+  // once more after the save, so Easing off stays chosen.
   test('a choice made while Settings is still reading stays chosen', async ({ page }) => {
-    test.fail()
     await openApp(page)
-    await openSettings(page) // keeps Settings' response on the phone
+    await openSettings(page)
+    await expect(page.getByRole('radio', { name: 'Normal' })).toBeChecked() // read, and kept on the phone
     await goTo(page, 'Today')
 
     let release = () => {}

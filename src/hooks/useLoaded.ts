@@ -17,6 +17,10 @@
 // replaces a message already showing, such as a failed save's. While the record
 // is on screen, as offline from the kept response, a failed load says nothing:
 // what's shown is the answer (ADR-004).
+//
+// `reading()` says whether a read that can still land is on its way, the
+// opening one included, so a save made meanwhile can have the screen read
+// once more when it's done (useSavesOnTheirWay, #160).
 import { useCallback, useEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react'
 import { NotFoundError, SignedOutError } from '../api/client.ts'
 import { planStore } from '../storage/planStore.ts'
@@ -30,6 +34,7 @@ export type Loaded<T> = {
   notFound: boolean
   reload: () => Promise<void>
   forget: () => Promise<void>
+  reading: () => boolean
 }
 
 // `load` must be stable: a module function, or wrapped in useCallback with the
@@ -45,6 +50,12 @@ export function useLoaded<T>(key: string, load: () => Promise<T>, loadFailed: st
   const revision = useDataRevision()
   // Counts every read, so only the newest one lands.
   const newestRead = useRef(0)
+  // The newest read that has landed or failed: while it trails newestRead, a read is on its way.
+  const settledRead = useRef(0)
+  const settle = (read: number) => {
+    if (read === newestRead.current) settledRead.current = read
+  }
+  const reading = () => settledRead.current !== newestRead.current
 
   const landed = useCallback(
     (loaded: T) => {
@@ -79,6 +90,8 @@ export function useLoaded<T>(key: string, load: () => Promise<T>, loadFailed: st
     } catch (error) {
       forgetIfGone(error)
       if (read === newestRead.current) failed(error)
+    } finally {
+      settle(read)
     }
   }
 
@@ -108,6 +121,7 @@ export function useLoaded<T>(key: string, load: () => Promise<T>, loadFailed: st
         forgetIfGone(error)
         if (current && read === newestRead.current) failed(error)
       })
+      .finally(() => settle(read))
     return () => {
       current = false
     }
@@ -119,10 +133,10 @@ export function useLoaded<T>(key: string, load: () => Promise<T>, loadFailed: st
   }, [dataKey, data])
 
   async function forget() {
-    ++newestRead.current // a read still on its way lands nothing
+    settledRead.current = ++newestRead.current // a read still on its way lands nothing
     await planStore().responses.delete(key).catch(() => {})
   }
 
   const shown = data !== undefined && dataKey === key
-  return { data, setData, message: shown && message === loadFailed ? undefined : message, setMessage, notFound, reload, forget }
+  return { data, setData, message: shown && message === loadFailed ? undefined : message, setMessage, notFound, reload, forget, reading }
 }

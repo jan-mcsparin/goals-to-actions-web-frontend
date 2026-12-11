@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { NotFoundError, SignedOutError } from '../api/errors.ts'
 import { planStore } from '../storage/planStore.ts'
 import { useLoaded } from './useLoaded.ts'
+import { useSavesOnTheirWay } from './useSavesOnTheirWay.ts'
 
 const LOAD_FAILED = "Couldn't load that."
 
@@ -227,5 +228,87 @@ describe('useLoaded reload', () => {
     })
 
     expect(result.current.data).toEqual({ name: 'Newer' })
+  })
+})
+
+describe('useLoaded reading', () => {
+  it('is reading while the opening read, or a reload, is on its way', async () => {
+    const answers = [deferred<{ name: string }>(), deferred<{ name: string }>()]
+    let loads = 0
+    const load = () => answers[loads++].promise
+    const { result } = renderHook(() => useLoaded('goal/g1', load, LOAD_FAILED))
+    expect(result.current.reading()).toBe(true)
+
+    await act(async () => answers[0].resolve({ name: 'Opened' }))
+    expect(result.current.reading()).toBe(false)
+
+    let again!: Promise<void>
+    act(() => {
+      again = result.current.reload()
+    })
+    expect(result.current.reading()).toBe(true)
+    await act(async () => {
+      answers[1].reject(new TypeError('Failed to fetch'))
+      await again
+    })
+    expect(result.current.reading()).toBe(false)
+  })
+
+  it('is not reading once the record is forgotten', async () => {
+    const opening = deferred<{ name: string }>()
+    const load = () => opening.promise
+    const { result } = renderHook(() => useLoaded('goal/g1', load, LOAD_FAILED))
+
+    await act(async () => result.current.forget())
+
+    expect(result.current.reading()).toBe(false)
+  })
+})
+
+describe('useLoaded with saves on their way', () => {
+  it('keeps a choice made before the opening read lands: the screen reads once more after the save', async () => {
+    let onServer = 'normal'
+    const opening = deferred<{ intensity: string }>()
+    let loads = 0
+    const load = () => (loads++ === 0 ? opening.promise : Promise.resolve({ intensity: onServer }))
+    const { result } = renderHook(() => {
+      const loaded = useLoaded('settings', load, LOAD_FAILED)
+      return { ...loaded, track: useSavesOnTheirWay(loaded.reload, loaded.setMessage, loaded.reading) }
+    })
+
+    const save = deferred<void>()
+    act(() => {
+      result.current.setData({ intensity: 'easingOff' })
+      result.current.track(save.promise)
+    })
+    onServer = 'easingOff'
+    await act(async () => save.resolve())
+    await act(async () => opening.resolve({ intensity: 'normal' }))
+
+    await waitFor(() => expect(result.current.data).toEqual({ intensity: 'easingOff' }))
+    expect(loads).toBe(2)
+  })
+
+  it('keeps it when the opening read lands before the save does', async () => {
+    let onServer = 'normal'
+    const opening = deferred<{ intensity: string }>()
+    let loads = 0
+    const load = () => (loads++ === 0 ? opening.promise : Promise.resolve({ intensity: onServer }))
+    const { result } = renderHook(() => {
+      const loaded = useLoaded('settings', load, LOAD_FAILED)
+      return { ...loaded, track: useSavesOnTheirWay(loaded.reload, loaded.setMessage, loaded.reading) }
+    })
+
+    const save = deferred<void>()
+    act(() => {
+      result.current.setData({ intensity: 'easingOff' })
+      result.current.track(save.promise)
+    })
+    await act(async () => opening.resolve({ intensity: 'normal' }))
+    onServer = 'easingOff'
+    await act(async () => save.resolve())
+
+    await waitFor(() => expect(result.current.data).toEqual({ intensity: 'easingOff' }))
+    expect(loads).toBe(2)
   })
 })

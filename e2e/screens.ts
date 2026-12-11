@@ -31,11 +31,8 @@ export async function openAdd(page: Page) {
 /** Settings, through Aspirations' gear, as a person gets there. */
 export async function openSettings(page: Page) {
   await goTo(page, 'Aspirations')
-  // A choice tapped before the opening read lands is put back by it (#160), so wait for that read.
-  const reading = page.waitForResponse((response) => response.url().endsWith('/api/settings') && response.request().method() === 'GET')
   await page.getByRole('button', { name: 'Settings' }).click()
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Settings')
-  await reading
 }
 
 /** A goal's page, from its row on the Aspirations tab, once the tab's goals have been read: the
