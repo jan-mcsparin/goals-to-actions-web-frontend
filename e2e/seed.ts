@@ -36,6 +36,7 @@ export function seeder(request: APIRequestContext) {
     planNextWeek: (monday: string) => write(request, 'post', `/api/weeks/${monday}/open`),
     pause: (goalId: string) => write(request, 'post', `/api/goals/${goalId}/pause`),
     resume: (goalId: string) => write(request, 'post', `/api/goals/${goalId}/resume`),
+    settings: () => read<Schemas['Settings']>(request, '/api/settings'),
     /** The week as the server has it. */
     week: (monday: string) => read<Week>(request, `/api/weeks/${monday}`),
   }
