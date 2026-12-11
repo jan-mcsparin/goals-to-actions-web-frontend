@@ -36,8 +36,11 @@ export async function openSettings(page: Page) {
 }
 
 /** A goal's page, from its row on the Aspirations tab, once the tab's goals have been read: the
- * stored list shows first, and a goal reached since moves to Past goals as the read lands. */
+ * stored list shows first, and a goal reached since moves to Past goals as the read lands. The tab
+ * reads as it opens, so it's opened afresh even when it's already showing. */
 export async function openGoal(page: Page, label: string) {
+  const heading = page.getByRole('heading', { level: 1 })
+  if ((await heading.textContent()) === 'Aspirations') await goTo(page, 'Today')
   const reading = page.waitForResponse((response) => response.url().endsWith('/api/goals') && response.request().method() === 'GET')
   await goTo(page, 'Aspirations')
   await reading
