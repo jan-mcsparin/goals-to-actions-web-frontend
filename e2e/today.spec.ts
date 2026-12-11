@@ -1,6 +1,6 @@
 import type { Locator, Page } from '@playwright/test'
 import { expect, openApp, reloadApp, test } from './fixtures'
-import { goTo, openAdd } from './screens'
+import { goTo, openAdd, openGoal } from './screens'
 import type { Seed } from './seed'
 
 // Every test starts on Wednesday 16 Dec 2026 at 9 a.m. (the fixtures' `now`).
@@ -601,4 +601,35 @@ test("the Re-plan sheet's words don't say missed", async ({ page, seed }) => {
   await page.getByRole('button', { name: 'Re-plan the rest of this week' }).click()
   await expect(sheet(page)).toBeVisible()
   expect(await sheet(page).innerText()).not.toMatch(SHAMING)
+})
+
+// PHONE-05 Comes back where it was: closed from the switcher and opened again, as a new page in
+// the same browser.
+test('reopened, the app comes back on the day, the goal page and the view it was left on', async ({ page, context, seed }) => {
+  await seed.beStrong(3)
+  await seed.task({ title: 'Call the bank', day: TODAY })
+  await openApp(page)
+  let shown = page
+
+  async function reopen() {
+    const next = await context.newPage()
+    await shown.close()
+    shown = next
+    await openApp(shown)
+  }
+
+  await shown.getByRole('group', { name: 'View' }).getByRole('button', { name: 'By goal' }).click()
+  await reopen()
+  await expect(heading(shown)).toHaveText(/^Today/)
+  await expect(shown.getByRole('group', { name: 'View' }).getByRole('button', { name: 'By goal' })).toHaveAttribute('aria-pressed', 'true')
+
+  await goTo(shown, 'Week')
+  await shown.getByRole('region', { name: 'Days' }).getByRole('button', { name: /^Fri / }).click()
+  await expect(heading(shown)).toHaveText(/^Friday/)
+  await reopen()
+  await expect(heading(shown)).toHaveText(/^Friday/)
+
+  await openGoal(shown, 'Be strong')
+  await reopen()
+  await expect(heading(shown)).toHaveText('Be strong')
 })
