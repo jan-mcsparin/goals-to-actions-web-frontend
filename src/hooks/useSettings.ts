@@ -34,8 +34,9 @@ export function useSettings(): UseSettings {
     message,
     setMessage,
     reload,
+    reading,
   } = useLoaded('settings', getSettings, LOAD_FAILED)
-  const track = useSavesOnTheirWay(reload, setMessage)
+  const track = useSavesOnTheirWay(reload, setMessage, reading)
   // The settings the API last had, as far as the phone knows, while choices are on their way.
   const confirmed = useRef<Settings>(undefined)
   const onTheirWay = useRef(0)

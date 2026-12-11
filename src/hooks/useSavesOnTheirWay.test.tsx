@@ -13,10 +13,16 @@ function deferred<T>() {
   return { promise, resolve, reject }
 }
 
-function renderSaves(reload: () => Promise<void>) {
+// The screen is reading while one of its reloads is on its way, unless `reading` says otherwise.
+function renderSaves(reload: () => Promise<void>, reading?: () => boolean) {
+  let reloadsOnTheirWay = 0
+  const counted = () => {
+    reloadsOnTheirWay += 1
+    return reload().finally(() => (reloadsOnTheirWay -= 1))
+  }
   return renderHook(() => {
     const [message, setMessage] = useState<string>()
-    return { message, track: useSavesOnTheirWay(reload, setMessage) }
+    return { message, track: useSavesOnTheirWay(counted, setMessage, reading ?? (() => reloadsOnTheirWay > 0)) }
   })
 }
 
@@ -47,6 +53,16 @@ describe('useSavesOnTheirWay', () => {
 
     await act(async () => second.resolve())
     expect(reload).toHaveBeenCalledOnce()
+  })
+
+  it("reads again when a save started while the screen's opening read was on its way", async () => {
+    const reload = vi.fn(async () => {})
+    const { result } = renderSaves(reload, () => true)
+
+    await act(async () => result.current.track(Promise.resolve()))
+
+    expect(reload).toHaveBeenCalledOnce()
+    expect(result.current.message).toBeUndefined()
   })
 
   it('reads again when a save started while the last read was on its way', async () => {

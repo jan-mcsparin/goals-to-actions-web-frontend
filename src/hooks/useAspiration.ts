@@ -52,12 +52,12 @@ export type UseAspiration = {
 
 export function useAspiration(aspirationId: string, today: string): UseAspiration {
   const { current } = useCurrentWeek(today)
-  const { data: detail, setData: setDetail, message, setMessage, notFound, reload, forget } = useLoaded(
+  const { data: detail, setData: setDetail, message, setMessage, notFound, reload, forget, reading } = useLoaded(
     `aspiration/${aspirationId}`,
     useCallback(() => getAspiration(aspirationId), [aspirationId]),
     LOAD_FAILED,
   )
-  const track = useSavesOnTheirWay(reload, setMessage)
+  const track = useSavesOnTheirWay(reload, setMessage, reading)
   const bringingBack = useRef(false)
   const [deleted, setDeleted] = useState(false)
   const deleting = useDelete<string>({
