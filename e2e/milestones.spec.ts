@@ -265,7 +265,7 @@ test('an undated milestone takes the place Order gives it, no higher than a hit 
   await page.getByRole('button', { name: '+ Add milestone' }).click()
   const sheet = page.getByRole('dialog', { name: 'New milestone' })
   await sheet.getByRole('textbox', { name: 'Measurable line' }).fill('bench 150')
-  const order = sheet.locator('.order-row p')
+  const order = sheet.locator('.order-row > div > p')
   const up = sheet.getByRole('button', { name: 'Move up' })
   await expect(order).toHaveText('4th of 5')
   await up.click()
