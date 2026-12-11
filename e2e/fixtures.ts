@@ -16,8 +16,10 @@ type Options = {
 }
 
 type Fixtures = {
-  /** Sets the moment for the browser and the API at once. Time stands still until the next
-   * `at`. A code-only session ends 14 days after its last use, so move forward in steps. */
+  /** Sets the moment for the browser and the API at once. The API keeps that moment until the
+   * next `at`; the browser's clock runs on from it, as a frozen one would stamp the queue's confirm
+   * and an earlier read alike, and the read would settle a change it doesn't hold. A code-only
+   * session ends 14 days after its last use, so move forward in steps. */
   at: (local: string) => Promise<void>
   /** A fresh user's one-time code. Every test has its own user, so none sees another's data. */
   user: { name: string; code: string }
@@ -34,7 +36,7 @@ export const test = base.extend<Options & Fixtures>({
   at: async ({ page, now }, use) => {
     const at = async (local: string) => {
       const moment = instantAt(local)
-      await page.clock.setFixedTime(moment)
+      await page.clock.setSystemTime(moment)
       await page.context().setExtraHTTPHeaders({ 'X-E2E-Now': moment.toISOString() })
     }
     await at(now)

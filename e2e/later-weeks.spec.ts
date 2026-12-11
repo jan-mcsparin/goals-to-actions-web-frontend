@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test'
 import { expect, openApp, reloadApp, test } from './fixtures'
-import { goTo, openAdd, openSettings, openWeek } from './screens'
+import { goTo, openAdd, openSettings, openWeek, stepWeek } from './screens'
 import { read } from './request'
 import type { Seed, Week } from './seed'
 
@@ -150,45 +150,52 @@ test.describe('re-planning this week', () => {
   })
 })
 
-// LATER-25 Re-plan next week, and when it isn't offered
-test('next week re-plans whole, offline it needs a connection, and later weeks offer nothing', async ({
-  page,
-  context,
-  seed,
-}) => {
-  const goalId = await setUp(seed)
-  await openWeek(page)
-  await page.getByRole('button', { name: 'Next week', exact: true }).click()
-  await expect(heading(page)).toHaveText('Next week')
-  await expect(replanLink(page)).toHaveCount(0) // not before it's planned
+// LATER-25 Re-plan next week, and when it isn't offered. The service worker is off so the offline
+// re-plan can be failed as a dropped connection fails it: WebKit's offline emulation now and then
+// leaves a request hanging instead.
+test.describe('with the service worker off', () => {
+  test.use({ serviceWorkers: 'block' })
 
-  await page.getByRole('button', { name: 'Plan next week', exact: true }).click()
-  await expect(page.getByText(/^Planned /)).toBeVisible()
-  const thisWeek = days(await seed.week(WEEK))
-  await replanLink(page).click()
-  await expect(sheet(page)).toHaveAccessibleName('Re-plan next week?')
-  await expect(sheet(page).getByRole('radio')).toHaveCount(0)
-  await sheet(page).getByRole('button', { name: 'Re-plan' }).click()
-  await expect(sheet(page)).toBeHidden()
-  expect(days(await seed.week(WEEK))).toEqual(thisWeek)
-  // Spread as at opening: all three sessions on days, one a day.
-  const sessionDays = (await seed.week(NEXT_WEEK)).tasks.filter((task) => task.goalId === goalId).map((task) => task.plannedDay)
-  expect(sessionDays).toHaveLength(3)
-  expect(sessionDays).not.toContain(null)
-  expect(new Set(sessionDays).size).toBe(3)
+  test('next week re-plans whole, offline it needs a connection, and later weeks offer nothing', async ({
+    page,
+    context,
+    seed,
+  }) => {
+    const goalId = await setUp(seed)
+    await openWeek(page)
+    await stepWeek(page, 'Next week')
+    await expect(heading(page)).toHaveText('Next week')
+    await expect(replanLink(page)).toHaveCount(0) // not before it's planned
 
-  await page.getByRole('button', { name: 'Next week', exact: true }).click()
-  await expect(page.getByText('Dec 28–Jan 3')).toBeVisible()
-  await expect(replanLink(page)).toHaveCount(0) // a later week
+    await page.getByRole('button', { name: 'Plan next week', exact: true }).click()
+    await expect(page.getByText(/^Planned /)).toBeVisible()
+    const thisWeek = days(await seed.week(WEEK))
+    await replanLink(page).click()
+    await expect(sheet(page)).toHaveAccessibleName('Re-plan next week?')
+    await expect(sheet(page).getByRole('radio')).toHaveCount(0)
+    await sheet(page).getByRole('button', { name: 'Re-plan' }).click()
+    await expect(sheet(page)).toBeHidden()
+    expect(days(await seed.week(WEEK))).toEqual(thisWeek)
+    // Spread as at opening: all three sessions on days, one a day.
+    const sessionDays = (await seed.week(NEXT_WEEK)).tasks.filter((task) => task.goalId === goalId).map((task) => task.plannedDay)
+    expect(sessionDays).toHaveLength(3)
+    expect(sessionDays).not.toContain(null)
+    expect(new Set(sessionDays).size).toBe(3)
 
-  await page.getByRole('button', { name: 'This week' }).click()
-  await expect(heading(page)).toHaveText('This week')
-  await context.setOffline(true)
-  await replanLink(page).click()
-  await sheet(page).getByRole('button', { name: 'Re-plan' }).click()
-  await expect(page.getByText('Re-planning needs a connection. Nothing changed.')).toBeVisible()
-  await context.setOffline(false)
-  expect(days(await seed.week(WEEK))).toEqual(thisWeek)
+    await stepWeek(page, 'Next week')
+    await expect(page.getByText('Dec 28–Jan 3')).toBeVisible()
+    await expect(replanLink(page)).toHaveCount(0) // a later week
+
+    await page.getByRole('button', { name: 'This week' }).click()
+    await expect(heading(page)).toHaveText('This week')
+    await context.setOffline(true)
+    await page.route('**/api/weeks/*/replan', (route) => route.abort('internetdisconnected'))
+    await replanLink(page).click()
+    await sheet(page).getByRole('button', { name: 'Re-plan' }).click()
+    await expect(page.getByText('Re-planning needs a connection. Nothing changed.')).toBeVisible()
+    await context.setOffline(false)
+    expect(days(await seed.week(WEEK))).toEqual(thisWeek)
+  })
 })
 
 // The checks' fuller setup: Be strong with a deadline 30 days ahead and a milestone 16 days ahead.
@@ -202,8 +209,8 @@ async function setUpDated(seed: Seed) {
   return goalId
 }
 
-const stepForward = (page: Page) => page.getByRole('button', { name: 'Next week', exact: true }).click()
-const stepBack = (page: Page) => page.getByRole('button', { name: 'Previous week', exact: true }).click()
+const stepForward = (page: Page) => stepWeek(page, 'Next week')
+const stepBack = (page: Page) => stepWeek(page, 'Previous week')
 const weekDay = (page: Page, day: string) =>
   page.getByRole('region', { name: 'Days' }).getByRole('button', { name: new RegExp(`^${day} `) })
 
