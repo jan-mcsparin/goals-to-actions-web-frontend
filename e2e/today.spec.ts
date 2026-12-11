@@ -529,3 +529,76 @@ test("Today's Coming up line names the next thing set to a day, and opens Coming
   await line.click()
   await expect(heading(page)).toHaveText('Coming up')
 })
+
+// TODAY-04 The header stays pinned
+test('scrolled down, the heading, count and bar stay; the List / By goal toggle scrolls away', async ({ page, seed }) => {
+  for (let n = 1; n <= 14; n += 1) await seed.task({ title: `Errand ${n}`, day: TODAY })
+  await openApp(page)
+  await expect(taskRows(page)).toHaveCount(14)
+  const toggle = page.getByRole('group', { name: 'View' })
+  await expect(toggle).toBeInViewport()
+
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
+
+  await expect(page.getByRole('checkbox', { name: 'Errand 14' })).toBeInViewport()
+  await expect(heading(page)).toBeInViewport()
+  await expect(page.getByText('0 of 14 done')).toBeInViewport()
+  await expect(page.getByRole('progressbar').first()).toBeInViewport()
+  await expect(toggle).not.toBeInViewport()
+})
+
+const SHAMING = /\b(overdue|missed|behind|late|failed|failure)\b/i
+const PROMPTING = /\breview\b|\bplan (your|this|next) (week|day)\b/i
+
+// TODAY-17 Tone
+test('falling short reads as not yet: no overdue, missed, behind or late, and no prompt to review or plan', async ({
+  page,
+  seed,
+  at,
+}) => {
+  await seed.beStrong(3)
+  await seed.task({ title: 'Fix the gate', day: '2026-12-17' })
+  await seed.task({ title: 'Call the bank', day: TODAY })
+  // What's on screen; sheets not open are left out (the Re-plan sheet's is below).
+  const shown = () => page.getByRole('main').innerText()
+
+  // Saturday: Wednesday to Friday's sessions and tasks went undone.
+  await at('2026-12-19T09:00')
+  await openApp(page)
+  await expect(heading(page)).toHaveText(/^Today/)
+  expect(await shown()).not.toMatch(SHAMING)
+  expect(await shown()).not.toMatch(PROMPTING)
+  await goTo(page, 'Week')
+  await expect(heading(page)).toHaveText('This week')
+  await expect(page.getByRole('region', { name: 'Progress' })).toBeVisible()
+  expect(await shown()).not.toMatch(SHAMING)
+  await page.getByRole('region', { name: 'Days' }).getByRole('button', { name: /^Thu / }).click()
+  await expect(heading(page)).toHaveText(/Thursday/)
+  expect(await shown()).not.toMatch(SHAMING)
+
+  // The Monday after: what rolled over and what lapsed. The app opens where it was left.
+  await at('2026-12-21T09:00')
+  await openApp(page)
+  await goTo(page, 'Today')
+  await expect(heading(page)).toHaveText(/^Today/)
+  expect(await shown()).not.toMatch(SHAMING)
+  expect(await shown()).not.toMatch(PROMPTING)
+  await goTo(page, 'Week')
+  await expect(heading(page)).toHaveText('This week')
+  expect(await shown()).not.toMatch(SHAMING)
+  await page.getByRole('button', { name: 'Previous week', exact: true }).click()
+  await expect(heading(page)).toHaveText('Last week')
+  await expect(page.getByRole('region', { name: 'Days' })).toBeVisible()
+  expect(await shown()).not.toMatch(SHAMING)
+})
+
+// Expected to fail until the Re-plan sheet's "Nothing missed is added back." is reworded (#172).
+test("the Re-plan sheet's words don't say missed", async ({ page, seed }) => {
+  test.fail()
+  await seed.beStrong(3)
+  await openApp(page)
+  await goTo(page, 'Week')
+  await page.getByRole('button', { name: 'Re-plan the rest of this week' }).click()
+  await expect(sheet(page)).toBeVisible()
+  expect(await sheet(page).innerText()).not.toMatch(SHAMING)
+})
