@@ -73,6 +73,8 @@ npm test         # Vitest, single run
 npm run test:watch
 ```
 
+GitHub runs the lint, the build and these tests on every pull request and on `main` (`.github/workflows/checks.yml`). It doesn't run the end-to-end tests.
+
 ### End-to-end tests
 
 Playwright runs the built app against the real API (ADR-015, spec 152): WebKit at iPhone 15 size, and Chromium for the passkey screens. Postgres must be up (`podman compose up -d` in `../api`); everything else starts and stops on its own.
