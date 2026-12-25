@@ -30,8 +30,9 @@ jobs:
       - name: Install
         run: npm ci
 
+      # Warnings, such as a leftover debugger, pass locally but not here.
       - name: Lint
-        run: npm run lint
+        run: npm run lint -- --deny-warnings
 
       - name: Types and build
         run: npm run build
