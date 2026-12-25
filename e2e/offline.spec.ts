@@ -95,6 +95,7 @@ test('offline, stored screens show what was stored and say nothing; Coming up an
   await openWeek(page)
   await openGoal(page, 'Be strong')
   await openSettings(page)
+  await expect(page.getByLabel("If I haven't planned next week, plan it")).toBeVisible() // read, so kept
   await page.evaluate(() => navigator.serviceWorker.ready)
 
   await context.setOffline(true)
