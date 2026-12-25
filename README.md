@@ -13,7 +13,7 @@ npm install
 
 ```bash
 npm run dev    # local dev server
-npm run lint   # oxlint
+npm run lint   # oxlint; warnings fail too
 ```
 
 To try it on an iPhone, run `npm run dev -- --host` and open the network URL on the same Wi-Fi.
@@ -72,6 +72,8 @@ npm run preview  # serve the production build locally
 npm test         # Vitest, single run
 npm run test:watch
 ```
+
+GitHub runs the lint, the build and these tests on every pull request and on `main` (`.github/workflows/checks.yml`). It doesn't run the end-to-end tests.
 
 ### End-to-end tests
 
